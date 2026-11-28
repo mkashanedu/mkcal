@@ -319,7 +319,6 @@ export default function EmergencyScreen() {
   const ageMonths = ageInputIsValid
     ? ageUnit === "years" ? ageNum * 12 : ageNum
     : undefined;
-  const [selectedFluid, setSelectedFluid] = useState<string | undefined>(undefined);
 
   const handleAgeChange = useCallback(
     (text: string) => {

@@ -30,6 +30,15 @@ import { DRUGS } from "@/constants/allDrugs";
 import { matchesDrugQuery } from "@/lib/search";
 import { BPGrowthCalc } from "@/components/BPGrowthCalc";
 import { VentilatorTool } from "@/components/VentilatorTool";
+import { PcicuHub } from "@/components/cardiac/PcicuHub";
+import { Handover } from "@/components/cardiac/Handover";
+import { LesionPathways } from "@/components/cardiac/LesionPathways";
+import { JetCard } from "@/components/cardiac/JetCard";
+import { LCOSCard, PostOpHTNCard, PHTCard } from "@/components/cardiac/PostOpCards";
+import { PacingHelper } from "@/components/cardiac/PacingHelper";
+import { OpenChest } from "@/components/cardiac/OpenChest";
+import { DrainTracker } from "@/components/cardiac/DrainTracker";
+import { BloodProducts } from "@/components/cardiac/BloodProducts";
 import Svg, { Circle, Path, Ellipse } from "react-native-svg";
 
 // Text-size setting (Settings > Text Size) — module helpers below the main
@@ -435,6 +444,18 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   "fluid-balance":{title:"Fluid Balance — I/O Chart",icon:"clipboard",color:"#0369A1",subtitle:"Intake & Output · Urine mL/kg/hr"},
   "braden-q":{title:"Braden Q — Pressure Injury Risk",icon:"layers",color:"#B45309",subtitle:"7 subscales · Total 7–28 · ≤16 at risk"},
   "humpty-dumpty":{title:"Humpty Dumpty — Falls Risk",icon:"alert-triangle",color:"#65A30D",subtitle:"Score 7–23 · ≥12 high risk · JCI IPSG 6"},
+  // ── PCICU / Cardiac Surgery batch ──────────────────────────────────────────
+  pcicu:{title:"PCICU · Cardiac Surgery",icon:"heart",color:"#E53E3E",subtitle:"Post-op cardiac hub · ICU Cardiac Information Folder"},
+  "lesion-pathways":{title:"Lesion Post-Op Pathways",icon:"heart",color:"#E53E3E",subtitle:"19 operations · SpO2 targets · ICU Cardiac Information Folder"},
+  handover:{title:"STICH Handover",icon:"repeat",color:"#0D9488",subtitle:"Theatre → ICU handover · S.T.I.C.H. protocol"},
+  jet:{title:"JET Protocol",icon:"activity",color:"#DC2626",subtitle:"Junctional ectopic tachycardia · post-op"},
+  lcos:{title:"Low Cardiac Output (LCOS)",icon:"trending-down",color:"#EA580C",subtitle:"CO = HR × SV · recognise & first steps"},
+  "postop-htn":{title:"Post-Op Hypertension",icon:"trending-up",color:"#B45309",subtitle:"BP limits · esmolol & SNP titration"},
+  "pht-crisis":{title:"Pulmonary Hypertension Crisis",icon:"wind",color:"#7C3AED",subtitle:"Crisis signs & immediate actions"},
+  pacing:{title:"Epicardial Pacing Helper",icon:"zap",color:"#0369A1",subtitle:"Modes · hourly record · threshold checks"},
+  "drain-tracker":{title:"Chest Drain Tracker",icon:"clipboard",color:"#0369A1",subtitle:"Drain losses mL/kg · removal analgesia"},
+  "open-chest":{title:"Open Chest & Closure",icon:"unlock",color:"#B91C1C",subtitle:"Open-chest care · PICU chest closure"},
+  "blood-products":{title:"Post-Bypass Blood Products",icon:"droplet",color:"#B91C1C",subtitle:"PRBC · FFP · platelets · cryoprecipitate"},
 };
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -2169,6 +2190,106 @@ export default function ToolDetailScreen() {
             <StarButton isFav={isFav("tool-ventilator")} onToggle={()=>toggleFav({id:"tool-ventilator",type:"tool",label:"Ventilator & ABG",color:"#0D9488"})} size={18} color="#0D9488"/>
           </View>
           <VentilatorTool/>
+        </View>
+      );
+
+      // ── PCICU / CARDIAC SURGERY BATCH ─────────────────────────────────────
+      case "pcicu": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-pcicu")} onToggle={()=>toggleFav({id:"tool-pcicu",type:"tool",label:"PCICU · Cardiac Surgery",color:"#E53E3E"})} size={18} color="#E53E3E"/>
+          </View>
+          <PcicuHub isDark={isDark}/>
+        </View>
+      );
+
+      case "lesion-pathways": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-lesion-pathways")} onToggle={()=>toggleFav({id:"tool-lesion-pathways",type:"tool",label:"Lesion Post-Op Pathways",color:"#E53E3E"})} size={18} color="#E53E3E"/>
+          </View>
+          <LesionPathways isDark={isDark}/>
+        </View>
+      );
+
+      case "handover": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-handover")} onToggle={()=>toggleFav({id:"tool-handover",type:"tool",label:"STICH Handover",color:"#0D9488"})} size={18} color="#0D9488"/>
+          </View>
+          <Handover isDark={isDark}/>
+        </View>
+      );
+
+      case "jet": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-jet")} onToggle={()=>toggleFav({id:"tool-jet",type:"tool",label:"JET Protocol",color:"#DC2626"})} size={18} color="#DC2626"/>
+          </View>
+          <JetCard isDark={isDark}/>
+        </View>
+      );
+
+      case "lcos": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-lcos")} onToggle={()=>toggleFav({id:"tool-lcos",type:"tool",label:"Low Cardiac Output (LCOS)",color:"#EA580C"})} size={18} color="#EA580C"/>
+          </View>
+          <LCOSCard isDark={isDark}/>
+        </View>
+      );
+
+      case "postop-htn": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-postop-htn")} onToggle={()=>toggleFav({id:"tool-postop-htn",type:"tool",label:"Post-Op Hypertension",color:"#B45309"})} size={18} color="#B45309"/>
+          </View>
+          <PostOpHTNCard isDark={isDark}/>
+        </View>
+      );
+
+      case "pht-crisis": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-pht-crisis")} onToggle={()=>toggleFav({id:"tool-pht-crisis",type:"tool",label:"Pulmonary Hypertension Crisis",color:"#7C3AED"})} size={18} color="#7C3AED"/>
+          </View>
+          <PHTCard isDark={isDark}/>
+        </View>
+      );
+
+      case "pacing": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-pacing")} onToggle={()=>toggleFav({id:"tool-pacing",type:"tool",label:"Epicardial Pacing Helper",color:"#0369A1"})} size={18} color="#0369A1"/>
+          </View>
+          <PacingHelper isDark={isDark}/>
+        </View>
+      );
+
+      case "drain-tracker": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-drain-tracker")} onToggle={()=>toggleFav({id:"tool-drain-tracker",type:"tool",label:"Chest Drain Tracker",color:"#0369A1"})} size={18} color="#0369A1"/>
+          </View>
+          <DrainTracker isDark={isDark}/>
+        </View>
+      );
+
+      case "open-chest": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-open-chest")} onToggle={()=>toggleFav({id:"tool-open-chest",type:"tool",label:"Open Chest & Closure",color:"#B91C1C"})} size={18} color="#B91C1C"/>
+          </View>
+          <OpenChest isDark={isDark}/>
+        </View>
+      );
+
+      case "blood-products": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-blood-products")} onToggle={()=>toggleFav({id:"tool-blood-products",type:"tool",label:"Post-Bypass Blood Products",color:"#B91C1C"})} size={18} color="#B91C1C"/>
+          </View>
+          <BloodProducts isDark={isDark}/>
         </View>
       );
 

@@ -70,6 +70,97 @@ const CLINICAL_CALCULATORS = [
   },
 ];
 
+const CARDIAC_TOOLS = [
+  {
+    key: "pcicu",
+    title: "PCICU · Cardiac Surgery Hub",
+    subtitle: "Post-op cardiac surgery — pathways · pacing · drains · problem cards",
+    icon: "heart",
+    color: "#E53E3E",
+    badge: "NEW",
+  },
+  {
+    key: "lesion-pathways",
+    title: "Lesion Post-Op Pathways",
+    subtitle: "19 operations · PDA · BT shunt · TOF · Glenn · Fontan · Arterial Switch",
+    icon: "heart",
+    color: "#E53E3E",
+    badge: "NEW",
+  },
+  {
+    key: "handover",
+    title: "STICH Handover",
+    subtitle: "Theatre → ICU handover · technology transfer · must-do lists",
+    icon: "repeat",
+    color: "#0D9488",
+    badge: "NEW",
+  },
+  {
+    key: "jet",
+    title: "JET Protocol",
+    subtitle: "Junctional ectopic tachycardia · cooling · electrolytes · pacing",
+    icon: "activity",
+    color: "#DC2626",
+    badge: "NEW",
+  },
+  {
+    key: "lcos",
+    title: "Low Cardiac Output (LCOS)",
+    subtitle: "CO = HR × SV · recognise low output · first steps",
+    icon: "trending-down",
+    color: "#EA580C",
+    badge: "NEW",
+  },
+  {
+    key: "postop-htn",
+    title: "Post-Op Hypertension",
+    subtitle: "BP limits calculator · esmolol & SNP titration · centile table",
+    icon: "trending-up",
+    color: "#B45309",
+    badge: "NEW",
+  },
+  {
+    key: "pht-crisis",
+    title: "Pulmonary Hypertension Crisis",
+    subtitle: "Crisis signs · fentanyl · hand-ventilate 100% O₂",
+    icon: "wind",
+    color: "#7C3AED",
+    badge: "NEW",
+  },
+  {
+    key: "pacing",
+    title: "Epicardial Pacing Helper",
+    subtitle: "Modes DDD · VVI · AAI · hourly record · threshold checks",
+    icon: "zap",
+    color: "#0369A1",
+    badge: "NEW",
+  },
+  {
+    key: "drain-tracker",
+    title: "Chest Drain Tracker",
+    subtitle: "Drain losses mL/kg · 10 mL/kg/hr alert · removal analgesia",
+    icon: "clipboard",
+    color: "#0369A1",
+    badge: "NEW",
+  },
+  {
+    key: "open-chest",
+    title: "Open Chest & Closure",
+    subtitle: "Open-chest care · no external compressions · closure checklist",
+    icon: "unlock",
+    color: "#B91C1C",
+    badge: "NEW",
+  },
+  {
+    key: "blood-products",
+    title: "Post-Bypass Blood Products",
+    subtitle: "PRBC · FFP · platelets · cryoprecipitate by weight",
+    icon: "droplet",
+    color: "#B91C1C",
+    badge: "NEW",
+  },
+];
+
 const ICU_PROTOCOLS = [
   {
     key: "phoenix-sepsis",
@@ -231,9 +322,65 @@ export default function ToolsScreen() {
             Tools &amp; Protocols
           </Text>
           <Text style={{ fontSize: 13, color: textMuted, marginTop: 3 }}>
-            {CLINICAL_CALCULATORS.length + ICU_PROTOCOLS.length + TOOL_SECTIONS.length} tools · Tap any card to open
+            {CLINICAL_CALCULATORS.length + ICU_PROTOCOLS.length + TOOL_SECTIONS.length + CARDIAC_TOOLS.length} tools · Tap any card to open
           </Text>
         </View>
+
+        {/* ── PCICU / CARDIAC SURGERY ── */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 }}>
+          <View style={{ flex: 1, height: 1, backgroundColor: isDark ? "#1D5243" : "#E2E8F0" }} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#E53E3E15", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
+            <Feather name="heart" size={12} color="#E53E3E" />
+            <Text style={{ fontSize: 11, fontWeight: "800", color: "#E53E3E", letterSpacing: 0.5 }}>PCICU · CARDIAC SURGERY</Text>
+          </View>
+          <View style={{ flex: 1, height: 1, backgroundColor: isDark ? "#1D5243" : "#E2E8F0" }} />
+        </View>
+
+        {CARDIAC_TOOLS.map((tool) => {
+          const fav = isFav("tool-" + tool.key);
+          return (
+            <TouchableOpacity
+              key={tool.key}
+              onPress={() => router.push({ pathname: "/tool/[id]", params: { id: tool.key } })}
+              activeOpacity={0.75}
+              style={[
+                styles.toolCard,
+                {
+                  backgroundColor: cardBg,
+                  borderColor: tool.color + "40",
+                  borderWidth: 1.5,
+                  ...Platform.select({
+                    ios: { shadowColor: tool.color, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.10, shadowRadius: 8 },
+                    android: { elevation: 3 },
+                    web: { boxShadow: `0 2px 10px ${tool.color}20` },
+                  }),
+                },
+              ]}
+            >
+              <View style={[styles.stripe, { backgroundColor: tool.color }]} />
+              <View style={[styles.iconWrap, { backgroundColor: tool.color + "1A" }]}>
+                <Feather name={tool.icon as any} size={20} color={tool.color} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 }}>
+                  <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={1}>
+                    {tool.title}
+                  </Text>
+                  <View style={{ backgroundColor: tool.color, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
+                    <Text style={{ fontSize: 8, fontWeight: "800", color: "#FFFFFF" }}>{tool.badge}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.toolSubtitle, { color: textMuted }]} numberOfLines={2}>
+                  {tool.subtitle}
+                </Text>
+              </View>
+              <View style={{ alignItems: "center", gap: 6 }}>
+                {fav && <View style={[styles.favDot, { backgroundColor: tool.color }]} />}
+                <Feather name="chevron-right" size={18} color={tool.color} />
+              </View>
+            </TouchableOpacity>
+          );
+        })}
 
         {/* ── CLINICAL CALCULATORS ── */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 }}>
@@ -433,7 +580,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     marginBottom: 10,
-    padding: 14,
+    padding: 16,
+    minHeight: 72,
     gap: 12,
     overflow: "hidden",
   },
@@ -447,8 +595,8 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 16,
   },
   iconWrap: {
-    width: 42,
-    height: 42,
+    width: 46,
+    height: 46,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",

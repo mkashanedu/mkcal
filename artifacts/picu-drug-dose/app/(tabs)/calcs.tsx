@@ -1057,6 +1057,44 @@ export default function CalcsScreen() {
           )}
         </View>
 
+        {/* ══ 12. CARDIAC SURGERY · PCICU ═════════════════════════════════ */}
+        <View style={sh.sWrap}>
+          <SectionHeader title="Cardiac Surgery · PCICU" icon="heart" color="#E53E3E"
+            open={openSection === "pcicu"} onToggle={() => toggle("pcicu")} isDark={isDark} />
+          {openSection === "pcicu" && (
+            <Body>
+              <Text style={[sh.refText, { color: textMuted }]}>Post-op cardiac surgery tools — ICU Cardiac Information Folder · Harriet Lane 24e</Text>
+              {[
+                { id: "pcicu", label: "PCICU · Cardiac Surgery Hub", sub: "All cardiac tools in one place" },
+                { id: "lesion-pathways", label: "Lesion Post-Op Pathways", sub: "19 operations · SpO2 targets by lesion" },
+                { id: "handover", label: "STICH Handover", sub: "Theatre → ICU handover checklist" },
+                { id: "jet", label: "JET Protocol", sub: "Junctional ectopic tachycardia" },
+                { id: "lcos", label: "Low Cardiac Output (LCOS)", sub: "Recognise & first steps" },
+                { id: "postop-htn", label: "Post-Op Hypertension", sub: "BP limits · esmolol & SNP titration" },
+                { id: "pht-crisis", label: "Pulmonary Hypertension Crisis", sub: "Crisis signs & actions" },
+                { id: "pacing", label: "Epicardial Pacing Helper", sub: "Modes · hourly record · thresholds" },
+                { id: "drain-tracker", label: "Chest Drain Tracker", sub: "Losses mL/kg · removal analgesia" },
+                { id: "open-chest", label: "Open Chest & Closure", sub: "Open-chest care · closure checklist" },
+                { id: "blood-products", label: "Post-Bypass Blood Products", sub: "PRBC · FFP · platelets · cryo by weight" },
+              ].map((row) => (
+                <TouchableOpacity
+                  key={row.id}
+                  onPress={() => router.push({ pathname: "/tool/[id]", params: { id: row.id } })}
+                  activeOpacity={0.75}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: border, backgroundColor: isDark ? "#041B16" : "#F8FAFC" }}
+                >
+                  <Feather name="heart" size={15} color="#E53E3E" />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: "700", color: textPrimary }}>{row.label}</Text>
+                    <Text style={{ fontSize: 11.5, color: textMuted, marginTop: 1 }}>{row.sub}</Text>
+                  </View>
+                  <Feather name="chevron-right" size={16} color="#E53E3E" />
+                </TouchableOpacity>
+              ))}
+            </Body>
+          )}
+        </View>
+
         <ProfessionalFooter />
       </ScrollView>
     </View>
