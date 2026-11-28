@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 
 import Colors from "@/constants/colors";
 import { StarButton } from "@/components/StarButton";
@@ -115,6 +115,22 @@ function Chip({ label, selected, color, onPress }: { label: string; selected: bo
 }
 
 // ─── ABG Interpretation ───────────────────────────────────────────────────────
+// Section body wrapper — MODULE LEVEL on purpose. This used to be defined
+// inside CalcsScreen; a component defined inside another component gets a
+// new identity on every render, so every TextInput inside every section
+// remounted on each keystroke and the keyboard dismissed after one press.
+const CALC_SECTION_KEYS = ["elec", "abg", "osmo", "airway", "tran", "seiz", "card", "gir", "burns", "bloods", "pcicu"];
+
+function Body({ children, isDark }: { children: React.ReactNode; isDark: boolean }) {
+  const cardBg = isDark ? "#0B352B" : "#FFF";
+  const border = isDark ? "#1D5243" : "#E2E8F0";
+  return (
+    <View style={[sh.body, { backgroundColor: cardBg, borderColor: border }]}>
+      {children}
+    </View>
+  );
+}
+
 function interpretABG(
   pH: number, pco2: number, hco3: number, source: "arterial" | "venous" | "capillary" = "arterial",
   na: number, cl: number, bd: number, wt: number,
@@ -341,8 +357,16 @@ export default function CalcsScreen() {
   const [openSection, setOpenSection] = useState<string | null>(null);
   const toggle = (key: string) => setOpenSection((p) => (p === key ? null : key));
 
+  // Deep link from the Home mega-search: /(tabs)/calcs?section=<key> opens
+  // that calculator section directly.
+  const { section: sectionParam } = useLocalSearchParams<{ section?: string }>();
+  useEffect(() => {
+    if (sectionParam && CALC_SECTION_KEYS.includes(sectionParam)) {
+      setOpenSection(sectionParam);
+    }
+  }, [sectionParam]);
+
   const bg = isDark ? "#06231D" : "#F0F4F8";
-  const cardBg = isDark ? "#0B352B" : "#FFF";
   const border = isDark ? "#1D5243" : "#E2E8F0";
   const textPrimary = isDark ? "#C9E8DF" : "#0D1B2A";
   const textMuted = isDark ? "#83ACA1" : "#8A9BB0";
@@ -519,13 +543,7 @@ export default function CalcsScreen() {
   const totalBurn24 = parkland24 + Math.round(maintBurn);
 
   // ─── render helpers ───────────────────────────────────────────────────────
-  function Body({ children }: { children: React.ReactNode }) {
-    return (
-      <View style={[sh.body, { backgroundColor: cardBg, borderColor: border }]}>
-        {children}
-      </View>
-    );
-  }
+  // (Body is hoisted to module level above — see the note there.)
 
   return (
     <View style={[sh.container, { backgroundColor: bg }]}>
@@ -560,7 +578,7 @@ export default function CalcsScreen() {
           <SectionHeader title="Electrolyte Correction" icon="zap" color="#0D9488"
             open={openSection === "elec"} onToggle={() => toggle("elec")} isDark={isDark} />
           {openSection === "elec" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e · Nelson 22e</Text>
               <View style={sh.chipRow}>
                 <Chip label="K⁺ Potassium" selected={eIon === "K"} color="#0D9488" onPress={() => setEIon("K")} />
@@ -632,7 +650,7 @@ export default function CalcsScreen() {
           <SectionHeader title="ABG Analyzer" icon="wind" color="#7C3AED"
             open={openSection === "abg"} onToggle={() => toggle("abg")} isDark={isDark} />
           {openSection === "abg" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.refText, { color: textMuted }]}>
                 {abgSource === "venous"
                   ? `Normal VBG${abgAgeBand === "neonate" ? " (neonate)" : ""}: pH 7.31–7.41 · pCO₂ 40–50 · HCO₃ ${abgAgeBand === "neonate" ? "20" : "22"}–26`
@@ -766,7 +784,7 @@ export default function CalcsScreen() {
           <SectionHeader title="Osmotherapy · Raised ICP" icon="alert-triangle" color="#EA580C"
             open={openSection === "osmo"} onToggle={() => toggle("osmo")} isDark={isDark} />
           {openSection === "osmo" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e · Nelson 22e</Text>
               <InputField label="Weight (kg)" value={osmoWt} onChange={setOsmoWt} placeholder="e.g. 20" isDark={isDark} />
               <Text style={[sh.sectionLabel, { color: textPrimary }]}>Mannitol (20% or 25%)</Text>
@@ -798,7 +816,7 @@ export default function CalcsScreen() {
           <SectionHeader title="Airway & Lines (OETT · UAC · UVC)" icon="cpu" color="#0D9488"
             open={openSection === "airway"} onToggle={() => toggle("airway")} isDark={isDark} />
           {openSection === "airway" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.sectionLabel, { color: textPrimary }]}>Endotracheal Tube (OETT)</Text>
               <InputField label="Age (years)" value={airAge} onChange={setAirAge} placeholder="e.g. 4" isDark={isDark} />
               {uncuffed !== null && (
@@ -830,7 +848,7 @@ export default function CalcsScreen() {
           <SectionHeader title="Pediatric Transfusion" icon="droplet" color="#B91C1C"
             open={openSection === "tran"} onToggle={() => toggle("tran")} isDark={isDark} />
           {openSection === "tran" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e · Nelson 22e</Text>
               <InputField label="Weight (kg)" value={tranWt} onChange={setTranWt} placeholder="e.g. 20" isDark={isDark} />
               <Text style={[sh.refText, { color: textMuted }]}>Optional: Use haematocrit formula for PRBC volume</Text>
@@ -864,7 +882,7 @@ export default function CalcsScreen() {
           <SectionHeader title="Status Epilepticus Pathway" icon="clock" color="#DC2626"
             open={openSection === "seiz"} onToggle={() => toggle("seiz")} isDark={isDark} />
           {openSection === "seiz" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.refText, { color: textMuted }]}>Ref: Neurocritical Care Society status epilepticus guideline · Harriet Lane 24e</Text>
               <InputField label="Weight (kg, 0.5–150)" value={seWt} onChange={setSeWt} placeholder="e.g. 18" isDark={isDark} />
 
@@ -937,7 +955,7 @@ export default function CalcsScreen() {
           <SectionHeader title="Cardiac · Tet Spells · PGE1" icon="heart" color="#E53E3E"
             open={openSection === "card"} onToggle={() => toggle("card")} isDark={isDark} />
           {openSection === "card" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e · Nelson 22e</Text>
               <InputField label="Weight (kg)" value={cardWt} onChange={setCardWt} placeholder="e.g. 5" isDark={isDark} />
               <Text style={[sh.sectionLabel, { color: textPrimary }]}>PGE1 (Alprostadil) Infusion</Text>
@@ -987,7 +1005,7 @@ export default function CalcsScreen() {
           <SectionHeader title="GIR & TPN Calculator" icon="bar-chart-2" color="#059669"
             open={openSection === "gir"} onToggle={() => toggle("gir")} isDark={isDark} />
           {openSection === "gir" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.infoText, { color: textPrimary, lineHeight: 20 }]}>GIR calculator ab Tools tab me he — rate se GIR aur target GIR se rate, dono wahan milte hein.</Text>
               <TouchableOpacity onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "gir" } })}
                 style={{ marginTop: 10, paddingVertical: 12, borderRadius: 10, alignItems: "center", backgroundColor: "#059669" }}>
@@ -1002,7 +1020,7 @@ export default function CalcsScreen() {
           <SectionHeader title="Pediatric Burns · Parkland Formula" icon="thermometer" color="#B45309"
             open={openSection === "burns"} onToggle={() => toggle("burns")} isDark={isDark} />
           {openSection === "burns" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.refText, { color: textMuted }]}>Parkland: 4 × weight (kg) × %TBSA = total RL in 24h</Text>
               <View style={sh.triRow}>
                 <View style={{ flex: 1 }}>
@@ -1036,7 +1054,7 @@ export default function CalcsScreen() {
           <SectionHeader title="Bloods & Lytes Reference" icon="droplet" color="#DC2626"
             open={openSection === "bloods"} onToggle={() => toggle("bloods")} isDark={isDark} />
           {openSection === "bloods" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.refText, { color: textMuted }]}>Ref: Normal values & volumes — Harriet Lane 24e · Nelson 22e</Text>
               <View style={sh.resultBox}>
                 {[
@@ -1062,7 +1080,7 @@ export default function CalcsScreen() {
           <SectionHeader title="Cardiac Surgery · PCICU" icon="heart" color="#E53E3E"
             open={openSection === "pcicu"} onToggle={() => toggle("pcicu")} isDark={isDark} />
           {openSection === "pcicu" && (
-            <Body>
+            <Body isDark={isDark}>
               <Text style={[sh.refText, { color: textMuted }]}>Post-op cardiac surgery tools — ICU Cardiac Information Folder · Harriet Lane 24e</Text>
               {[
                 { id: "pcicu", label: "PCICU · Cardiac Surgery Hub", sub: "All cardiac tools in one place" },

@@ -523,7 +523,7 @@ function ScenarioFluidPanel({scenario,kCl,isDark,textMuted,textPrimary}:{scenari
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function ToolDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, lesion } = useLocalSearchParams<{ id: string; lesion?: string }>();
   const { isDark } = useTheme();
   const { weight } = useWeight();
   const { isFav, toggleFav } = useFavorites();
@@ -2208,7 +2208,7 @@ export default function ToolDetailScreen() {
           <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
             <StarButton isFav={isFav("tool-lesion-pathways")} onToggle={()=>toggleFav({id:"tool-lesion-pathways",type:"tool",label:"Lesion Post-Op Pathways",color:"#E53E3E"})} size={18} color="#E53E3E"/>
           </View>
-          <LesionPathways isDark={isDark}/>
+          <LesionPathways isDark={isDark} initialKey={lesion}/>
         </View>
       );
 

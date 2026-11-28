@@ -248,6 +248,100 @@ const ASTHMA_PROTOCOL = {
 };
 
 // ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
+// ── Hoisted sub-components (module level — do NOT move back inside) ──────────
+// InputRow renders the actual TextInputs. When these lived inside
+// VentilatorTool, every render created new component types, so React
+// remounted every input on each keystroke and the keyboard dismissed after
+// a single press. Colours derive from isDark with the same values the screen
+// itself uses.
+function ventColors(isDark: boolean) {
+  return {
+    border: isDark ? "#1D5243" : "#E2E8F0",
+    tp: isDark ? "#C9E8DF" : "#0D1B2A",
+    tm: isDark ? "#83ACA1" : "#8A9BB0",
+    inputBg: isDark ? "#041B16" : "#F8FAFC",
+    card: isDark ? "#0B352B" : "#FFFFFF",
+  };
+}
+
+function InputRow({ isDark, label, value, onChange, unit, placeholder }: {
+  isDark: boolean;
+  label: string; value: string; onChange: (v: string) => void;
+  unit?: string; placeholder?: string;
+}) {
+  const { tm, tp, inputBg, border } = ventColors(isDark);
+  return (
+    <View style={s.inputRow}>
+      <Text style={[s.inputLabel, { color: tm }]}>{label}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <TextInput
+          style={[s.input, { color: tp, backgroundColor: inputBg, borderColor: border }]}
+          value={value} onChangeText={onChange}
+          keyboardType="decimal-pad"
+          placeholder={placeholder ?? "—"}
+          placeholderTextColor={tm}
+        />
+        {unit ? <Text style={{ fontSize: 12, color: tm, minWidth: 52 }}>{unit}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+function PressureCheck({ isDark, label, value, ok, target: tgt }: {
+  isDark: boolean;
+  label: string; value: string | null; ok: boolean | null; target: string;
+}) {
+  const { tm } = ventColors(isDark);
+  const color = ok === null ? tm : ok ? "#16A34A" : "#DC2626";
+  return (
+    <View style={[s.pressureRow, { borderColor: color + "40" }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 11, color: tm, fontWeight: "600" }}>{label}</Text>
+        <Text style={{ fontSize: 10, color: tm, marginTop: 1 }}>Target: {tgt}</Text>
+      </View>
+      <View style={{ alignItems: "flex-end" }}>
+        <Text style={{ fontSize: 18, fontWeight: "800", color }}>{value ?? "—"}</Text>
+        {ok !== null && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
+            <Feather name={ok ? "check-circle" : "alert-circle"} size={11} color={color} />
+            <Text style={{ fontSize: 10, color, fontWeight: "700" }}>{ok ? "OK" : "EXCEED"}</Text>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function ProtocolSection({ isDark, title, items, color, open, onToggle }: {
+  isDark: boolean; title: string; items: string[]; color: string;
+  open: boolean; onToggle: () => void;
+}) {
+  const { tp, card } = ventColors(isDark);
+  return (
+    <View style={{ borderRadius: 10, overflow: "hidden", borderWidth: 1, borderColor: isDark ? "#1D5243" : "#E2E8F0" }}>
+      <TouchableOpacity
+        onPress={onToggle}
+        style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12,
+          backgroundColor: open ? color + "10" : (isDark ? "#041B16" : "#F8FAFC") }}
+        activeOpacity={0.8}
+      >
+        <Feather name={open ? "chevron-up" : "chevron-down"} size={16} color={color} />
+        <Text style={{ flex: 1, fontSize: 13, fontWeight: "700", color: open ? color : tp }}>{title}</Text>
+      </TouchableOpacity>
+      {open && (
+        <View style={{ padding: 12, gap: 6, backgroundColor: card }}>
+          {items.map((item, i) => (
+            <View key={i} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+              <Text style={{ fontSize: 14, color, marginTop: -2 }}>•</Text>
+              <Text style={{ fontSize: 12, color: tp, flex: 1, lineHeight: 18 }}>{item}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function VentilatorTool() {
   const { isDark } = useTheme();
   const { weight: ctxWeight } = useWeight();
@@ -383,49 +477,10 @@ export function VentilatorTool() {
     return { text: bad, color: "#DC2626" };
   }
 
-  function InputRow({ label, value, onChange, unit, placeholder }: {
-    label: string; value: string; onChange: (v: string) => void;
-    unit?: string; placeholder?: string;
-  }) {
-    return (
-      <View style={s.inputRow}>
-        <Text style={[s.inputLabel, { color: tm }]}>{label}</Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <TextInput
-            style={[s.input, { color: tp, backgroundColor: inputBg, borderColor: border }]}
-            value={value} onChangeText={onChange}
-            keyboardType="decimal-pad"
-            placeholder={placeholder ?? "—"}
-            placeholderTextColor={tm}
-          />
-          {unit ? <Text style={{ fontSize: 12, color: tm, minWidth: 52 }}>{unit}</Text> : null}
-        </View>
-      </View>
-    );
-  }
-
-  function PressureCheck({ label, value, ok, target: tgt }: {
-    label: string; value: string | null; ok: boolean | null; target: string;
-  }) {
-    const color = ok === null ? tm : ok ? "#16A34A" : "#DC2626";
-    return (
-      <View style={[s.pressureRow, { borderColor: color + "40" }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 11, color: tm, fontWeight: "600" }}>{label}</Text>
-          <Text style={{ fontSize: 10, color: tm, marginTop: 1 }}>Target: {tgt}</Text>
-        </View>
-        <View style={{ alignItems: "flex-end" }}>
-          <Text style={{ fontSize: 18, fontWeight: "800", color }}>{value ?? "—"}</Text>
-          {ok !== null && (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
-              <Feather name={ok ? "check-circle" : "alert-circle"} size={11} color={color} />
-              <Text style={{ fontSize: 10, color, fontWeight: "700" }}>{ok ? "OK" : "EXCEED"}</Text>
-            </View>
-          )}
-        </View>
-      </View>
-    );
-  }
+  // InputRow / PressureCheck / ProtocolSection are hoisted to module level
+  // (above VentilatorTool). Defining them here gave them a new component
+  // identity on every render, remounting every TextInput per keystroke and
+  // dismissing the on-screen keyboard.
 
   // ─────────────────────────────────────────────────────────────────────────
   // RENDER: Calculator Tab
@@ -476,7 +531,7 @@ export function VentilatorTool() {
             <Text style={[s.cardTitle, { color: tp }]}>Patient Weight</Text>
           </View>
           <View style={{ marginTop: 10 }}>
-            <InputRow label="Weight (IBW preferred)" value={weight} onChange={setWeight} unit="kg" placeholder="kg" />
+            <InputRow isDark={isDark} label="Weight (IBW preferred)" value={weight} onChange={setWeight} unit="kg" placeholder="kg" />
             {ctxWeight > 0 && (
               <TouchableOpacity onPress={() => setWeight(ctxWeight.toString())}
                 style={{ marginTop: 6, flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -568,7 +623,7 @@ export function VentilatorTool() {
             <Text style={[s.cardTitle, { color: tp }]}>Respiratory Rate & I:E Ratio</Text>
           </View>
           <View style={{ marginTop: 10, gap: 8 }}>
-            <InputRow label="Respiratory Rate" value={rr} onChange={setRr} unit="breaths/min" placeholder="e.g. 20" />
+            <InputRow isDark={isDark} label="Respiratory Rate" value={rr} onChange={setRr} unit="breaths/min" placeholder="e.g. 20" />
 
             {/* I:E selector */}
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
@@ -636,8 +691,8 @@ export function VentilatorTool() {
             <Text style={[s.cardTitle, { color: tp }]}>FiO₂ & PEEP</Text>
           </View>
           <View style={{ marginTop: 10, gap: 8 }}>
-            <InputRow label="FiO₂" value={fio2} onChange={setFio2} unit="%" placeholder="e.g. 40" />
-            <InputRow label="PEEP" value={peep} onChange={setPeep} unit="cmH₂O" placeholder="e.g. 8" />
+            <InputRow isDark={isDark} label="FiO₂" value={fio2} onChange={setFio2} unit="%" placeholder="e.g. 40" />
+            <InputRow isDark={isDark} label="PEEP" value={peep} onChange={setPeep} unit="cmH₂O" placeholder="e.g. 8" />
 
             {/* PEEP check — PARDS strategies only (in asthma, low PEEP is intended) */}
             {(pathology === "mild-moderate" || pathology === "severe") && peepNum > 0 && (
@@ -722,26 +777,26 @@ export function VentilatorTool() {
             <Text style={[s.cardTitle, { color: tp }]}>Pressure Safety Checks</Text>
           </View>
           <View style={{ marginTop: 10, gap: 8 }}>
-            <InputRow label="Peak Inspiratory Pressure (PIP)" value={pip} onChange={setPip} unit="cmH₂O" placeholder="cmH₂O" />
-            <InputRow label="Plateau Pressure (Pplat)" value={pplat} onChange={setPplat} unit="cmH₂O" placeholder="cmH₂O" />
+            <InputRow isDark={isDark} label="Peak Inspiratory Pressure (PIP)" value={pip} onChange={setPip} unit="cmH₂O" placeholder="cmH₂O" />
+            <InputRow isDark={isDark} label="Plateau Pressure (Pplat)" value={pplat} onChange={setPplat} unit="cmH₂O" placeholder="cmH₂O" />
 
             {/* Derived values */}
             {(pipNum > 0 || pplatNum > 0) && (
               <View style={{ gap: 8, marginTop: 6 }}>
-                <PressureCheck
+                <PressureCheck isDark={isDark}
                   label="Peak Inspiratory Pressure (PIP)"
                   value={pipNum > 0 ? `${pipNum} cmH₂O` : null}
                   ok={pipNum > 0 ? pipNum < 30 : null}
                   target="< 28–30 cmH₂O"
                 />
-                <PressureCheck
+                <PressureCheck isDark={isDark}
                   label="Plateau Pressure (Pplat)"
                   value={pplatNum > 0 ? `${pplatNum} cmH₂O` : null}
                   ok={pplatNum > 0 ? pplatNum < 28 : null}
                   target="< 28 cmH₂O (limit ≤ 30)"
                 />
                 {drivingPressure !== null && (
-                  <PressureCheck
+                  <PressureCheck isDark={isDark}
                     label="Driving Pressure (Pplat − Total PEEP)"
                     value={`${drivingPressure} cmH₂O`}
                     ok={drivingPressure <= 15}
@@ -787,11 +842,11 @@ export function VentilatorTool() {
             <Text style={[s.cardTitle, { color: tp }]}>Lung Mechanics & Oxygenation</Text>
           </View>
           <View style={{ marginTop: 10, gap: 8 }}>
-            <InputRow label="Measured (exhaled) Vt" value={vtMeas} onChange={setVtMeas} unit="mL" placeholder="e.g. 120" />
-            <InputRow label="Auto-PEEP (intrinsic, optional)" value={autoPeep} onChange={setAutoPeep} unit="cmH₂O" placeholder="0" />
-            <InputRow label="Mean Airway Pressure (MAP)" value={mapP} onChange={setMapP} unit="cmH₂O" placeholder="e.g. 12" />
-            <InputRow label="PaO₂ (from ABG)" value={pao2} onChange={setPao2} unit="mmHg" placeholder="e.g. 80" />
-            <InputRow label="SpO₂" value={spo2} onChange={setSpo2} unit="%" placeholder="e.g. 94" />
+            <InputRow isDark={isDark} label="Measured (exhaled) Vt" value={vtMeas} onChange={setVtMeas} unit="mL" placeholder="e.g. 120" />
+            <InputRow isDark={isDark} label="Auto-PEEP (intrinsic, optional)" value={autoPeep} onChange={setAutoPeep} unit="cmH₂O" placeholder="0" />
+            <InputRow isDark={isDark} label="Mean Airway Pressure (MAP)" value={mapP} onChange={setMapP} unit="cmH₂O" placeholder="e.g. 12" />
+            <InputRow isDark={isDark} label="PaO₂ (from ABG)" value={pao2} onChange={setPao2} unit="mmHg" placeholder="e.g. 80" />
+            <InputRow isDark={isDark} label="SpO₂" value={spo2} onChange={setSpo2} unit="%" placeholder="e.g. 94" />
 
             {totalPeep !== null && (
               <View style={[s.pressureRow, { borderColor: "#0D948840" }]}>
@@ -1016,34 +1071,6 @@ export function VentilatorTool() {
   // ─────────────────────────────────────────────────────────────────────────
   // RENDER: Protocols Tab
   // ─────────────────────────────────────────────────────────────────────────
-  function ProtocolSection({ title, items, color }: { title: string; items: string[]; color: string }) {
-    const key = title;
-    const open = expandedSection === key;
-    return (
-      <View style={{ borderRadius: 10, overflow: "hidden", borderWidth: 1, borderColor: isDark ? "#1D5243" : "#E2E8F0" }}>
-        <TouchableOpacity
-          onPress={() => setExpandedSection(open ? null : key)}
-          style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12,
-            backgroundColor: open ? color + "10" : (isDark ? "#041B16" : "#F8FAFC") }}
-          activeOpacity={0.8}
-        >
-          <Feather name={open ? "chevron-up" : "chevron-down"} size={16} color={color} />
-          <Text style={{ flex: 1, fontSize: 13, fontWeight: "700", color: open ? color : tp }}>{title}</Text>
-        </TouchableOpacity>
-        {open && (
-          <View style={{ padding: 12, gap: 6, backgroundColor: card }}>
-            {items.map((item, i) => (
-              <View key={i} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
-                <Text style={{ fontSize: 14, color, marginTop: -2 }}>•</Text>
-                <Text style={{ fontSize: 12, color: tp, flex: 1, lineHeight: 18 }}>{item}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
-    );
-  }
-
   function renderProtocols() {
     return (
       <View style={{ gap: 14 }}>
@@ -1101,7 +1128,7 @@ export function VentilatorTool() {
             <Text style={{ fontSize: 12, fontWeight: "800", color: tm, letterSpacing: 0.5, marginBottom: 8 }}>MANAGEMENT STRATEGY</Text>
             <View style={{ gap: 8 }}>
               {PARDS_PROTOCOL.strategy.map((section) => (
-                <ProtocolSection key={section.title} title={section.title} items={section.items} color="#DC2626" />
+                <ProtocolSection isDark={isDark} open={expandedSection === section.title} onToggle={() => setExpandedSection(expandedSection === section.title ? null : section.title)} key={section.title} title={section.title} items={section.items} color="#DC2626" />
               ))}
             </View>
           </View>
@@ -1128,7 +1155,7 @@ export function VentilatorTool() {
             <Text style={{ fontSize: 12, fontWeight: "800", color: tm, letterSpacing: 0.5, marginBottom: 8 }}>STRATEGY & PROTOCOLS</Text>
             <View style={{ gap: 8 }}>
               {ASTHMA_PROTOCOL.strategy.map((section) => (
-                <ProtocolSection key={section.title} title={section.title} items={section.items} color="#7C3AED" />
+                <ProtocolSection isDark={isDark} open={expandedSection === section.title} onToggle={() => setExpandedSection(expandedSection === section.title ? null : section.title)} key={section.title} title={section.title} items={section.items} color="#7C3AED" />
               ))}
             </View>
           </View>
@@ -1194,13 +1221,13 @@ export function VentilatorTool() {
               </View>
             </View>
             <View style={{ gap: 8 }}>
-              <ProtocolSection title="DOPE — check first" color="#EA580C" items={[
+              <ProtocolSection isDark={isDark} open={expandedSection === "DOPE — check first"} onToggle={() => setExpandedSection(expandedSection === "DOPE — check first" ? null : "DOPE — check first")} title="DOPE — check first" color="#EA580C" items={[
                 "D — Displacement: ETT slipped out or into a main bronchus — check depth marking, equal chest rise, EtCO₂ trace",
                 "O — Obstruction: kinked or bitten tube, secretions, mucus plug — pass a suction catheter to test patency",
                 "P — Pneumothorax: sudden desaturation, asymmetric breath sounds, hypotension — decompress immediately if tension",
                 "E — Equipment: circuit leak/disconnection, water in the tubing, ventilator or valve fault",
               ]} />
-              <ProtocolSection title="Circuit & patient causes" color="#EA580C" items={[
+              <ProtocolSection isDark={isDark} open={expandedSection === "Circuit & patient causes"} onToggle={() => setExpandedSection(expandedSection === "Circuit & patient causes" ? null : "Circuit & patient causes")} title="Circuit & patient causes" color="#EA580C" items={[
                 "Biting the ETT — bite block; review sedation and pain",
                 "Secretions / mucus plug — suction, then reassess pressures",
                 "Bronchospasm — slow, prolonged expiratory flow on the waveform; treat the cause",
@@ -1208,7 +1235,7 @@ export function VentilatorTool() {
                 "Patient dyssynchrony / fighting the ventilator — pain, sedation depth, trigger settings",
                 "Read the gap: wide PIP–Pplat gap = resistance problem · PIP and Pplat both high and close = compliance problem",
               ]} />
-              <ProtocolSection title="Immediate actions" color="#EA580C" items={[
+              <ProtocolSection isDark={isDark} open={expandedSection === "Immediate actions"} onToggle={() => setExpandedSection(expandedSection === "Immediate actions" ? null : "Immediate actions")} title="Immediate actions" color="#EA580C" items={[
                 "If unsure — disconnect and hand-ventilate with 100% O₂ (bag with PEEP valve) while you assess",
                 "Asthma with suspected auto-PEEP: disconnect briefly and watch the chest fall",
                 "Call for help early — confirm the EtCO₂ waveform is present",
@@ -1245,7 +1272,7 @@ export function VentilatorTool() {
 
             {/* HFOV starting-settings mini calculator */}
             <Text style={{ fontSize: 12, fontWeight: "800", color: tm, letterSpacing: 0.5, marginBottom: 6 }}>STARTING SETTINGS — BY WEIGHT</Text>
-            <InputRow label="Weight" value={hfovWt} onChange={setHfovWt} unit="kg" placeholder="kg" />
+            <InputRow isDark={isDark} label="Weight" value={hfovWt} onChange={setHfovWt} unit="kg" placeholder="kg" />
             {hfovWtNum > 0 && (
               <View style={{ marginTop: 6, marginBottom: 4 }}>
                 {[
@@ -1263,26 +1290,26 @@ export function VentilatorTool() {
             )}
 
             <View style={{ gap: 8, marginTop: 8 }}>
-              <ProtocolSection title="MAP Strategy" color="#0D9488" items={[
+              <ProtocolSection isDark={isDark} open={expandedSection === "MAP Strategy"} onToggle={() => setExpandedSection(expandedSection === "MAP Strategy" ? null : "MAP Strategy")} title="MAP Strategy" color="#0D9488" items={[
                 "FiO₂: start 1.0, then wean to the SpO₂ target",
                 "From conventional ventilation: MAP = CMV MAP + 2–5 cmH₂O (neonates) · + 5–8 cmH₂O (infants/children); PICU open-lung protocols use +3–5",
                 "Starting directly on HFOV: neonate MAP 8–10 cmH₂O · infant/child 15–20 cmH₂O",
                 "Adjust MAP in 1–2 cmH₂O steps for oxygenation — CXR expansion target ≈ 8–9 posterior ribs",
               ]} />
-              <ProtocolSection title="Amplitude & Chest Wiggle" color="#0D9488" items={[
+              <ProtocolSection isDark={isDark} open={expandedSection === "Amplitude & Chest Wiggle"} onToggle={() => setExpandedSection(expandedSection === "Amplitude & Chest Wiggle" ? null : "Amplitude & Chest Wiggle")} title="Amplitude & Chest Wiggle" color="#0D9488" items={[
                 "Set the 3100A power from the weight band above, then titrate amplitude (ΔP) until chest wiggle (CWF) is seen from the nipple line to the umbilicus / upper thigh",
                 "Inspiratory time: 33% (standard)",
                 "Frequency by size: preterm neonate 15 Hz · term neonate 12 Hz · infant/child 10 Hz · older child 8 Hz — LOWER frequency = MORE CO₂ clearance",
                 "Bias flow by age: neonate 15–20 · <1 yr 15–25 · 1–8 yr 15–30 · ≥8 yr 25–40 L/min",
               ]} />
-              <ProtocolSection title="Adjustment Rules" color="#0D9488" items={[
+              <ProtocolSection isDark={isDark} open={expandedSection === "Adjustment Rules"} onToggle={() => setExpandedSection(expandedSection === "Adjustment Rules" ? null : "Adjustment Rules")} title="Adjustment Rules" color="#0D9488" items={[
                 "PaCO₂ high → increase amplitude FIRST, then DECREASE frequency",
                 "Oxygenation poor → increase MAP (recruitment) and/or FiO₂",
               ]} />
-              <ProtocolSection title="Weaning" color="#0D9488" items={[
+              <ProtocolSection isDark={isDark} open={expandedSection === "Weaning"} onToggle={() => setExpandedSection(expandedSection === "Weaning" ? null : "Weaning")} title="Weaning" color="#0D9488" items={[
                 "FiO₂ < 0.40–0.45 AND MAP < 16–17 cmH₂O → consider switching back to conventional ventilation at a MAP 3–4 cmH₂O lower",
               ]} />
-              <ProtocolSection title="Cautions" color="#0D9488" items={[
+              <ProtocolSection isDark={isDark} open={expandedSection === "Cautions"} onToggle={() => setExpandedSection(expandedSection === "Cautions" ? null : "Cautions")} title="Cautions" color="#0D9488" items={[
                 "High MAP can drop blood pressure — watch haemodynamics closely",
                 "Air-leak syndromes — reassess if a new leak appears",
                 "Needs deep sedation ± neuromuscular blockade",

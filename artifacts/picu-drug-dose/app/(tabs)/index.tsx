@@ -25,6 +25,7 @@ import { useHistory } from "@/context/HistoryContext";
 import { matchesDrugQuery } from "@/lib/search";
 import { isHighAlertDrug } from "@/lib/highAlert";
 import { CONDITION_GROUPS, conditionForQuery } from "@/lib/indications";
+import { LESIONS } from "@/constants/lesionPathways";
 
 // ── Search index for Tools ────────────────────────────────────────────────────
 const SEARCH_TOOLS = [
@@ -61,15 +62,19 @@ const SEARCH_TOOLS = [
   { key: "blood-products",        title: "Post-Bypass Blood Products",      subtitle: "PRBC · FFP · platelets · cryoprecipitate by weight",      icon: "droplet",    color: "#B91C1C", kw: "blood products transfusion prbc ffp platelets cryoprecipitate bypass crossmatch" },
 ];
 
+// `section` is the Calcs tab's section key — results deep-link straight to
+// that section (calcs.tsx reads ?section= and opens it).
 const SEARCH_PROTOCOLS = [
-  { key: "abg",            title: "ABG Analyzer",                 subtitle: "Calcs · Acid-base · Winter's · Anion gap",            icon: "activity",   color: "#B45309", kw: "abg arterial blood gas acid base winter anion gap ph paco2" },
-  { key: "osmo",           title: "Osmotherapy — Raised ICP",     subtitle: "Calcs · Mannitol · 3% Hypertonic Saline",             icon: "zap",        color: "#B45309", kw: "mannitol hypertonic saline osmotherapy icp raised intracranial 3%" },
-  { key: "airway",         title: "Airway & Lines Sizes",         subtitle: "Calcs · ETT · CVL · UVC/UAC sizes by weight/age",     icon: "wind",       color: "#B45309", kw: "ett tube line cvl uvc uac airway sizes" },
-  { key: "transfusion",    title: "Pediatric Transfusion",        subtitle: "Calcs · PRBC · Platelets · FFP · Cryoprecipitate",    icon: "droplet",    color: "#B45309", kw: "transfusion blood prbc platelet ffp cryoprecipitate crossmatch" },
-  { key: "status-epi",     title: "Status Epilepticus Protocol",  subtitle: "Calcs · Step-wise anti-seizure protocol",             icon: "zap",        color: "#B45309", kw: "status epilepticus seizure convulsion epilepsy fits daura protocol" },
-  { key: "tet-pge1",       title: "Tet Spells & PGE1",            subtitle: "Calcs · Hypercyanotic spells · Prostaglandin",        icon: "heart",      color: "#B45309", kw: "tet spell tof cyanotic prostaglandin pge1 alprostadil hypercyanotic" },
-  { key: "burns",          title: "Burns — Parkland Formula",     subtitle: "Calcs · 4 mL × kg × %TBSA · fluid resuscitation",     icon: "thermometer",color: "#B45309", kw: "burn parkland tbsa jalna fluids resuscitation" },
-  { key: "bloods",         title: "Bloods & Lytes Reference",     subtitle: "Calcs · Normal values · electrolytes reference",      icon: "clipboard",  color: "#B45309", kw: "blood values reference normal ranges labs electrolytes" },
+  { key: "abg",            section: "abg",    title: "ABG Analyzer",                 subtitle: "Calcs · Acid-base · Winter's · Anion gap",            icon: "activity",   color: "#B45309", kw: "abg arterial blood gas acid base winter anion gap ph paco2" },
+  { key: "osmo",           section: "osmo",   title: "Osmotherapy — Raised ICP",     subtitle: "Calcs · Mannitol · 3% Hypertonic Saline",             icon: "zap",        color: "#B45309", kw: "mannitol hypertonic saline osmotherapy icp raised intracranial 3%" },
+  { key: "airway",         section: "airway", title: "Airway & Lines Sizes",         subtitle: "Calcs · ETT · CVL · UVC/UAC sizes by weight/age",     icon: "wind",       color: "#B45309", kw: "ett tube line cvl uvc uac airway sizes" },
+  { key: "transfusion",    section: "tran",   title: "Pediatric Transfusion",        subtitle: "Calcs · PRBC · Platelets · FFP · Cryoprecipitate",    icon: "droplet",    color: "#B45309", kw: "transfusion blood prbc platelet ffp cryoprecipitate crossmatch" },
+  { key: "status-epi",     section: "seiz",   title: "Status Epilepticus Protocol",  subtitle: "Calcs · Step-wise anti-seizure protocol",             icon: "zap",        color: "#B45309", kw: "status epilepticus seizure convulsion epilepsy fits daura protocol" },
+  { key: "tet-pge1",       section: "card",   title: "Tet Spells & PGE1",            subtitle: "Calcs · Hypercyanotic spells · Prostaglandin",        icon: "heart",      color: "#B45309", kw: "tet spell tof cyanotic prostaglandin pge1 alprostadil hypercyanotic" },
+  { key: "burns",          section: "burns",  title: "Burns — Parkland Formula",     subtitle: "Calcs · 4 mL × kg × %TBSA · fluid resuscitation",     icon: "thermometer",color: "#B45309", kw: "burn parkland tbsa jalna fluids resuscitation" },
+  { key: "bloods",         section: "bloods", title: "Bloods & Lytes Reference",     subtitle: "Calcs · Normal values · electrolytes reference",      icon: "clipboard",  color: "#B45309", kw: "blood values reference normal ranges labs electrolytes" },
+  { key: "elec-calc",      section: "elec",   title: "Electrolyte Correction — Calcs", subtitle: "Calcs · K⁺ deficit · Na⁺ correction calculator",    icon: "zap",        color: "#B45309", kw: "electrolyte correction calculator potassium sodium deficit k+ na+ hypokalemia hyponatremia" },
+  { key: "gir-calc",       section: "gir",    title: "GIR & TPN — Calcs",            subtitle: "Calcs · Glucose infusion rate section",             icon: "bar-chart-2",color: "#B45309", kw: "gir tpn glucose infusion rate calcs parenteral nutrition" },
 ];
 
 const EMERGENCY_TERMS = ["emergency", "resus", "cpr", "code", "cardiac", "arrest", "pals", "acls", "defib", "adrenaline", "epinephrine"];
@@ -105,6 +110,11 @@ interface SearchResult {
   moduleColor: string;
   routePath: string;
   routeParams?: Record<string, string>;
+}
+
+interface SearchSection {
+  title: string;
+  items: SearchResult[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -149,15 +159,23 @@ export default function HomeScreen() {
   const showResults = q.length >= 1;
   const activeCondition = conditionForQuery(searchQuery);
 
-  // ── Search across all modules ───────────────────────────────────────
-  const results = useMemo((): SearchResult[] => {
+  // ── Mega search across ALL modules ──────────────────────────────────
+  // One grouped result list: Emergency · Drugs · Infusions · Tools ·
+  // Pathways (the 19 lesions, deep-linked into the pathway tool) ·
+  // Calculators (Calcs tab sections, deep-linked via ?section=). The
+  // filters run over the module-level datasets (548 drugs, 31 tools,
+  // 19 lesions) — cheap per keystroke, no per-render indexing.
+  const sections = useMemo((): SearchSection[] => {
     if (q.length < 1) return [];
-    const out: SearchResult[] = [];
+    const groups: SearchSection[] = [];
+    const pushGroup = (title: string, items: SearchResult[]) => {
+      if (items.length > 0) groups.push({ title, items });
+    };
 
     // Emergency — keyword match
     const isEmergencyQuery = EMERGENCY_TERMS.some((t) => t.startsWith(q) || q.startsWith(t.slice(0, 3)));
     if (isEmergencyQuery) {
-      out.push({
+      pushGroup("Emergency", [{
         id: "_emergency",
         label: "EMERGENCY / RESUSCITATION",
         sublabel: "Code Blue · PALS · Rapid reference",
@@ -166,7 +184,7 @@ export default function HomeScreen() {
         module: "Emergency",
         moduleColor: "#DC2626",
         routePath: "/(tabs)/emergency",
-      });
+      }]);
     }
 
     // Drugs — smart name match (aliases + typos), then condition-group
@@ -187,9 +205,9 @@ export default function HomeScreen() {
         !drugCondHitIds.has(d.id) &&
         d.indications.some((i) => i.toLowerCase().includes(q))
     );
-    [...drugNameHits, ...drugCondHits, ...drugIndHits].slice(0, 12).forEach((d) => {
+    pushGroup("Drugs", [...drugNameHits, ...drugCondHits, ...drugIndHits].slice(0, 10).map((d) => {
       const cat = CATEGORIES[d.category];
-      out.push({
+      return {
         id: "d-" + d.id,
         label: d.name,
         sublabel:
@@ -202,8 +220,8 @@ export default function HomeScreen() {
         moduleColor: "#0D9488",
         routePath: "/drug/[id]",
         routeParams: { id: d.id },
-      });
-    });
+      };
+    }));
 
     // Infusions — smart name match first, then indication/category
     const infNameHits  = INFUSION_DRUGS.filter((d) => matchesDrugQuery([d.name], q));
@@ -213,59 +231,76 @@ export default function HomeScreen() {
         !infNameHitIds.has(d.id) &&
         (d.indication.toLowerCase().includes(q) || d.category.toLowerCase().includes(q))
     );
-    [...infNameHits, ...infOtherHits].slice(0, 6).forEach((d) => {
-      out.push({
-        id: "i-" + d.id,
-        label: d.name,
-        sublabel: "Infusion · " + d.category,
-        color: d.color,
-        icon: "activity",
-        module: "Infusion",
-        moduleColor: "#7C3AED",
-        routePath: "/infusion/[id]",
-        routeParams: { id: d.id },
-      });
-    });
+    pushGroup("Infusions", [...infNameHits, ...infOtherHits].slice(0, 5).map((d) => ({
+      id: "i-" + d.id,
+      label: d.name,
+      sublabel: "Infusion · " + d.category,
+      color: d.color,
+      icon: "activity",
+      module: "Infusion",
+      moduleColor: "#7C3AED",
+      routePath: "/infusion/[id]",
+      routeParams: { id: d.id },
+    })));
 
-    // Tools
-    SEARCH_TOOLS.filter(
+    // Tools — every /tool/[id] route (SEARCH_TOOLS mirrors TOOL_META,
+    // including all 11 PCICU cardiac tools)
+    pushGroup("Tools", SEARCH_TOOLS.filter(
       (t) => t.title.toLowerCase().includes(q) || t.subtitle.toLowerCase().includes(q) || (t.kw ?? "").includes(q)
     )
       .slice(0, 6)
-      .forEach((t) => {
-        out.push({
-          id: "tool-" + t.key,
-          label: t.title,
-          sublabel: t.subtitle,
-          color: t.color,
-          icon: t.icon,
-          module: "Tools",
-          moduleColor: "#16A34A",
-          routePath: "/tool/[id]",
-          routeParams: { id: t.key },
-        });
-      });
+      .map((t) => ({
+        id: "tool-" + t.key,
+        label: t.title,
+        sublabel: t.subtitle,
+        color: t.color,
+        icon: t.icon,
+        module: "Tools",
+        moduleColor: "#16A34A",
+        routePath: "/tool/[id]",
+        routeParams: { id: t.key },
+      })));
 
-    // Protocols (Calcs tab ke sections) — keyword/title match
-    SEARCH_PROTOCOLS.filter(
+    // Pathways — the 19 lesion post-op pathways by name; tapping opens the
+    // Lesion Pathways tool deep-linked to that operation.
+    const lesionHits = LESIONS.filter((l) => {
+      const hay = (l.name + " " + l.short + " " + l.key).toLowerCase();
+      return hay.includes(q) || q.split(" ").every((tok) => tok.length > 0 && hay.includes(tok));
+    }).slice(0, 5);
+    pushGroup("Pathways", lesionHits.map((l) => ({
+      id: "lesion-" + l.key,
+      label: l.name,
+      sublabel: "Post-op pathway · SpO2 " + l.spo2,
+      color: l.accent,
+      icon: "heart",
+      module: "Pathway",
+      moduleColor: "#E53E3E",
+      routePath: "/tool/[id]",
+      routeParams: { id: "lesion-pathways", lesion: l.key },
+    })));
+
+    // Calculators — Calcs tab sections, deep-linked via ?section=
+    pushGroup("Calculators", SEARCH_PROTOCOLS.filter(
       (t) => t.title.toLowerCase().includes(q) || t.subtitle.toLowerCase().includes(q) || (t.kw ?? "").includes(q)
     )
       .slice(0, 4)
-      .forEach((t) => {
-        out.push({
-          id: "proto-" + t.key,
-          label: t.title,
-          sublabel: t.subtitle,
-          color: t.color,
-          icon: t.icon,
-          module: "Protocols",
-          moduleColor: "#D97706",
-          routePath: "/(tabs)/calcs",
-        });
-      });
+      .map((t) => ({
+        id: "proto-" + t.key,
+        label: t.title,
+        sublabel: t.subtitle,
+        color: t.color,
+        icon: t.icon,
+        module: "Calcs",
+        moduleColor: "#D97706",
+        routePath: "/(tabs)/calcs",
+        routeParams: { section: t.section },
+      })));
 
-    return out.slice(0, 20);
+    return groups;
   }, [q]);
+
+  const resultCount = sections.reduce((n, s) => n + s.items.length, 0);
+
 
   function handleResultPress(r: SearchResult) {
     setSearchQuery("");
@@ -340,11 +375,11 @@ export default function HomeScreen() {
             { backgroundColor: searchBg, borderColor: searchBdr },
           ]}
         >
-          <Feather name="search" size={16} color={colors.tint} style={{ marginRight: 8 }} />
+          <Feather name="search" size={20} color={colors.tint} style={{ marginRight: 9 }} />
           <TextInput
             ref={inputRef}
             style={[styles.searchInput, { color: tp }]}
-            placeholder="Search drugs, infusions, tools..."
+            placeholder="Search everything — drugs, tools, pathways…"
             placeholderTextColor={isDark ? "#3A5070" : "#94A3B8"}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -392,7 +427,7 @@ export default function HomeScreen() {
                 },
               ]}
             >
-              {results.length === 0 ? (
+              {resultCount === 0 ? (
                 /* No results */
                 <View style={styles.noResults}>
                   <Feather name="search" size={28} color={tm} />
@@ -400,7 +435,7 @@ export default function HomeScreen() {
                     No results for "{searchQuery}"
                   </Text>
                   <Text style={[styles.noResultsSub, { color: tm }]}>
-                    Try a drug name, indication, or tool name
+                    Try a drug or brand name, a tool, or a pathway (e.g. Fontan, TOF)
                   </Text>
                 </View>
               ) : (
@@ -412,7 +447,7 @@ export default function HomeScreen() {
                   {/* Result count */}
                   <View style={styles.resultsMeta}>
                     <Text style={[styles.resultsMetaText, { color: tm }]}>
-                      {results.length} result{results.length !== 1 ? "s" : ""} across all modules
+                      {resultCount} result{resultCount !== 1 ? "s" : ""} across all modules
                     </Text>
                   </View>
 
@@ -443,52 +478,62 @@ export default function HomeScreen() {
                     </View>
                   ) : null}
 
-                  {results.map((r) => (
-                    <TouchableOpacity
-                      key={r.id}
-                      onPress={() => handleResultPress(r)}
-                      activeOpacity={0.7}
-                      style={[
-                        styles.resultItem,
-                        { borderBottomColor: isDark ? "#0B352B" : "#F1F5F9" },
-                      ]}
-                    >
-                      {/* Coloured left accent */}
-                      <View style={[styles.resultAccent, { backgroundColor: r.color }]} />
-
-                      {/* Icon */}
-                      <View style={[styles.resultIcon, { backgroundColor: r.color + "18" }]}>
-                        <Feather name={r.icon as any} size={14} color={r.color} />
+                  {/* Grouped results — Drugs / Infusions / Tools / Pathways / Calculators */}
+                  {sections.map((sec) => (
+                    <View key={sec.title}>
+                      <View style={[styles.sectionHeader, { backgroundColor: isDark ? "#0B352B" : "#F1F5F9" }]}>
+                        <Text style={[styles.sectionHeaderText, { color: tm }]}>
+                          {sec.title.toUpperCase()}
+                        </Text>
                       </View>
-
-                      {/* Text */}
-                      <View style={styles.resultText}>
-                        <Text
-                          style={[styles.resultLabel, { color: tp, fontSize: Math.round(13 * textScale) }]}
-                          numberOfLines={1}
+                      {sec.items.map((r) => (
+                        <TouchableOpacity
+                          key={r.id}
+                          onPress={() => handleResultPress(r)}
+                          activeOpacity={0.7}
+                          style={[
+                            styles.resultItem,
+                            { borderBottomColor: isDark ? "#0B352B" : "#F1F5F9" },
+                          ]}
                         >
-                          {r.label}
-                        </Text>
-                        <Text
-                          style={[styles.resultSublabel, { color: tm }]}
-                          numberOfLines={1}
-                        >
-                          {r.sublabel}
-                        </Text>
-                      </View>
+                          {/* Coloured left accent */}
+                          <View style={[styles.resultAccent, { backgroundColor: r.color }]} />
 
-                      {/* Module badge */}
-                      <View
-                        style={[
-                          styles.moduleBadge,
-                          { backgroundColor: r.moduleColor + "18" },
-                        ]}
-                      >
-                        <Text style={[styles.moduleBadgeText, { color: r.moduleColor }]}>
-                          {r.module}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
+                          {/* Icon */}
+                          <View style={[styles.resultIcon, { backgroundColor: r.color + "18" }]}>
+                            <Feather name={r.icon as any} size={14} color={r.color} />
+                          </View>
+
+                          {/* Text */}
+                          <View style={styles.resultText}>
+                            <Text
+                              style={[styles.resultLabel, { color: tp, fontSize: Math.round(13 * textScale) }]}
+                              numberOfLines={1}
+                            >
+                              {r.label}
+                            </Text>
+                            <Text
+                              style={[styles.resultSublabel, { color: tm }]}
+                              numberOfLines={1}
+                            >
+                              {r.sublabel}
+                            </Text>
+                          </View>
+
+                          {/* Module badge */}
+                          <View
+                            style={[
+                              styles.moduleBadge,
+                              { backgroundColor: r.moduleColor + "18" },
+                            ]}
+                          >
+                            <Text style={[styles.moduleBadgeText, { color: r.moduleColor }]}>
+                              {r.module}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
                   ))}
                   <View style={{ height: 8 }} />
                 </ScrollView>
@@ -833,11 +878,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 13,
+    minHeight: 54,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 16,
     fontFamily: "Inter_400Regular",
     paddingVertical: 0,
   },
@@ -859,8 +905,18 @@ const styles = StyleSheet.create({
     zIndex: 100,
     borderRadius: 18,
     borderWidth: 1,
-    maxHeight: 440,
+    maxHeight: 520,
     overflow: "hidden",
+  },
+  sectionHeader: {
+    paddingHorizontal: 16,
+    paddingVertical: 5,
+    marginTop: 2,
+  },
+  sectionHeaderText: {
+    fontSize: 10.5,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1.1,
   },
   noResults: {
     alignItems: "center",

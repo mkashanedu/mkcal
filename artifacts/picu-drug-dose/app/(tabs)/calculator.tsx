@@ -79,26 +79,29 @@ export default function CalculatorScreen() {
   }
 
   function handleWeightChange(text: string) {
-    const num = Number(text);
-    const isValid = text.trim() !== "" && Number.isFinite(num) && num > 0;
-
+    // Keep the field's raw text exactly as typed, in the ACTIVE unit's state
+    // only. The old code wrote kg.toString() back into the field on every
+    // valid keystroke — that stripped a trailing "." mid-typing and fought
+    // the on-screen keyboard (Android IMEs drop/restart when a controlled
+    // input's text is rewritten under the user). It also wrote the raw text
+    // into the OTHER unit's state on invalid input.
     if (weightUnit === "kg") {
       setWeightInput(text);
     } else {
       setLbsInput(text);
     }
 
+    const num = Number(text);
+    const isValid = text.trim() !== "" && Number.isFinite(num) && num > 0;
     const kg = weightUnit === "kg" ? num : num * LBS_TO_KG;
     if (!isValid || !Number.isFinite(kg) || kg <= 0) {
       setWeight(0);
-      setWeightInput(text);
       setWeightWarning(false);
       setWeightError(`Enter a valid positive weight in ${weightUnit}.`);
       return;
     }
 
     setWeight(kg);
-    setWeightInput(kg.toString());
     setWeightWarning(kg > MAX_WEIGHT_KG || kg < MIN_WEIGHT_KG);
     setWeightError("");
   }

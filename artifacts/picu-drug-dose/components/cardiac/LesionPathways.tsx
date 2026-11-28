@@ -73,8 +73,12 @@ function LesionDetail({ isDark, lesion, onBack }: { isDark: boolean; lesion: Les
   );
 }
 
-export function LesionPathways({ isDark }: { isDark: boolean }) {
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+export function LesionPathways({ isDark, initialKey }: { isDark: boolean; initialKey?: string }) {
+  // Deep link from the Home mega-search (?lesion=<key>): open that pathway
+  // directly instead of the list.
+  const [selectedKey, setSelectedKey] = useState<string | null>(
+    initialKey && LESIONS.some((l) => l.key === initialKey) ? initialKey : null
+  );
   const selected = LESIONS.find((l) => l.key === selectedKey) ?? null;
 
   if (selected) {
