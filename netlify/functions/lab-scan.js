@@ -39,9 +39,10 @@
  *
  * FREE-QUOTA MODEL ROTATION: Google's free tier allows roughly 20
  * requests/day PER MODEL, and each model has its own daily quota. The
- * function tries the models in MODELS order and moves to the next one ONLY
- * on a quota / rate-limit response (HTTP 429) — other errors are returned
- * immediately. If every model is quota-exhausted it returns HTTP 429 with
+ * function tries the models in MODELS order and moves to the next one on
+ * a quota / rate-limit response (HTTP 429) or when a model is not
+ * available to this project's key (HTTP 404) — other errors are returned
+ * immediately. If every model fails with 429 it returns HTTP 429 with
  * { error: "QUOTA_EXHAUSTED", code: "QUOTA_EXHAUSTED" } so the app can
  * tell the user today's free scans are finished and drop to manual entry.
  * One multi-photo/PDF request still counts as ONE request against quota.
@@ -158,8 +159,13 @@ exports.handler = async (event) => {
     generationConfig: { responseMimeType: "application/json", temperature: 0 },
   });
 
-  // Try each model in order; rotate ONLY on HTTP 429 (quota / rate limit).
+  // Try each model in order; rotate on HTTP 429 (quota / rate limit) or
+  // HTTP 404 (model not available to this project's API key — for our
+  // purposes the same as quota-gone: this model cannot serve us). Any
+  // other error is returned immediately, no rotation.
   let resp = null;
+  let lastStatus = null;
+  let allQuota = true;
   for (const model of MODELS) {
     try {
       resp = await fetch(
@@ -173,16 +179,23 @@ exports.handler = async (event) => {
     } catch {
       return json(502, { error: "Could not reach the vision service." });
     }
-    if (resp.status === 429) {
-      resp = null; // this model's daily free quota is gone — try the next one
+    if (resp.status === 429 || resp.status === 404) {
+      if (resp.status !== 429) allQuota = false;
+      lastStatus = resp.status;
+      resp = null; // this model cannot serve us — try the next one
       continue;
     }
-    break; // success or a non-quota error: handle below, no rotation
+    break; // success or a non-rotating error: handle below
   }
 
   if (!resp) {
-    // Every model returned 429 — today's free scans are finished.
-    return json(429, { error: "QUOTA_EXHAUSTED", code: "QUOTA_EXHAUSTED" });
+    if (allQuota) {
+      // Every model returned 429 — today's free scans are finished.
+      return json(429, { error: "QUOTA_EXHAUSTED", code: "QUOTA_EXHAUSTED" });
+    }
+    // Models failed for another rotating reason (404, or a mix) — report
+    // the last HTTP status seen so the failure stays diagnosable.
+    return json(502, { error: `Vision service error (HTTP ${lastStatus}).` });
   }
   if (!resp.ok) return json(502, { error: `Vision service error (HTTP ${resp.status}).` });
 
