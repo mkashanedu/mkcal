@@ -12,7 +12,7 @@
  *   panels: [{ id, title }]                            // only for panel:"auto"
  * }
  * Returns: { detectedPanel?, values: { "<key>": number|string|array|null },
- *            uncertain?: ["<key>", ...] }
+ *            uncertain?: ["<key>", ...], model?: "<model id that served>" }
  * A value is an ARRAY only when the same analyte is printed with two or
  * more DIFFERENT values across the photos/pages — the client shows all of
  * them in the confirm grid and never silently picks one.
@@ -37,26 +37,41 @@
  * app, so the client warns the user that the PDF is sent as-is before it
  * is uploaded. The only response is the extracted values object.
  *
- * FREE-QUOTA MODEL ROTATION: Google's free tier allows roughly 20
- * requests/day PER MODEL, and each model has its own daily quota. The
- * function tries the models in MODELS order and moves to the next one on
- * a quota / rate-limit response (HTTP 429) or when a model is not
- * available to this project's key (HTTP 404) — other errors are returned
- * immediately. If every model fails with 429 it returns HTTP 429 with
- * { error: "QUOTA_EXHAUSTED", code: "QUOTA_EXHAUSTED" } so the app can
- * tell the user today's free scans are finished and drop to manual entry.
- * One multi-photo/PDF request still counts as ONE request against quota.
+ * FREE-QUOTA MODEL ROTATION: Google's free tier gives each model its
+ * own daily quota, and not every model is available to every project's
+ * key. The function tries the models in MODELS order — the PROVEN model
+ * for this key first, so the normal path makes exactly one call — and
+ * moves to the next one on a quota / rate-limit response (HTTP 429),
+ * when a model is not available to this project's key (HTTP 404), or
+ * when a model exceeds the per-model timeout (MODEL_TIMEOUT_MS) — other
+ * errors are returned immediately. If every model fails with 429 it
+ * returns HTTP 429 with { error: "QUOTA_EXHAUSTED",
+ * code: "QUOTA_EXHAUSTED" } so the app can tell the user today's free
+ * scans are finished and drop to manual entry; any other all-models-
+ * failed outcome returns 502 with the last failure's status. One
+ * multi-photo/PDF request still counts as ONE request against quota.
  *
  * The model is instructed to return null for anything not clearly legible
  * and never to guess: every extracted value is shown to the clinician in an
  * editable confirm grid before any interpretation is produced.
  */
 
-// NOTE on model IDs: there is no bare "gemini-3-flash" ID — the Gemini 3
-// Flash model is "gemini-3-flash-preview" (verified against Google's model
-// list). Order: strongest free vision model first, then the lite model,
-// then Gemini 3 Flash — each with its own separate free daily quota.
-const MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3-flash-preview"];
+// NOTE on model IDs and order (from the project's own Google usage
+// page): "gemini-3-flash-preview" (shown there as "Gemini 3 Flash") is
+// the PROVEN worker on this key — the only model that has actually
+// served scans (free quota 20/day) — so it goes first and the normal
+// path makes zero wasted calls. The two Gemini 3.x Lite models below
+// are high-quota fallbacks (500/day free per the usage page) whose IDs
+// are UNVERIFIED: they sit after the proven model, so a dead ID costs
+// nothing on the normal path and is only tried when the proven model's
+// quota/error forces rotation. "gemini-2.5-flash-lite" is last.
+// "gemini-2.5-flash" was removed: it 404s on this key and has no quota
+// row at all.
+const MODELS = ["gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
+
+// Per-model timeout: a hung model must not eat the whole request — on
+// timeout the function rotates to the next model instead.
+const MODEL_TIMEOUT_MS = 45_000;
 
 const MAX_IMAGES = 3;
 const MAX_PART_BYTES = 14_000_000; // base64 chars per file (~10 MB binary)
@@ -159,11 +174,13 @@ exports.handler = async (event) => {
     generationConfig: { responseMimeType: "application/json", temperature: 0 },
   });
 
-  // Try each model in order; rotate on HTTP 429 (quota / rate limit) or
+  // Try each model in order; rotate on HTTP 429 (quota / rate limit),
   // HTTP 404 (model not available to this project's API key — for our
-  // purposes the same as quota-gone: this model cannot serve us). Any
-  // other error is returned immediately, no rotation.
+  // purposes the same as quota-gone: this model cannot serve us) or a
+  // per-model timeout (the model hung past MODEL_TIMEOUT_MS). Any other
+  // error is returned immediately, no rotation.
   let resp = null;
+  let servedModel = null;
   let lastStatus = null;
   let allQuota = true;
   for (const model of MODELS) {
@@ -174,9 +191,18 @@ exports.handler = async (event) => {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
           body: requestBody,
+          signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
         },
       );
-    } catch {
+    } catch (err) {
+      if (err && (err.name === "AbortError" || err.name === "TimeoutError")) {
+        // This model hung past the per-model timeout — a rotatable
+        // failure, not a dead service: record it and try the next one.
+        allQuota = false;
+        lastStatus = "timeout";
+        resp = null;
+        continue;
+      }
       return json(502, { error: "Could not reach the vision service." });
     }
     if (resp.status === 429 || resp.status === 404) {
@@ -185,6 +211,7 @@ exports.handler = async (event) => {
       resp = null; // this model cannot serve us — try the next one
       continue;
     }
+    servedModel = model;
     break; // success or a non-rotating error: handle below
   }
 
@@ -193,9 +220,10 @@ exports.handler = async (event) => {
       // Every model returned 429 — today's free scans are finished.
       return json(429, { error: "QUOTA_EXHAUSTED", code: "QUOTA_EXHAUSTED" });
     }
-    // Models failed for another rotating reason (404, or a mix) — report
-    // the last HTTP status seen so the failure stays diagnosable.
-    return json(502, { error: `Vision service error (HTTP ${lastStatus}).` });
+    // Models failed for another rotating reason (404, timeout, or a
+    // mix) — report the last failure seen so it stays diagnosable.
+    const lastDesc = lastStatus === "timeout" ? "timeout" : `HTTP ${lastStatus}`;
+    return json(502, { error: `Vision service error (${lastDesc}).` });
   }
   if (!resp.ok) return json(502, { error: `Vision service error (HTTP ${resp.status}).` });
 
@@ -249,5 +277,6 @@ exports.handler = async (event) => {
     detectedPanel: typeof parsed.detectedPanel === "string" ? parsed.detectedPanel : undefined,
     values,
     uncertain,
+    model: servedModel || undefined,
   });
 };
