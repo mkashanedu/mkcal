@@ -25,6 +25,14 @@ const C = Colors.light;
 
 const CLINICAL_CALCULATORS = [
   {
+    key: "lab-scan",
+    title: "Lab Scan — Report Reader",
+    subtitle: "Report ki photo ya manual values · ABG/VBG · CBC · LFT · TDM · X-Ray check · Confirm → Flags",
+    icon: "file-text",
+    color: "#0D9488",
+    badge: "NEW",
+  },
+  {
     key: "ventilator",
     title: "Ventilator & ABG Management",
     subtitle: "Vt · PEEP · Pplat · Driving Pressure · Hamilton C3 Modes · PARDS & Asthma Protocols",
@@ -82,7 +90,7 @@ const CARDIAC_TOOLS = [
   {
     key: "lesion-pathways",
     title: "Lesion Post-Op Pathways",
-    subtitle: "19 operations · PDA · BT shunt · TOF · Glenn · Fontan · Arterial Switch",
+    subtitle: "18 operations · PDA · BT shunt · TOF · Glenn · Fontan · Arterial Switch",
     icon: "heart",
     color: "#E53E3E",
     badge: "NEW",
@@ -300,7 +308,7 @@ export default function ToolsScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[styles.headerTitle, { color: textPrimary }]}>PeadsCal</Text>
             <Text style={[styles.headerSub, { color: textMuted }]}>
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 480 drugs
+              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 548 drugs
             </Text>
           </View>
           <TouchableOpacity
@@ -363,7 +371,7 @@ export default function ToolsScreen() {
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 }}>
-                  <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={1}>
+                  <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={2}>
                     {tool.title}
                   </Text>
                   <View style={{ backgroundColor: tool.color, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
@@ -419,7 +427,7 @@ export default function ToolsScreen() {
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 }}>
-                  <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={1}>
+                  <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={2}>
                     {tool.title}
                   </Text>
                   <View style={{ backgroundColor: tool.color, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
@@ -475,7 +483,7 @@ export default function ToolsScreen() {
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 }}>
-                  <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={1}>
+                  <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={2}>
                     {tool.title}
                   </Text>
                   <View style={{ backgroundColor: tool.color, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
@@ -529,7 +537,7 @@ export default function ToolsScreen() {
                 <Feather name={tool.icon as any} size={20} color={tool.color} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={1}>
+                <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={2}>
                   {tool.title}
                 </Text>
                 <Text style={[styles.toolSubtitle, { color: textMuted }]} numberOfLines={2}>

@@ -240,8 +240,8 @@ export default function InfusionDetailScreen() {
           </TouchableOpacity>
           <View style={[styles.drugColorDot, { backgroundColor: selectedDrug.color }]} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.headerTitle, { color: TEXT }]} numberOfLines={1}>{selectedDrug.name}</Text>
-            <Text style={[styles.headerSubtitle, { color: MUTED }]} numberOfLines={1}>{selectedDrug.category} · {selectedDrug.indication}</Text>
+            <Text style={[styles.headerTitle, { color: TEXT }]} numberOfLines={2}>{selectedDrug.name}</Text>
+            <Text style={[styles.headerSubtitle, { color: MUTED }]} numberOfLines={2}>{selectedDrug.category} · {selectedDrug.indication}</Text>
           </View>
           <View style={styles.headerRight}>
             <StarButton

@@ -15,6 +15,7 @@ import {
   CScreenHead,
   palette,
 } from "@/components/cardiac/CardiacUI";
+import { LESIONS } from "@/constants/lesionPathways";
 
 interface PcicuTile {
   key: string;
@@ -28,7 +29,7 @@ const TILES: PcicuTile[] = [
   {
     key: "lesion-pathways",
     title: "Lesion Post-Op Pathways",
-    subtitle: "PDA · BT shunt · TOF · Glenn · Fontan · Switch · 19 operations",
+    subtitle: `PDA · BT shunt · TOF · Glenn · Fontan · Switch · ${LESIONS.length} operations`,
     icon: "heart",
     color: "#E53E3E",
   },

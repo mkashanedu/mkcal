@@ -4,7 +4,8 @@
  * cloud backup (scaffold), login, and privacy policy.
  */
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import { router, usePathname } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -27,8 +28,9 @@ import { useTheme } from "@/context/ThemeContext";
 import { useWeight } from "@/context/WeightContext";
 import { usePreferences, TextSize, STARTUP_SCREEN_OPTIONS } from "@/context/PreferencesContext";
 import { useFavorites } from "@/context/FavoritesContext";
-import Colors from "@/constants/colors";
+import Colors, { DarkTheme, LightTheme } from "@/constants/colors";
 import { APP_DATA_LINE } from "@/lib/appInfo";
+import { ShareAppCard } from "@/components/ShareAppCard";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const DRAWER_WIDTH = Math.min(SCREEN_WIDTH * 0.80, 340);
@@ -42,19 +44,55 @@ interface NavItem {
   isEmergency?: boolean;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", icon: "home", route: "/", color: "#0D9488", description: "Home screen" },
-  { label: "EMERGENCY / RESUSCITATION", icon: "alert-triangle", route: "/emergency", color: "#DC2626", description: "Rapid resuscitation reference", isEmergency: true },
-  { label: "Drug Calculator", icon: "sliders", route: "/calculator", color: "#0D9488", description: "480 drugs — Harriet Lane & Nelson's" },
-  { label: "Drug Infusions", icon: "activity", route: "/infusion", color: "#7C3AED", description: "IV drip & infusion calculator" },
-  { label: "Formulary", icon: "book-open", route: "/formulary", color: "#0D9488", description: "Tablets, syrups, nebulisers & IV" },
-  { label: "Electrolytes & Protocols", icon: "zap", route: "/calcs", color: "#14B8A6", description: "K⁺ / Na⁺ correction, ABG & more" },
-  { label: "Toxicology & Antidotes", icon: "shield", route: "/toxicology", color: "#991B1B", description: "16 antidotes with weight-based dosing" },
-  { label: "Tools & Protocols", icon: "tool", route: "/tools", color: "#16A34A", description: "Ventilator · BIG · Phoenix Sepsis · GCS" },
-  { label: "Favorites", icon: "star", route: "/favorites", color: "#D97706", description: "Your starred drugs & infusions" },
-  { label: "Y-Site Compatibility", icon: "git-merge", route: "/ysite", color: "#0F7668", description: "Can 2 IV drugs share one line?" },
-  { label: "Calculation History", icon: "clock", route: "/history", color: "#64748B", description: "Your recent dose calculations" },
+// Grouped menu — same items, routes and labels as before, organised so the
+// drawer reads like a professional clinical app menu instead of one long list.
+const NAV_GROUPS: { title: string; icon: string; items: NavItem[] }[] = [
+  {
+    title: "NAVIGATION",
+    icon: "compass",
+    items: [
+      { label: "Dashboard", icon: "home", route: "/", color: "#0D9488", description: "Home screen" },
+      { label: "EMERGENCY / RESUSCITATION", icon: "alert-triangle", route: "/emergency", color: "#DC2626", description: "Rapid resuscitation reference", isEmergency: true },
+    ],
+  },
+  {
+    title: "CALCULATORS",
+    icon: "sliders",
+    items: [
+      { label: "Drug Calculator", icon: "sliders", route: "/calculator", color: "#0D9488", description: "548 drugs — Harriet Lane & Nelson's" },
+      { label: "Drug Infusions", icon: "activity", route: "/infusion", color: "#7C3AED", description: "IV drip & infusion calculator" },
+      { label: "Electrolytes & Protocols", icon: "zap", route: "/calcs", color: "#14B8A6", description: "K⁺ / Na⁺ correction, ABG & more" },
+    ],
+  },
+  {
+    title: "REFERENCE",
+    icon: "book-open",
+    items: [
+      { label: "Formulary", icon: "book-open", route: "/formulary", color: "#0D9488", description: "Tablets, syrups, nebulisers & IV" },
+      { label: "Toxicology & Antidotes", icon: "shield", route: "/toxicology", color: "#991B1B", description: "16 antidotes with weight-based dosing" },
+      { label: "Tools & Protocols", icon: "tool", route: "/tools", color: "#16A34A", description: "Ventilator · BIG · Phoenix Sepsis · GCS" },
+      { label: "Y-Site Compatibility", icon: "git-merge", route: "/ysite", color: "#0F7668", description: "Can 2 IV drugs share one line?" },
+    ],
+  },
+  {
+    title: "PERSONAL",
+    icon: "star",
+    items: [
+      { label: "Favorites", icon: "star", route: "/favorites", color: "#D97706", description: "Your starred drugs & infusions" },
+      { label: "Calculation History", icon: "clock", route: "/history", color: "#64748B", description: "Your recent dose calculations" },
+    ],
+  },
 ];
+
+// ── Section label with a small icon — one rhythm for every group ────────────
+function DrawerSectionLabel({ icon, label, color }: { icon: string; label: string; color: string }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 18, paddingVertical: 6, marginTop: 4 }}>
+      <Feather name={icon as any} size={12} color={color} />
+      <Text style={{ fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 1.2, color }}>{label}</Text>
+    </View>
+  );
+}
 
 const TEXT_SIZE_OPTIONS: { key: TextSize; label: string }[] = [
   { key: "small",  label: "S" },
@@ -123,15 +161,21 @@ export function AppDrawer() {
   const backdropAnim = useRef(new Animated.Value(0)).current;
   const [visible, setVisible]           = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [backupLoading, setBackupLoading] = useState(false);
   const [backupDone, setBackupDone]     = useState(false);
 
+  const pathname   = usePathname();
   const teal       = Colors.light.tint;
   const bg         = isDark ? "#041B16" : "#FFFFFF";
-  const border     = isDark ? "#1E3A5F" : "#E2EFF6";
-  const textPrimary = isDark ? "#E2E8F0" : "#0D1B2A";
+  const border     = isDark ? "#1D5243" : "#E2EFF6";
+  const textPrimary = isDark ? "#FFFFFF" : "#0D1B2A";
   const textMuted  = isDark ? "#83ACA1" : "#64748B";
-  const settingsBg = isDark ? "#070F1D" : "#F4F8FC";
+  const settingsBg = isDark ? "#0A2E25" : "#F4F8FC";
+  const brandGradient = isDark ? DarkTheme.brandGradient : LightTheme.brandGradient;
+  // On the light theme the header band is teal — its text flips to white.
+  const headerNameColor = isDark ? textPrimary : "#FFFFFF";
+  const headerSubColor  = isDark ? textMuted : "#CFF7EE";
 
   // Inject style vars for SettingsRow (can't easily use context from style fn)
   const rowLabelColor = textPrimary;
@@ -194,42 +238,57 @@ export function AppDrawer() {
             },
           ]}
         >
-          {/* ── Header ── */}
-          <View style={[styles.drawerHeader, { borderBottomColor: border }]}>
+          {/* ── Header — brand gradient band ── */}
+          <View style={[styles.drawerHeader, { borderBottomColor: border, overflow: "hidden" }]}>
+            <LinearGradient
+              colors={brandGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
             <View style={styles.drawerBrand}>
-              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: "#0D9488", alignItems: "center", justifyContent: "center", marginRight: 10 }}><Feather name="activity" size={21} color="#FFFFFF" /></View>
+              <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: isDark ? "#0D9488" : "rgba(255,255,255,0.22)", borderWidth: isDark ? 0 : 1, borderColor: "rgba(255,255,255,0.30)", alignItems: "center", justifyContent: "center", marginRight: 10 }}><Feather name="activity" size={23} color="#FFFFFF" /></View>
               <View>
-                <Text style={[styles.brandName, { color: textPrimary }]}>PeadsCal</Text>
-                <Text style={[styles.brandSub, { color: textMuted }]}>Clinical Suite</Text>
+                <Text style={[styles.brandName, { color: headerNameColor }]}>PeadsCal</Text>
+                <Text style={[styles.brandSub, { color: headerSubColor }]}>Pediatric Clinical Suite</Text>
+                <Text style={{ fontSize: 10, fontFamily: "Inter_500Medium", color: headerSubColor, marginTop: 1 }}>by M. Kashan, RN</Text>
               </View>
             </View>
             <TouchableOpacity onPress={closeDrawer}
-              style={[styles.closeBtn, { backgroundColor: isDark ? "#173F31" : "#F0F4F8" }]}
+              style={[styles.closeBtn, { backgroundColor: isDark ? "#173F31" : "rgba(255,255,255,0.20)" }]}
               activeOpacity={0.7}>
-              <Feather name="x" size={18} color={textMuted} />
+              <Feather name="x" size={18} color={isDark ? textMuted : "#FFFFFF"} />
             </TouchableOpacity>
           </View>
 
-          {/* ── Nav ── */}
-          <Text style={[styles.sectionLabel, { color: textMuted }]}>NAVIGATION</Text>
-
-          {NAV_ITEMS.map((item) => (
+          {/* ── Nav — grouped, with an active-state highlight ── */}
+          {NAV_GROUPS.map((group) => (
+            <View key={group.title}>
+              <DrawerSectionLabel icon={group.icon} label={group.title} color={textMuted} />
+              {group.items.map((item) => {
+                const isActive = pathname === item.route;
+                return (
             <TouchableOpacity key={item.label} onPress={() => navigate(item.route)}
               activeOpacity={0.75}
               style={[
                 styles.navItem,
                 item.isEmergency && styles.emergencyNavItem,
                 item.isEmergency && { backgroundColor: "#DC262612", borderColor: "#DC262630" },
+                isActive && { backgroundColor: item.color + "16" },
               ]}
             >
-              <View style={[styles.navIcon, { backgroundColor: item.isEmergency ? "#DC262620" : item.color + "18" }]}>
-                <Feather name={item.icon as any} size={18} color={item.color} />
+              {isActive && (
+                <View style={{ position: "absolute", left: 0, top: 8, bottom: 8, width: 3.5, borderRadius: 2, backgroundColor: item.color }} />
+              )}
+              <View style={[styles.navIcon, { backgroundColor: item.isEmergency ? "#DC262620" : isActive ? item.color : item.color + "18" }]}>
+                <Feather name={item.icon as any} size={18} color={item.isEmergency ? item.color : isActive ? "#FFFFFF" : item.color} />
               </View>
               <View style={styles.navText}>
                 <Text
                   style={[styles.navLabel, {
                     color: item.isEmergency ? "#DC2626" : textPrimary,
-                    fontFamily: item.isEmergency ? "Inter_700Bold" : "Inter_600SemiBold",
+                    fontFamily: item.isEmergency || isActive ? "Inter_700Bold" : "Inter_600SemiBold",
                     fontSize: Math.round(13 * textScale),
                   }]}
                   numberOfLines={1} adjustsFontSizeToFit
@@ -240,14 +299,17 @@ export function AppDrawer() {
                   {item.description}
                 </Text>
               </View>
-              <Feather name="chevron-right" size={15} color={item.isEmergency ? "#DC262666" : isDark ? "#3A5070" : "#CBD5E0"} />
+              <Feather name="chevron-right" size={15} color={item.isEmergency ? "#DC262666" : isDark ? "#52796D" : "#CBD5E0"} />
             </TouchableOpacity>
+                );
+              })}
+            </View>
           ))}
 
           <View style={[styles.divider, { backgroundColor: border }]} />
 
           {/* ── Settings ── */}
-          <Text style={[styles.sectionLabel, { color: textMuted }]}>SETTINGS</Text>
+          <DrawerSectionLabel icon="settings" label="SETTINGS" color={textMuted} />
 
           <TouchableOpacity onPress={() => setSettingsOpen((v) => !v)}
             activeOpacity={0.75} style={styles.navItem}>
@@ -258,7 +320,7 @@ export function AppDrawer() {
               <Text style={[styles.navLabel, { color: textPrimary }]}>Settings &amp; Preferences</Text>
               <Text style={[styles.navDesc, { color: textMuted }]}>Theme · Units · Text Size · Security</Text>
             </View>
-            <Feather name={settingsOpen ? "chevron-up" : "chevron-down"} size={15} color={isDark ? "#3A5070" : "#CBD5E0"} />
+            <Feather name={settingsOpen ? "chevron-up" : "chevron-down"} size={15} color={isDark ? "#52796D" : "#CBD5E0"} />
           </TouchableOpacity>
 
           {settingsOpen && (
@@ -527,7 +589,7 @@ export function AppDrawer() {
                   <Text style={[styles.settingsRowLabel, { color: rowLabelColor, flex: 1 }]}>
                     Login / Account
                   </Text>
-                  <Feather name="chevron-right" size={14} color={isDark ? "#3A5070" : "#CBD5E0"} />
+                  <Feather name="chevron-right" size={14} color={isDark ? "#52796D" : "#CBD5E0"} />
                 </View>
               </TouchableOpacity>
 
@@ -542,9 +604,28 @@ export function AppDrawer() {
                   <Text style={[styles.settingsRowLabel, { color: rowLabelColor, flex: 1 }]}>
                     Privacy Policy
                   </Text>
-                  <Feather name="chevron-right" size={14} color={isDark ? "#3A5070" : "#CBD5E0"} />
+                  <Feather name="chevron-right" size={14} color={isDark ? "#52796D" : "#CBD5E0"} />
                 </View>
               </TouchableOpacity>
+            </View>
+          )}
+
+          {/* ── Share PeadsCal ── */}
+          <TouchableOpacity onPress={() => setShareOpen((v) => !v)}
+            activeOpacity={0.75} style={styles.navItem}>
+            <View style={[styles.navIcon, { backgroundColor: "#0D948818" }]}>
+              <Feather name="share-2" size={18} color="#0D9488" />
+            </View>
+            <View style={styles.navText}>
+              <Text style={[styles.navLabel, { color: textPrimary }]}>Share PeadsCal</Text>
+              <Text style={[styles.navDesc, { color: textMuted }]}>QR code · colleagues ke liye app ka link</Text>
+            </View>
+            <Feather name={shareOpen ? "chevron-up" : "chevron-down"} size={15} color={isDark ? "#52796D" : "#CBD5E0"} />
+          </TouchableOpacity>
+
+          {shareOpen && (
+            <View style={[styles.settingsPanel, { backgroundColor: settingsBg, borderColor: border }]}>
+              <ShareAppCard isDark={isDark} />
             </View>
           )}
 
@@ -553,7 +634,7 @@ export function AppDrawer() {
             <Text style={[styles.footerText, { color: textMuted }]}>
               Developed by M. Kashan, RN
             </Text>
-            <Text style={[styles.footerSub, { color: isDark ? "#2D4A6A" : "#CBD5E0" }]}>
+            <Text style={[styles.footerSub, { color: isDark ? "#40685C" : "#CBD5E0" }]}>
               PeadsCal · Pediatric Clinical Reference
             </Text>
           </View>
@@ -580,7 +661,7 @@ const styles = StyleSheet.create({
   brandDot: { width: 36, height: 36, borderRadius: 10 },
   brandName: { fontSize: 17, fontFamily: "Inter_700Bold", letterSpacing: -0.3 },
   brandSub: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 1, letterSpacing: 0.3 },
-  closeBtn: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  closeBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
 
   sectionLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 1.2, paddingHorizontal: 18, paddingVertical: 6, marginTop: 2 },
 

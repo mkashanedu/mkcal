@@ -359,7 +359,11 @@ export default function CalcsScreen() {
 
   // Deep link from the Home mega-search: /(tabs)/calcs?section=<key> opens
   // that calculator section directly.
-  const { section: sectionParam } = useLocalSearchParams<{ section?: string }>();
+  // Lab Scan also deep-links here with prefill values for the Electrolyte
+  // Correction section: ?section=elec&k=<K⁺>&na=<Na⁺>&wt=<kg> — the
+  // prefill effect further below (after the electrolyte state) applies them.
+  const { section: sectionParam, k: kParam, na: naParam, ion: ionParam, wt: wtParam } =
+    useLocalSearchParams<{ section?: string; k?: string; na?: string; ion?: string; wt?: string }>();
   useEffect(() => {
     if (sectionParam && CALC_SECTION_KEYS.includes(sectionParam)) {
       setOpenSection(sectionParam);
@@ -395,6 +399,27 @@ export default function CalcsScreen() {
   const kRateMEqHr = eWtN > 0 ? (kCentral ? 0.5 : 0.3) * eWtN : 0;
   const kRateMLHr = kConc > 0 && kRateMEqHr > 0 ? Math.round(kRateMEqHr / kConc * 10) / 10 : 0;
   const kDurationHr = kRateMLHr > 0 && kTotalVol > 0 ? Math.round(kTotalVol / kRateMLHr * 10) / 10 : 0;
+
+  // Lab Scan prefill: seed Actual K⁺ / Actual Na⁺ / Weight from the route
+  // params a Lab Scan result link carries. Applied once per distinct
+  // param set; values are sanity-ranged so a stray link can't seed
+  // nonsense into a correction calculator.
+  const prefillKey = `${kParam ?? ""}|${naParam ?? ""}|${ionParam ?? ""}|${wtParam ?? ""}`;
+  const appliedPrefillRef = useRef("");
+  useEffect(() => {
+    if (!kParam && !naParam && !ionParam && !wtParam) return;
+    if (appliedPrefillRef.current === prefillKey) return;
+    appliedPrefillRef.current = prefillKey;
+    const k = parseFloat(kParam ?? "");
+    const na = parseFloat(naParam ?? "");
+    const wt = parseFloat(wtParam ?? "");
+    if (Number.isFinite(wt) && wt >= 0.5 && wt <= 250) setEWt(String(wt));
+    if (Number.isFinite(k) && k >= 0.5 && k <= 12) setActualK(String(k));
+    if (Number.isFinite(na) && na >= 80 && na <= 200) setActualNa(String(na));
+    if (ionParam === "K" || ionParam === "Na") setEIon(ionParam);
+    else if (Number.isFinite(k)) setEIon("K");
+    else if (Number.isFinite(na)) setEIon("Na");
+  }, [prefillKey, kParam, naParam, ionParam, wtParam]);
 
   // ── 2. ABG state ──────────────────────────────────────────────────────────
   const [abgPH, setAbgPH] = useState("");
@@ -560,7 +585,7 @@ export default function CalcsScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[sh.headerTitle, { color: textPrimary }]}>PeadsCal</Text>
             <Text style={[sh.headerSub, { color: textMuted }]}>
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 480 drugs
+              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 548 drugs
             </Text>
           </View>
           <TouchableOpacity onPress={toggleDark}
@@ -1084,7 +1109,7 @@ export default function CalcsScreen() {
               <Text style={[sh.refText, { color: textMuted }]}>Post-op cardiac surgery tools — ICU Cardiac Information Folder · Harriet Lane 24e</Text>
               {[
                 { id: "pcicu", label: "PCICU · Cardiac Surgery Hub", sub: "All cardiac tools in one place" },
-                { id: "lesion-pathways", label: "Lesion Post-Op Pathways", sub: "19 operations · SpO2 targets by lesion" },
+                { id: "lesion-pathways", label: "Lesion Post-Op Pathways", sub: "18 operations · SpO2 targets by lesion" },
                 { id: "handover", label: "STICH Handover", sub: "Theatre → ICU handover checklist" },
                 { id: "jet", label: "JET Protocol", sub: "Junctional ectopic tachycardia" },
                 { id: "lcos", label: "Low Cardiac Output (LCOS)", sub: "Recognise & first steps" },

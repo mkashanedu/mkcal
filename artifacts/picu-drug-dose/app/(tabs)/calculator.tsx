@@ -194,7 +194,7 @@ export default function CalculatorScreen() {
                 { color: isDark ? "#83ACA1" : "#8A9BB0", fontFamily: "Inter_400Regular" },
               ]}
             >
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 480 drugs
+              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 548 drugs
             </Text>
           </View>
           <TouchableOpacity
@@ -470,6 +470,17 @@ export default function CalculatorScreen() {
         ) : null}
 
         {/* Drug list */}
+        {drugsToShow.length === 0 ? (
+          <View style={{ alignItems: "center", paddingVertical: 30, gap: 8 }}>
+            <Feather name="search" size={26} color={isDark ? "#83ACA1" : "#94A3B8"} />
+            <Text style={{ fontSize: 14, fontWeight: "700", color: isDark ? "#FFFFFF" : "#0D1B2A" }}>
+              No drugs match your search
+            </Text>
+            <Text style={{ fontSize: 12, color: isDark ? "#83ACA1" : "#64748B", textAlign: "center", lineHeight: 17 }}>
+              Try a drug name, brand name or condition — e.g. adrenaline, ventolin, sepsis.
+            </Text>
+          </View>
+        ) : null}
         {drugsToShow.map((drug) => {
           const cat = CATEGORIES[drug.category];
           return (

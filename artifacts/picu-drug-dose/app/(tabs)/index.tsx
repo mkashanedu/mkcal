@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useMemo, useRef, useState } from "react";
 import {
@@ -14,7 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import Colors from "@/constants/colors";
+import Colors, { DarkTheme, LightTheme } from "@/constants/colors";
 import { CATEGORIES, DRUGS } from "@/constants/allDrugs";
 import { INFUSION_DRUGS } from "@/constants/infusions";
 import { useDrawer } from "@/context/DrawerContext";
@@ -22,6 +23,8 @@ import { useTheme } from "@/context/ThemeContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useWeight } from "@/context/WeightContext";
 import { useHistory } from "@/context/HistoryContext";
+import { OfflineBanner } from "@/components/OfflineBanner";
+import { WhatsNewCard } from "@/components/WhatsNewCard";
 import { matchesDrugQuery } from "@/lib/search";
 import { isHighAlertDrug } from "@/lib/highAlert";
 import { CONDITION_GROUPS, conditionForQuery } from "@/lib/indications";
@@ -30,6 +33,7 @@ import { LESIONS } from "@/constants/lesionPathways";
 // ── Search index for Tools ────────────────────────────────────────────────────
 const SEARCH_TOOLS = [
   { key: "ventilator",            title: "Ventilator & ABG Management",     subtitle: "Vt · PEEP · Pplat · Driving Pressure · PARDS & Asthma",   icon: "wind",       color: "#14B8A6", kw: "vent ventilator respiratory abg blood gas hfov peep airway machine settings" },
+  { key: "lab-scan",              title: "Lab Scan — Report Reader",       subtitle: "Report photo scan · values confirm · flags · X-Ray check", icon: "file-text",  color: "#0D9488", kw: "lab scan report photo abg vbg cbc lft rft electrolytes coagulation dic troponin culture csf tdm xray x-ray interpretation values" },
   { key: "gir",                   title: "GIR Calculator",                  subtitle: "Glucose Infusion Rate · mg/kg/min · Neonates",          icon: "droplet",    color: "#14B8A6", kw: "glucose infusion rate dextrose tpn sugar neonatal gir" },
   { key: "fluids",                title: "IV Fluids & Dehydration",         subtitle: "Holliday-Segar · Maintenance · Deficit · DKA",          icon: "droplet",    color: "#14B8A6", kw: "maintenance holliday segar dehydration bolus dka fluid fluids" },
   { key: "electrolytes",          title: "Electrolyte Correction — K⁺",     subtitle: "K⁺ & Na⁺ correction — Protocols tab me",     icon: "zap",        color: "#0D9488", kw: "potassium sodium correction electrolyte k+ na+" },
@@ -50,7 +54,7 @@ const SEARCH_TOOLS = [
   { key: "humpty-dumpty",         title: "Humpty Dumpty — Falls Risk",      subtitle: "Score 7–23 · ≥12 high risk · JCI IPSG Goal 6",          icon: "alert-triangle", color: "#D97706", kw: "humpty dumpty fall falls girna risk safety" },
   { key: "fluid-balance",         title: "Fluid Balance — I/O Chart",       subtitle: "Intake & output chart · Urine mL/kg/hr · Saved on device", icon: "clipboard", color: "#0D9488", kw: "fluid balance intake output io chart urine charting" },
   { key: "pcicu",                 title: "PCICU · Cardiac Surgery Hub",     subtitle: "Post-op cardiac surgery — saare cardiac tools ek jagah",  icon: "heart",      color: "#E53E3E", kw: "pcicu cardiac surgery postop post-op hub heart operation" },
-  { key: "lesion-pathways",       title: "Lesion Post-Op Pathways",        subtitle: "19 operations · SpO2 targets · post-op care by lesion",   icon: "heart",      color: "#E53E3E", kw: "lesion pathway pda bt shunt mbts tof glenn fontan tcpc arterial switch vsd asd cavsd coarctation tapvc truncus ross arch spo2 target" },
+  { key: "lesion-pathways",       title: "Lesion Post-Op Pathways",        subtitle: `${LESIONS.length} operations · SpO2 targets · post-op care by lesion`,   icon: "heart",      color: "#E53E3E", kw: "lesion pathway pda bt shunt mbts tof glenn fontan tcpc arterial switch vsd asd cavsd coarctation tapvc truncus ross arch spo2 target" },
   { key: "handover",              title: "STICH Handover",                  subtitle: "Theatre → ICU handover · S.T.I.C.H. protocol",            icon: "repeat",     color: "#0D9488", kw: "stich handover theatre transfer shift report postop arrival" },
   { key: "jet",                   title: "JET Protocol",                    subtitle: "Junctional ectopic tachycardia · post-op arrhythmia",     icon: "activity",   color: "#DC2626", kw: "jet junctional ectopic tachycardia arrhythmia cooling postop" },
   { key: "lcos",                  title: "Low Cardiac Output (LCOS)",       subtitle: "CO = HR × SV · recognise low output · first steps",       icon: "trending-down", color: "#EA580C", kw: "lcos low cardiac output lactate perfusion tamponade inotrope" },
@@ -117,6 +121,33 @@ interface SearchSection {
   items: SearchResult[];
 }
 
+// ── Section header — small icon tile + label, one rhythm everywhere ─────────
+function SectionHeader({ icon, label, isDark }: { icon: string; label: string; isDark: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+      <View
+        style={{
+          width: 24, height: 24, borderRadius: 8,
+          backgroundColor: isDark ? "#14B8A622" : "#0D948814",
+          alignItems: "center", justifyContent: "center",
+        }}
+      >
+        <Feather name={icon as any} size={13} color={isDark ? "#2DD4BF" : "#0D9488"} />
+      </View>
+      <Text
+        style={{
+          fontSize: 12.5,
+          fontFamily: "Inter_600SemiBold",
+          color: isDark ? "#83ACA1" : "#4A5568",
+          letterSpacing: 0.4,
+        }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function HomeScreen() {
@@ -148,12 +179,19 @@ export default function HomeScreen() {
   const inputRef = useRef<TextInput>(null);
 
   const bg         = isDark ? "#06231D" : "#F0F9FF";
-  const card       = isDark ? "#0E2A45" : "#FFFFFF";
-  const border     = isDark ? "#1E3A5F" : "#E2EFF6";
+  const card       = isDark ? "#0B352B" : "#FFFFFF";
+  const border     = isDark ? "#1D5243" : "#E2EFF6";
   const tp         = isDark ? "#FFFFFF" : "#0D1B2A";
   const tm         = isDark ? "#83ACA1" : "#64748B";
-  const searchBg   = isDark ? "#08362B" : "#EFF6FF";
-  const searchBdr  = isDark ? "#1E3A5F" : "#BAE6FD";
+  const searchBg   = isDark ? "#08362B" : "#FFFFFF";
+  const searchBdr  = isDark ? "#1D5243" : "rgba(255,255,255,0.65)";
+  // Header sits on the brand gradient in BOTH themes — text flips to white
+  // on the light theme's teal band.
+  const headerTitleColor = isDark ? tp : "#FFFFFF";
+  const headerSubColor   = isDark ? tm : "#CFF7EE";
+  const headerBtnBg      = isDark ? "#08362B" : "rgba(255,255,255,0.18)";
+  const headerBtnIcon    = isDark ? "#83ACA1" : "#FFFFFF";
+  const brandGradient    = isDark ? DarkTheme.brandGradient : LightTheme.brandGradient;
 
   const q = searchQuery.trim().toLowerCase();
   const showResults = q.length >= 1;
@@ -161,10 +199,10 @@ export default function HomeScreen() {
 
   // ── Mega search across ALL modules ──────────────────────────────────
   // One grouped result list: Emergency · Drugs · Infusions · Tools ·
-  // Pathways (the 19 lesions, deep-linked into the pathway tool) ·
+  // Pathways (the 18 lesions, deep-linked into the pathway tool) ·
   // Calculators (Calcs tab sections, deep-linked via ?section=). The
   // filters run over the module-level datasets (548 drugs, 31 tools,
-  // 19 lesions) — cheap per keystroke, no per-render indexing.
+  // 18 lesions) — cheap per keystroke, no per-render indexing.
   const sections = useMemo((): SearchSection[] => {
     if (q.length < 1) return [];
     const groups: SearchSection[] = [];
@@ -261,7 +299,7 @@ export default function HomeScreen() {
         routeParams: { id: t.key },
       })));
 
-    // Pathways — the 19 lesion post-op pathways by name; tapping opens the
+    // Pathways — the 18 lesion post-op pathways by name; tapping opens the
     // Lesion Pathways tool deep-linked to that operation.
     const lesionHits = LESIONS.filter((l) => {
       const hay = (l.name + " " + l.short + " " + l.key).toLowerCase();
@@ -329,41 +367,49 @@ export default function HomeScreen() {
           styles.header,
           {
             paddingTop: insets.top + 10,
-            backgroundColor: isDark ? "#041B16" : "#FFFFFF",
-            borderBottomColor: border,
+            borderBottomColor: isDark ? border : "rgba(0,0,0,0.10)",
+            overflow: "hidden",
           },
         ]}
       >
+        {/* Brand gradient band — the app's visual signature */}
+        <LinearGradient
+          colors={brandGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
         <View style={styles.headerTop}>
           <TouchableOpacity
             onPress={openDrawer}
-            style={[styles.iconBtn, { backgroundColor: isDark ? "#08362B" : "#EFF6FF" }]}
+            style={[styles.iconBtn, { backgroundColor: headerBtnBg }]}
             activeOpacity={0.7}
           >
-            <Feather name="menu" size={20} color={isDark ? "#83ACA1" : colors.tint} />
+            <Feather name="menu" size={21} color={headerBtnIcon} />
           </TouchableOpacity>
 
-          <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: "#0D9488", alignItems: "center", justifyContent: "center", marginRight: 10 }}>
-            <Feather name="activity" size={23} color="#FFFFFF" />
+          <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: isDark ? "#0D9488" : "rgba(255,255,255,0.22)", borderWidth: isDark ? 0 : 1, borderColor: "rgba(255,255,255,0.30)", alignItems: "center", justifyContent: "center", marginRight: 10 }}>
+            <Feather name="activity" size={24} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.headerTitle, { color: tp, fontSize: Math.round(22 * textScale) }]} numberOfLines={1}>
+            <Text style={[styles.headerTitle, { color: headerTitleColor, fontSize: Math.round(22 * textScale) }]} numberOfLines={1}>
               PeadsCal
             </Text>
-            <Text style={[styles.headerSub, { color: tm }]}>
+            <Text style={[styles.headerSub, { color: headerSubColor }]}>
               Pediatric Clinical Suite
             </Text>
           </View>
 
           <TouchableOpacity
             onPress={toggleDark}
-            style={[styles.iconBtn, { backgroundColor: isDark ? "#08362B" : "#EFF6FF" }]}
+            style={[styles.iconBtn, { backgroundColor: headerBtnBg }]}
             activeOpacity={0.7}
           >
             <Feather
               name={isDark ? "sun" : "moon"}
-              size={16}
-              color={isDark ? "#FFD700" : colors.tint}
+              size={17}
+              color={isDark ? "#FFD700" : "#FFFFFF"}
             />
           </TouchableOpacity>
         </View>
@@ -393,13 +439,16 @@ export default function HomeScreen() {
               onPress={clearSearch}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <View style={[styles.clearBtn, { backgroundColor: isDark ? "#1E3A5F" : "#CBD5E1" }]}>
+              <View style={[styles.clearBtn, { backgroundColor: isDark ? "#1D5243" : "#CBD5E1" }]}>
                 <Feather name="x" size={11} color={tm} />
               </View>
             </TouchableOpacity>
           )}
         </View>
       </View>
+
+      {/* ── Offline strip (web) — in-flow, never blocks interaction ── */}
+      <OfflineBanner />
 
       {/* ── Body: relative container for overlay ── */}
       <View style={{ flex: 1, position: "relative" }}>
@@ -554,9 +603,7 @@ export default function HomeScreen() {
           {/* ── PATIENTS — saved weights, one-tap switch (Point 1) ── */}
           {profiles.length > 0 && (
             <>
-              <Text style={{ fontSize: 12.5, fontFamily: "Inter_600SemiBold", color: isDark ? "#A8B8DC" : "#4A5568", marginBottom: 8, letterSpacing: 0.4 }}>
-                MAREEZ — WAZAN BADLO
-              </Text>
+              <SectionHeader icon="users" label="MAREEZ — WAZAN BADLO" isDark={isDark} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
                 {profiles.map((p) => (
                   <TouchableOpacity
@@ -566,7 +613,7 @@ export default function HomeScreen() {
                     style={{
                       paddingHorizontal: 13, paddingVertical: 9, borderRadius: 999,
                       backgroundColor: activeProfileId === p.id ? "#14B8A6" : isDark ? "#0B352B" : "#FFFFFF",
-                      borderWidth: 1, borderColor: activeProfileId === p.id ? "#14B8A6" : isDark ? "#1E3A5F" : "#D6EAF8",
+                      borderWidth: 1, borderColor: activeProfileId === p.id ? "#14B8A6" : isDark ? "#1D5243" : "#D6EAF8",
                     }}
                   >
                     <Text style={{ fontSize: 13.5, fontFamily: "Inter_600SemiBold", color: activeProfileId === p.id ? "#FFFFFF" : isDark ? "#C9E8DF" : "#0D1B2A" }}>
@@ -586,13 +633,25 @@ export default function HomeScreen() {
               flexDirection: "row",
               alignItems: "center",
               gap: 12,
-              backgroundColor: "#DC2626",
-              borderRadius: 14,
-              paddingVertical: 15,
+              borderRadius: 16,
+              paddingVertical: 16,
               paddingHorizontal: 16,
               marginBottom: 18,
+              overflow: "hidden",
+              shadowColor: "#DC2626",
+              shadowOffset: { width: 0, height: 6 },
+              shadowOpacity: 0.35,
+              shadowRadius: 14,
+              elevation: 10,
             }}
           >
+            <LinearGradient
+              colors={isDark ? DarkTheme.emergencyGradient : LightTheme.emergencyGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
             <Feather name="alert-triangle" size={26} color="#FFFFFF" />
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: Math.round(17 * textScale), fontWeight: "900", color: "#FFFFFF", letterSpacing: 0.5 }}>
@@ -605,18 +664,50 @@ export default function HomeScreen() {
             <Feather name="chevron-right" size={22} color="#FFFFFF" />
           </TouchableOpacity>
 
-          {/* ── CONDITIONS — tap a disease, get its medicines (no typing) ── */}
-          <Text
+          {/* ── WHAT'S NEW — one-time per release, dismissible ── */}
+          <WhatsNewCard isDark={isDark} textScale={textScale} />
+
+          {/* ── LAB SCAN — quick access straight into the report reader ── */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "lab-scan" } } as any)}
             style={{
-              fontSize: 12.5,
-              fontFamily: "Inter_600SemiBold",
-              color: isDark ? "#A8B8DC" : "#4A5568",
-              marginBottom: 2,
-              letterSpacing: 0.4,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              backgroundColor: card,
+              borderColor: "#0D9488",
+              borderWidth: 1.5,
+              borderRadius: 16,
+              paddingVertical: 14,
+              paddingHorizontal: 16,
+              marginBottom: 18,
+              overflow: "hidden",
             }}
           >
-            CONDITIONS — TAP A DISEASE
-          </Text>
+            <LinearGradient
+              colors={isDark ? DarkTheme.tealWashGradient : LightTheme.tealWashGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+            <View style={{ width: 46, height: 46, borderRadius: 13, backgroundColor: "#0D948818", alignItems: "center", justifyContent: "center" }}>
+              <Feather name="file-text" size={24} color="#0D9488" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: Math.round(16 * textScale), fontWeight: "800", color: tp }}>
+                Lab Scan — Report Reader
+              </Text>
+              <Text style={{ fontSize: Math.round(11.5 * textScale), color: tm, marginTop: 1 }}>
+                Report photo / PDF scan · values confirm · flags, history &amp; trends
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={22} color="#0D9488" />
+          </TouchableOpacity>
+
+          {/* ── CONDITIONS — tap a disease, get its medicines (no typing) ── */}
+          <SectionHeader icon="heart" label="CONDITIONS — TAP A DISEASE" isDark={isDark} />
           <Text style={{ fontSize: 11.5, color: tm, marginBottom: 8 }}>
             Bimari par tap karo — us ki dawaiyan upar search me khul jayengi.
           </Text>
@@ -652,17 +743,7 @@ export default function HomeScreen() {
           </View>
 
           {/* Quick strip — daily PICU drugs (P11) */}
-          <Text
-            style={{
-              fontSize: 12.5,
-              fontFamily: "Inter_600SemiBold",
-              color: isDark ? "#A8B8DC" : "#4A5568",
-              marginBottom: 8,
-              letterSpacing: 0.4,
-            }}
-          >
-            QUICK ACCESS — DAILY PICU DRUGS
-          </Text>
+          <SectionHeader icon="zap" label="QUICK ACCESS — DAILY PICU DRUGS" isDark={isDark} />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -687,7 +768,7 @@ export default function HomeScreen() {
                     borderRadius: 999,
                     backgroundColor: isDark ? "#0B352B" : "#FFFFFF",
                     borderWidth: 1,
-                    borderColor: isDark ? "#1E3A5F" : "#D6EAF8",
+                    borderColor: isDark ? "#1D5243" : "#D6EAF8",
                   }}
                 >
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: cat.color }} />
@@ -708,17 +789,7 @@ export default function HomeScreen() {
           {/* Recently used — from calculation history (extra batch) */}
           {recentDrugs.length > 0 && (
             <>
-              <Text
-                style={{
-                  fontSize: 12.5,
-                  fontFamily: "Inter_600SemiBold",
-                  color: isDark ? "#A8B8DC" : "#4A5568",
-                  marginBottom: 8,
-                  letterSpacing: 0.4,
-                }}
-              >
-                RECENTLY USED
-              </Text>
+              <SectionHeader icon="clock" label="RECENTLY USED" isDark={isDark} />
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -741,7 +812,7 @@ export default function HomeScreen() {
                         borderRadius: 999,
                         backgroundColor: isDark ? "#0B352B" : "#FFFFFF",
                         borderWidth: 1,
-                        borderColor: isDark ? "#1E3A5F" : "#D6EAF8",
+                        borderColor: isDark ? "#1D5243" : "#D6EAF8",
                       }}
                     >
                       <Feather name="clock" size={12} color={cat.color} />
@@ -777,9 +848,14 @@ export default function HomeScreen() {
               },
             ]}
           >
-            <View style={[styles.mainButtonIcon, { backgroundColor: colors.tint + "18" }]}>
-              <Feather name="sliders" size={32} color={colors.tint} />
-            </View>
+            <LinearGradient
+              colors={isDark ? DarkTheme.tealHeroGradient : LightTheme.tealHeroGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.mainButtonIcon}
+            >
+              <Feather name="sliders" size={32} color="#FFFFFF" />
+            </LinearGradient>
             <View style={styles.mainButtonText}>
               <Text style={[styles.mainButtonTitle, { color: tp, fontSize: Math.round(20 * textScale) }]}>Dose Calculator</Text>
               <Text style={[styles.mainButtonDesc, { color: tm, fontSize: Math.round(13 * textScale), lineHeight: Math.round(18 * textScale) }]}>
@@ -802,9 +878,14 @@ export default function HomeScreen() {
               },
             ]}
           >
-            <View style={[styles.mainButtonIcon, { backgroundColor: "#16A34A18" }]}>
-              <Feather name="tool" size={32} color="#16A34A" />
-            </View>
+            <LinearGradient
+              colors={["#22C55E", "#15803D"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.mainButtonIcon}
+            >
+              <Feather name="tool" size={32} color="#FFFFFF" />
+            </LinearGradient>
             <View style={styles.mainButtonText}>
               <Text style={[styles.mainButtonTitle, { color: tp, fontSize: Math.round(20 * textScale) }]}>
                 Tools &amp; Protocols
@@ -853,9 +934,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,

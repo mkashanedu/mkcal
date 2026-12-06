@@ -7,6 +7,7 @@ export type InfusionUnit =
   | "mg/kg/hr"
   | "units/kg/hr"
   | "units/kg/min"
+  | "units/min"
   | "mcg/min"
   | "mcg/hr"
   | "mg/hr"
@@ -113,6 +114,10 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
         totalDrug_mg: 200, totalVolume_mL: 50, concentration_per_mL: 4, unit: "mg",
       },
       {
+        label: "5000 mcg/mL — 50 mL Syringe (250 mg vial + diluent to 50 mL)",
+        totalDrug_mg: 250, totalVolume_mL: 50, concentration_per_mL: 5, unit: "mg",
+      },
+      {
         label: "4000 mcg/mL — 30 mL Syringe (3 mL drug + 27 mL diluent)",
         totalDrug_mg: 120, totalVolume_mL: 30, concentration_per_mL: 4, unit: "mg",
       },
@@ -121,7 +126,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
         totalDrug_mg: 200, totalVolume_mL: 100, concentration_per_mL: 2, unit: "mg",
       },
     ],
-    notes: "Recipe: 5 mL Dobutamine (1 vial, 40 mg/mL) + 45 mL NS/D5W = 50 mL @ 4000 mcg/mL  |  3 mL + 27 mL = 30 mL @ 4000 mcg/mL  |  5 mL + 95 mL = 100 mL @ 2000 mcg/mL",
+    notes: "Recipe: 5 mL Dobutamine (1 vial, 40 mg/mL) + 45 mL NS/D5W = 50 mL @ 4000 mcg/mL  |  250 mg vial made up to 50 mL = 5000 mcg/mL  |  3 mL + 27 mL = 30 mL @ 4000 mcg/mL  |  5 mL + 95 mL = 100 mL @ 2000 mcg/mL",
     warnings: ["Vasodilatory — may worsen hypotension; add vasopressor if MAP low"],
     reference: "PALS 2025 | Harriet Lane 24e",
   },
@@ -257,6 +262,10 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     diluent: "NS",
     standardConcentrations: [
       {
+        label: "0.4 units/mL — 20 units in 50 mL (1 mL drug + 49 mL NS) — unit standard",
+        totalDrug_mg: 20, totalVolume_mL: 50, concentration_per_mL: 0.4, unit: "units",
+      },
+      {
         label: "0.1 units/mL — 20 units in 200 mL",
         totalDrug_mg: 20, totalVolume_mL: 200, concentration_per_mL: 0.1, unit: "units",
       },
@@ -265,8 +274,9 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
         totalDrug_mg: 20, totalVolume_mL: 40, concentration_per_mL: 0.5, unit: "units",
       },
     ],
+    notes: "Unit practice: 20 units diluted to 50 mL (0.4 units/mL), run at 0.1 units/kg/hr (≈ 0.0017 units/kg/min) — inside the published range below.",
     warnings: ["Mesenteric and digital ischemia at high doses", "Antidiuretic effect — monitor serum Na"],
-    reference: "SSC Pediatric 2024",
+    reference: "Harriet Lane 24e | SSC Pediatric 2024",
   },
 
   {
@@ -1172,6 +1182,10 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     diluent: "NS or D5W",
     standardConcentrations: [
       {
+        label: "1 mcg/mL — 20 mcg in 20 mL (20 mL syringe) — unit standard",
+        totalDrug_mg: 20, totalVolume_mL: 20, concentration_per_mL: 1, unit: "mcg",
+      },
+      {
         label: "5 mcg/mL — 250 mcg in 50 mL",
         totalDrug_mg: 250, totalVolume_mL: 50, concentration_per_mL: 5, unit: "mcg",
       },
@@ -1184,7 +1198,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
         totalDrug_mg: -1, totalVolume_mL: 50, concentration_per_mL: -1, unit: "mcg",
       },
     ],
-    notes: "Start low (0.005–0.01 mcg/kg/min) and titrate to response; use the LOWEST effective dose. Higher starting doses (0.05) only on cardiology advice. Effect is lost within minutes of stopping.",
+    notes: "Unit runs in ng/kg/min — 0.005 mcg/kg/min = 5 ng/kg/min; usual start 10 ng/kg/min. Unit standard preparation: 20 mcg diluted to 20 mL in a 20 mL syringe (1 mcg/mL). Start low (0.005–0.01 mcg/kg/min) and titrate to response; use the LOWEST effective dose. Higher starting doses (0.05) only on cardiology advice. Effect is lost within minutes of stopping.",
     warnings: [
       "APNEA — commonest in the first hour and in babies < 2 kg; have airway/ventilation ready",
       "NEVER interrupt the infusion — very short half-life, ductus can close",

@@ -41,6 +41,11 @@ export const DarkTheme = {
   tint: primary,
   tintDark: primaryDark,
   tintLight: primaryLight,
+  // Professional gradient system (Home header, drawer header, hero cards)
+  brandGradient: ["#0C4A3E", "#041B16"] as const,
+  emergencyGradient: ["#F04438", "#C81E1E"] as const,
+  tealHeroGradient: ["#0F766E", "#07332A"] as const,
+  tealWashGradient: ["rgba(20,184,166,0.20)", "rgba(20,184,166,0.03)"] as const,
 };
 
 export const LightTheme = {
@@ -62,6 +67,11 @@ export const LightTheme = {
   tint: primary,
   tintDark: primaryDark,
   tintLight: primaryLight,
+  // Professional gradient system (Home header, drawer header, hero cards)
+  brandGradient: ["#0E9F8F", "#0B7C70"] as const,
+  emergencyGradient: ["#F04438", "#C81E1E"] as const,
+  tealHeroGradient: ["#2DD4BF", "#0D9488"] as const,
+  tealWashGradient: ["rgba(13,148,136,0.10)", "rgba(13,148,136,0.02)"] as const,
 };
 
 export default {

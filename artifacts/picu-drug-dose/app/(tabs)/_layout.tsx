@@ -60,8 +60,8 @@ function ClassicTabLayout() {
     <Tabs
       initialRouteName="index"
       screenOptions={{
-        tabBarActiveTintColor: C.tint,
-        tabBarInactiveTintColor: C.tabIconDefault,
+        tabBarActiveTintColor: isDark ? "#00B48A" : C.tint,
+        tabBarInactiveTintColor: isDark ? "#52796D" : C.tabIconDefault,
         headerShown: false,
         tabBarStyle: {
           display: "none",
@@ -70,7 +70,7 @@ function ClassicTabLayout() {
           borderTopWidth: isWeb ? 1 : 0,
           borderTopColor: isDark ? "#14362C" : "#E4EDF4",
           elevation: 0,
-          height: isWeb ? 64 : undefined,
+          height: isWeb ? 68 : undefined,
         },
         tabBarLabelStyle: {
           fontSize: 11,

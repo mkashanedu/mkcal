@@ -39,6 +39,7 @@ import { PacingHelper } from "@/components/cardiac/PacingHelper";
 import { OpenChest } from "@/components/cardiac/OpenChest";
 import { DrainTracker } from "@/components/cardiac/DrainTracker";
 import { BloodProducts } from "@/components/cardiac/BloodProducts";
+import { LabScanTool } from "@/components/lab/LabScanTool";
 import Svg, { Circle, Path, Ellipse } from "react-native-svg";
 
 // Text-size setting (Settings > Text Size) — module helpers below the main
@@ -439,6 +440,7 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   "streptokinase-empyema":{title:"Streptokinase — Empyema",icon:"shield",color:"#0D9488",subtitle:"Intrapleural Fibrinolysis Protocol"},
   // ── Ventilator & ABG Management ────────────────────────────────────────────
   "ventilator":{title:"Ventilator & ABG Management",icon:"wind",color:"#0D9488",subtitle:"PALICC 2023 · Harriet Lane · Hamilton C3"},
+  "lab-scan":{title:"Lab Scan — Report Reader",icon:"file-text",color:"#0D9488",subtitle:"Photo ya manual values · confirm → flags · history · calcs · X-Ray + ECG"},
   // ── New: Nursing batch ─────────────────────────────────────────────────────
   "pain-sedation":{title:"Pain & Sedation Scores",icon:"thermometer",color:"#DB2777",subtitle:"FLACC · COMFORT-B · SAS (Riker) · Faces"},
   "fluid-balance":{title:"Fluid Balance — I/O Chart",icon:"clipboard",color:"#0369A1",subtitle:"Intake & Output · Urine mL/kg/hr"},
@@ -446,7 +448,7 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   "humpty-dumpty":{title:"Humpty Dumpty — Falls Risk",icon:"alert-triangle",color:"#65A30D",subtitle:"Score 7–23 · ≥12 high risk · JCI IPSG 6"},
   // ── PCICU / Cardiac Surgery batch ──────────────────────────────────────────
   pcicu:{title:"PCICU · Cardiac Surgery",icon:"heart",color:"#E53E3E",subtitle:"Post-op cardiac hub · ICU Cardiac Information Folder"},
-  "lesion-pathways":{title:"Lesion Post-Op Pathways",icon:"heart",color:"#E53E3E",subtitle:"19 operations · SpO2 targets · ICU Cardiac Information Folder"},
+  "lesion-pathways":{title:"Lesion Post-Op Pathways",icon:"heart",color:"#E53E3E",subtitle:"18 operations · SpO2 targets · ICU Cardiac Information Folder"},
   handover:{title:"STICH Handover",icon:"repeat",color:"#0D9488",subtitle:"Theatre → ICU handover · S.T.I.C.H. protocol"},
   jet:{title:"JET Protocol",icon:"activity",color:"#DC2626",subtitle:"Junctional ectopic tachycardia · post-op"},
   lcos:{title:"Low Cardiac Output (LCOS)",icon:"trending-down",color:"#EA580C",subtitle:"CO = HR × SV · recognise & first steps"},
@@ -456,6 +458,8 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   "drain-tracker":{title:"Chest Drain Tracker",icon:"clipboard",color:"#0369A1",subtitle:"Drain losses mL/kg · removal analgesia"},
   "open-chest":{title:"Open Chest & Closure",icon:"unlock",color:"#B91C1C",subtitle:"Open-chest care · PICU chest closure"},
   "blood-products":{title:"Post-Bypass Blood Products",icon:"droplet",color:"#B91C1C",subtitle:"PRBC · FFP · platelets · cryoprecipitate"},
+  // ── Dose verification (was missing — header fell back to generic "Tool") ──
+  "dose-check":{title:"Dose Double-Check",icon:"check-circle",color:"#059669",subtitle:"Verify a prepared dose · weight-based range check"},
 };
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -2193,6 +2197,19 @@ export default function ToolDetailScreen() {
         </View>
       );
 
+      case "lab-scan": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
+            <View>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Harriet Lane 24e · Nelson</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Har age band ke ranges · confirm-before-results safety step</Text>
+            </View>
+            <StarButton isFav={isFav("tool-lab-scan")} onToggle={()=>toggleFav({id:"tool-lab-scan",type:"tool",label:"Lab Scan — Report Reader",color:"#0D9488"})} size={18} color="#0D9488"/>
+          </View>
+          <LabScanTool isDark={isDark}/>
+        </View>
+      );
+
       // ── PCICU / CARDIAC SURGERY BATCH ─────────────────────────────────────
       case "pcicu": return (
         <View style={{gap:12}}>
@@ -2308,8 +2325,8 @@ export default function ToolDetailScreen() {
           <Feather name={meta.icon as any} size={18} color={meta.color}/>
         </View>
         <View style={{flex:1,minWidth:0}}>
-          <Text style={{fontSize: Math.round(17 * activeTextScale),fontWeight:"800",color:tp,letterSpacing:-0.3}} numberOfLines={1}>{meta.title}</Text>
-          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}} numberOfLines={1}>{meta.subtitle}</Text>
+          <Text style={{fontSize: Math.round(17 * activeTextScale),fontWeight:"800",color:tp,letterSpacing:-0.3}} numberOfLines={2}>{meta.title}</Text>
+          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}} numberOfLines={2}>{meta.subtitle}</Text>
         </View>
       </View>
 
