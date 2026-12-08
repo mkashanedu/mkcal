@@ -417,23 +417,95 @@ function normalize(s: string): string {
     .trim();
 }
 
+/**
+ * Damerau–Levenshtein distance (optimal string alignment): Levenshtein
+ * plus adjacent transposition as a single edit, so "adrenalnie" and
+ * "furosemdie" still match. Capped at length difference 2 like before.
+ */
 function editDistance(a: string, b: string): number {
   if (Math.abs(a.length - b.length) > 2) return 99;
   const m = a.length;
   const n = b.length;
-  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  const d: number[][] = Array.from({ length: m + 1 }, (_, i) => {
+    const row = new Array<number>(n + 1).fill(0);
+    row[0] = i;
+    return row;
+  });
+  for (let j = 0; j <= n; j++) d[0][j] = j;
   for (let i = 1; i <= m; i++) {
-    const cur = [i];
     for (let j = 1; j <= n; j++) {
-      cur[j] = Math.min(
-        prev[j] + 1,
-        cur[j - 1] + 1,
-        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
-      );
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
     }
-    prev = cur;
   }
-  return prev[n];
+  return d[m][n];
+}
+
+/**
+ * Symptom / complaint hints (English + Roman Urdu) → generic drug names
+ * or field words. A nurse who types the problem ("bukhar", "seizure",
+ * "ulti") lands on the drugs used for it. Targets are matched as
+ * substrings against the same fields as the query, so a target that is
+ * not in the dataset simply never matches — no dead entries.
+ */
+export const SYMPTOM_HINTS: Record<string, string[]> = {
+  fever: ["paracetamol", "ibuprofen"],
+  bukhar: ["paracetamol", "ibuprofen"],
+  pain: ["paracetamol", "ibuprofen", "morphine", "fentanyl", "diclofenac"],
+  dard: ["paracetamol", "ibuprofen", "morphine", "fentanyl", "diclofenac"],
+  seizure: ["levetiracetam", "midazolam", "lorazepam", "phenytoin", "phenobarbital"],
+  seizures: ["levetiracetam", "midazolam", "lorazepam", "phenytoin", "phenobarbital"],
+  convulsion: ["levetiracetam", "midazolam", "lorazepam", "phenytoin"],
+  fits: ["levetiracetam", "midazolam", "phenytoin", "phenobarbital"],
+  jhatke: ["levetiracetam", "midazolam", "phenytoin"],
+  mirgi: ["levetiracetam", "phenytoin", "phenobarbital", "sodium valproate"],
+  vomiting: ["ondansetron", "metoclopramide", "domperidone"],
+  nausea: ["ondansetron", "metoclopramide", "domperidone"],
+  ulti: ["ondansetron", "metoclopramide", "domperidone"],
+  diarrhoea: ["zinc", "loperamide", "racecadotril"],
+  diarrhea: ["zinc", "loperamide", "racecadotril"],
+  dast: ["zinc", "loperamide"],
+  constipation: ["lactulose", "bisacodyl", "senna"],
+  qabz: ["lactulose", "bisacodyl", "senna"],
+  cough: ["salbutamol", "ambroxol", "bromhexine"],
+  khansi: ["salbutamol", "ambroxol", "bromhexine"],
+  wheeze: ["salbutamol", "ipratropium", "budesonide", "aminophylline"],
+  asthma: ["salbutamol", "ipratropium", "budesonide", "magnesium", "montelukast"],
+  saans: ["salbutamol", "ipratropium", "budesonide"],
+  allergy: ["cetirizine", "diphenhydramine", "hydroxyzine", "fexofenadine"],
+  allergic: ["cetirizine", "diphenhydramine", "hydroxyzine"],
+  rash: ["cetirizine", "diphenhydramine", "hydroxyzine"],
+  sedation: ["midazolam", "dexmedetomidine", "ketamine", "propofol"],
+  sedate: ["midazolam", "dexmedetomidine", "ketamine"],
+  shock: ["epinephrine", "norepinephrine", "dopamine", "dobutamine"],
+  hypotension: ["epinephrine", "norepinephrine", "dopamine", "dobutamine"],
+  arrest: ["epinephrine", "amiodarone", "lidocaine"],
+  svt: ["adenosine", "amiodarone", "esmolol"],
+  bradycardia: ["atropine", "epinephrine"],
+  tachycardia: ["adenosine", "amiodarone", "esmolol"],
+  hypoglycemia: ["dextrose", "glucose"],
+  hypoglycaemia: ["dextrose", "glucose"],
+  hyperkalemia: ["calcium", "insulin", "salbutamol", "sodium bicarbonate"],
+  hyperkalaemia: ["calcium", "insulin", "salbutamol", "sodium bicarbonate"],
+  infection: ["amoxicillin", "ceftriaxone", "meropenem", "vancomycin"],
+  antibiotic: ["amoxicillin", "ceftriaxone", "meropenem", "vancomycin"],
+  dehydration: ["ringer", "saline"],
+  bleeding: ["tranexamic", "vitamin k", "octreotide"],
+  khoon: ["tranexamic", "vitamin k"],
+};
+
+/** All hint targets a query expands to (whole query + each token). */
+export function symptomHintTargets(rawQuery: string): string[] {
+  const q = normalize(rawQuery);
+  const out = new Set<string>();
+  if (SYMPTOM_HINTS[q]) SYMPTOM_HINTS[q].forEach((t) => out.add(t));
+  q.split(" ").forEach((tok) => {
+    if (SYMPTOM_HINTS[tok]) SYMPTOM_HINTS[tok].forEach((t) => out.add(t));
+  });
+  return [...out];
 }
 
 /**
@@ -461,6 +533,11 @@ export function matchesDrugQuery(fields: string[], rawQuery: string): boolean {
     if (normFields.some((f) => f.includes(t))) return true;
   }
 
+  // Symptom hints: "bukhar" / "seizure" / "ulti" → the drugs used for it.
+  for (const t of symptomHintTargets(rawQuery)) {
+    if (normFields.some((f) => f.includes(t))) return true;
+  }
+
   // Typo tolerance against the drug name's words.
   if (q.length >= 4 && !q.includes(" ")) {
     const maxDist = q.length >= 7 ? 2 : 1;
@@ -476,4 +553,34 @@ export function matchesDrugQuery(fields: string[], rawQuery: string): boolean {
   }
 
   return false;
+}
+
+/**
+ * Ranked match score for ordering search results (0 = no match).
+ * Name hits beat field hits, exact/prefix beats substring, and direct
+ * hits beat alias / symptom-hint / typo hits. Purely additive — screens
+ * that only need a boolean keep using matchesDrugQuery.
+ */
+export function scoreDrugMatch(fields: string[], rawQuery: string): number {
+  const q = normalize(rawQuery);
+  if (!q) return 0;
+  const normFields = fields.filter(Boolean).map(normalize);
+  const name = normFields[0] ?? "";
+  if (!matchesDrugQuery(fields, rawQuery)) return 0;
+  if (name === q) return 100;
+  if (name.startsWith(q)) return 90;
+  if (name.includes(q)) return 80;
+  if (normFields.some((f) => f.includes(q))) return 60;
+  if (DRUG_ALIASES[q] && normFields.some((f) => f.includes(DRUG_ALIASES[q]))) return 55;
+  if (symptomHintTargets(rawQuery).some((t) => normFields.some((f) => f.includes(t)))) return 45;
+  return 30; // typo-tolerant hit
+}
+
+/** Stable sort of items by their match score for the query, best first. */
+export function rankByMatch<T>(items: T[], fieldsOf: (item: T) => string[], rawQuery: string): T[] {
+  return items
+    .map((item, i) => ({ item, i, score: scoreDrugMatch(fieldsOf(item), rawQuery) }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map((x) => x.item);
 }

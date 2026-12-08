@@ -70,6 +70,13 @@ export async function clearHistory(): Promise<void> {
   } catch { /* ignore */ }
 }
 
+/** Replace the whole history (Data Backup import — caller validates first). */
+export async function replaceHistory(entries: LabHistoryEntry[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(0, MAX_HISTORY)));
+  } catch { /* ignore */ }
+}
+
 // ─── Custom lab ranges ───────────────────────────────────────────────────────
 /** key: `${panelId}:${analyteId}` → per-band overrides (primary unit) */
 export type CustomRanges = Record<string, Partial<Record<AgeBand, RangeSet>>>;

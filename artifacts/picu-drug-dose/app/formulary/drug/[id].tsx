@@ -24,6 +24,7 @@ import {
 } from "@/data/allFormularyDrugs";
 import { useTheme } from "@/context/ThemeContext";
 import { useWeight } from "@/context/WeightContext";
+import { shareText } from "@/lib/shareText";
 
 // ─── Section wrapper ────────────────────────────────────────────────────────
 function Section({
@@ -218,6 +219,7 @@ export default function FormularyDrugDetail() {
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
   const { weight } = useWeight();
+  const [shared, setShared] = useState(false);
 
   const drug = FORMULARY_DRUGS.find((d) => d.id === id);
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
@@ -239,6 +241,39 @@ export default function FormularyDrugDetail() {
   const cat = FORMULARY_CATEGORIES[drug.category];
   const accent = cat.color;
   const weightKg = weight ?? 10; // fallback for calculation display
+
+  // ── Share dose summary: the app's own doses for this weight, the
+  // preparation and the reference line, as plain text.
+  const buildShareText = () => {
+    const lines: string[] = [
+      `PeadsCal — ${drug.name}${drug.genericName ? ` (${drug.genericName})` : ""}`,
+      `Weight: ${weightKg} kg`,
+      "",
+    ];
+    drug.dosing.forEach((dose) => {
+      const r = calculateFormularyDose(dose, weightKg);
+      let line = `• ${dose.route}: ${r.calculated}`;
+      if (dose.frequency) line += ` · ${dose.frequency}`;
+      if (dose.maxDose) line += ` · max ${dose.maxDose}`;
+      lines.push(line);
+    });
+    if (drug.formulations && drug.formulations.length > 0) {
+      lines.push("", `Preparation: ${drug.formulations.join("; ")}`);
+    }
+    lines.push(
+      "",
+      `Reference: ${drug.reference || "Harriet Lane 24e"}`,
+      "Verify against the prescription before administration.",
+    );
+    return lines.join("\n");
+  };
+  const handleShare = async () => {
+    const outcome = await shareText(buildShareText());
+    if (outcome !== "failed") {
+      setShared(true);
+      setTimeout(() => setShared(false), 2000);
+    }
+  };
 
   return (
     <KeyboardAvoidingView
@@ -400,6 +435,21 @@ export default function FormularyDrugDetail() {
             </Text>
           </View>
         )}
+
+        {/* ── Share dose summary ── */}
+        <TouchableOpacity
+          onPress={handleShare}
+          activeOpacity={0.8}
+          style={{
+            backgroundColor: accent, borderRadius: 12, paddingVertical: 13, marginTop: 14,
+            flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+          }}
+        >
+          <Feather name="share-2" size={16} color="#FFFFFF" />
+          <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14, fontFamily: "Inter_700Bold" }}>
+            {shared ? "Copied / Shared ✓" : "Share Dose Summary"}
+          </Text>
+        </TouchableOpacity>
 
         <View style={{ height: 40 }} />
       </ScrollView>

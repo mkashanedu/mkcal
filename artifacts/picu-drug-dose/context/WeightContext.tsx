@@ -31,6 +31,8 @@ interface WeightContextValue {
   saveCurrentAsProfile: (name: string) => void;
   switchProfile: (id: string) => void;
   deleteProfile: (id: string) => void;
+  /** Re-read profiles from storage (used after a Data Backup import). */
+  reloadProfiles: () => void;
 }
 
 export interface PatientProfile {
@@ -238,6 +240,22 @@ export function WeightProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const reloadProfiles = useCallback(() => {
+    AsyncStorage.getItem("picu_profiles_v1").then((val) => {
+      if (val) {
+        try {
+          const arr = JSON.parse(val);
+          if (Array.isArray(arr)) setProfiles(arr.filter((p) => p && p.id && p.name && Number.isFinite(p.weightKg)));
+        } catch {}
+      } else {
+        setProfiles([]);
+      }
+    });
+    AsyncStorage.getItem("picu_active_profile").then((val) => {
+      setActiveProfileId(val ?? null);
+    });
+  }, []);
+
   return (
     <WeightContext.Provider
       value={{
@@ -263,6 +281,7 @@ export function WeightProvider({ children }: { children: React.ReactNode }) {
         saveCurrentAsProfile,
         switchProfile,
         deleteProfile,
+        reloadProfiles,
       }}
     >
       {children}

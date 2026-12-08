@@ -18,6 +18,25 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "v13",
+    title: "What's New in PeadsCal",
+    titleUr: "PeadsCal me naya kya he",
+    points: [
+      "NEW — PeadsCal Assistant (Tools): grounded AI chat + Dose Verify, an AI explanation on Lab Scan results and AI tidying in STICH Handover — answers only from the app's verified data.",
+      "New tools: Patient Dose Chart, Syringe Timer, Vent Starter Card, Brighton PEWS and Quiz Mode — all built on the app's own data, all working offline.",
+      "Vial Photo Check: a photo of the vial label reads the name + concentration and compares it with the formulary — you confirm before anything is accepted.",
+      "Data Backup in Settings: patient profiles + lab history in one export/import file, plus My Notes and a Ward Handover Summary.",
+      "A daily Roz ka Pearl on Home, Share on every drug page, your own Gemini key option — and in-app app updates. Everything is still completely free.",
+    ],
+    pointsUr: [
+      "NAYA — PeadsCal Assistant (Tools): grounded AI chat + Dose Verify, Lab Scan results par AI tashreeh aur STICH Handover me AI tartib — jawab sirf app ke verified data se.",
+      "Naye tools: Patient Dose Chart, Syringe Timer, Vent Starter Card, Brighton PEWS aur Quiz Mode — sab app ke apne data se, offline bhi chalte hein.",
+      "Vial Photo Check: vial ki photo se naam + concentration parh kar formulary se muqabla — confirm aap khud karte hein, bina confirm kuch qabool nahi hota.",
+      "Data Backup (Settings): patient profiles + lab history ek file me export/import; sath me My Notes aur Ward Handover Summary.",
+      "Home par Roz ka Pearl, har drug page par Share, apni Gemini key ki option — aur APK ke andar hi app update. Sab kuch abhi bhi bilkul muft he.",
+    ],
+  },
+  {
     version: "v10",
     title: "What's New in PeadsCal",
     titleUr: "PeadsCal me naya kya he",

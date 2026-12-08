@@ -95,9 +95,9 @@ function DrawerSectionLabel({ icon, label, color }: { icon: string; label: strin
 }
 
 const TEXT_SIZE_OPTIONS: { key: TextSize; label: string }[] = [
-  { key: "small",  label: "S" },
-  { key: "medium", label: "M" },
-  { key: "large",  label: "L" },
+  { key: "medium", label: "Normal" },
+  { key: "large",  label: "Bara" },
+  { key: "xlarge", label: "Bohat Bara" },
 ];
 
 // ── Drawer Row helpers ────────────────────────────────────────────────────────
@@ -379,7 +379,7 @@ export function AppDrawer() {
               <SettingsRow
                 icon="type"
                 label="Clinical Display Text Size"
-                sublabel={`Currently: ${textSize.charAt(0).toUpperCase() + textSize.slice(1)}`}
+                sublabel={`Currently: ${TEXT_SIZE_OPTIONS.find((o) => o.key === textSize)?.label ?? "Normal"}`}
                 color="#7C3AED"
                 right={
                   <View style={styles.segmentRow}>
@@ -400,6 +400,18 @@ export function AppDrawer() {
                     ))}
                   </View>
                 }
+              />
+
+              <SettingsDivider color={border} />
+
+              {/* ── Data Backup ── */}
+              <SettingsRow
+                icon="save"
+                label="Data Backup"
+                sublabel="Profiles + lab history · export / import"
+                color="#64748B"
+                onPress={() => { closeDrawer(); setTimeout(() => { router.push("/tool/backup" as any); }, 180); }}
+                right={<Feather name="chevron-right" size={16} color={textMuted} />}
               />
 
               <SettingsDivider color={border} />

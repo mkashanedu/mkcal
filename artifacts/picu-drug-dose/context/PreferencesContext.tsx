@@ -12,7 +12,7 @@ import React, {
 } from "react";
 import { Platform } from "react-native";
 
-export type TextSize = "small" | "medium" | "large";
+export type TextSize = "small" | "medium" | "large" | "xlarge";
 
 /** Screen the app opens on at launch (user's choice in Settings). */
 export type StartupScreen = "home" | "calculator" | "emergency" | "formulary";
@@ -28,6 +28,7 @@ export const TEXT_SCALE: Record<TextSize, number> = {
   small:  0.85,
   medium: 1.00,
   large:  1.20,
+  xlarge: 1.45,
 };
 
 interface PreferencesContextValue {
@@ -86,7 +87,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
             if (
               parsed.textSize === "small" ||
               parsed.textSize === "medium" ||
-              parsed.textSize === "large"
+              parsed.textSize === "large" ||
+              parsed.textSize === "xlarge"
             ) {
               setTextSizeState(parsed.textSize);
             }

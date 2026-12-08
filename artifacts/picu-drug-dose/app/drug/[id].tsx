@@ -174,6 +174,10 @@ export default function DrugDetailScreen() {
       if (calc.exceedsAdultMax && calc.adultMaxLabel) line += ` ⚠ ${calc.adultMaxLabel}`;
       lines.push(line);
     });
+    if (drug.formulations && drug.formulations.length > 0) {
+      lines.push(`Preparation: ${drug.formulations.join("; ")}`);
+    }
+    lines.push(`Reference: ${drug.reference || "Harriet Lane 24e"}`);
     lines.push("Verify against the prescription before administration.");
     return lines.join("\n");
   };

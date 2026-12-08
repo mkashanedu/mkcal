@@ -18,6 +18,7 @@ import {
   CScreenHead,
   CTitle,
 } from "@/components/cardiac/CardiacUI";
+import { HandoverAi } from "@/components/cardiac/HandoverAi";
 
 const BEFORE_TRANSFER_ITEMS: string[] = [
   "Theatre nurse brings the Patient Transfer Form to the allocated ICU nurse, with the expected arrival time",
@@ -128,6 +129,8 @@ export function Handover({ isDark }: { isDark: boolean }) {
       <CScreenHead isDark={isDark} color="#0D9488" kicker="STICH PROTOCOL">
         Surgery To Intensive Care Handover — no case discussion until the formal handover and all safety checks are complete.
       </CScreenHead>
+
+      <HandoverAi isDark={isDark} />
 
       <CCard isDark={isDark}>
         <CTitle isDark={isDark}>Before transfer (≈30 min prior)</CTitle>

@@ -24,7 +24,9 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useWeight } from "@/context/WeightContext";
 import { useHistory } from "@/context/HistoryContext";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { UpdateChecker } from "@/components/UpdateChecker";
 import { WhatsNewCard } from "@/components/WhatsNewCard";
+import { PearlCard } from "@/components/PearlCard";
 import { matchesDrugQuery } from "@/lib/search";
 import { isHighAlertDrug } from "@/lib/highAlert";
 import { CONDITION_GROUPS, conditionForQuery } from "@/lib/indications";
@@ -664,8 +666,13 @@ export default function HomeScreen() {
             <Feather name="chevron-right" size={22} color="#FFFFFF" />
           </TouchableOpacity>
 
+          {/* ── APP UPDATE — only inside the Android wrapper when a newer
+              wrapper exists; renders nothing in browsers ── */}
+          <UpdateChecker isDark={isDark} textScale={textScale} />
+
           {/* ── WHAT'S NEW — one-time per release, dismissible ── */}
           <WhatsNewCard isDark={isDark} textScale={textScale} />
+          <PearlCard isDark={isDark} textScale={textScale} />
 
           {/* ── LAB SCAN — quick access straight into the report reader ── */}
           <TouchableOpacity

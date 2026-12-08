@@ -13,6 +13,7 @@ import { Feather } from "@expo/vector-icons";
 
 import { AGE_BANDS, AgeBand, LAB_PANELS, LabPanel, getRange } from "@/constants/labRanges";
 import { CCard, CChip, CRef, CTitle, palette, useTs } from "@/components/cardiac/CardiacUI";
+import { ByokSettings } from "@/components/ai/ByokSettings";
 import { lt } from "@/lib/labI18n";
 import { CustomRanges, LabLang, PanelNotes, customKey, getCustomRange } from "@/lib/labStore";
 
@@ -111,6 +112,8 @@ export function LabSettingsView({ isDark, lang, customs, onChange, panelNotes, o
           {lt(lang, "settingsIntro")}
         </Text>
       </CCard>
+
+      <ByokSettings isDark={isDark} />
 
       <CCard isDark={isDark}>
         <CTitle isDark={isDark}>1 · Panel</CTitle>

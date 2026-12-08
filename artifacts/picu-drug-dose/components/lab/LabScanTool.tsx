@@ -64,7 +64,8 @@ import {
 import { checkPhotoQuality } from "@/lib/labImageQ";
 import { speechSupported, startVoiceEntry } from "@/lib/labVoice";
 import { CBox, CCard, CChip, CRef, CTitle, palette, useTs } from "@/components/cardiac/CardiacUI";
-import { OfflineBanner } from "@/components/OfflineBanner";
+import { OfflineBanner, useOnlineStatus } from "@/components/OfflineBanner";
+import { callAi, numbersAreGrounded } from "@/lib/aiClient";
 import { EcgHelper } from "@/components/lab/EcgHelper";
 import { LabRedact } from "@/components/lab/LabRedact";
 import { LabCalcPanel, CalcSeed } from "@/components/lab/LabCalcPanel";
@@ -272,6 +273,12 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
   const [reminders, setReminders] = useState<LabReminder[]>([]);
   const [reminderMsg, setReminderMsg] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  // AI tashreeh (plain-language explanation) state — results screen only
+  const [aiLang, setAiLang] = useState<"en" | "ur">("en");
+  const [aiText, setAiText] = useState<string | null>(null);
+  const [aiNote, setAiNote] = useState<string | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const online = useOnlineStatus();
   const voiceSession = useRef<{ stop: () => void } | null>(null);
   const lastSavedRef = useRef<string>("");
   const { weight: weightKg } = useWeight();
@@ -1160,6 +1167,8 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     const tsNow = Date.now();
     setResultTs(tsNow);
     setShareMsg(null);
+    setAiText(null);
+    setAiNote(null);
     // persist to on-device history (primary units) + session seed for calcs
     const entryValues: Record<string, number | string> = { ...numericVals };
     panel.analytes.forEach((a) => {
@@ -1372,6 +1381,43 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
 
   const actions = criticalActions(panel.id, flags, notes, numericVals);
   const hints = drugHints(panel.id, flags);
+
+  // ── AI tashreeh: plain-language explanation of THIS result ──────────────
+  // Only the confirmed values, their flags and the app's own ranges/notes
+  // are sent. The reply must pass the numeric guard — every number in it
+  // has to exist in the data sent — or it is discarded and the built-in
+  // interpretation above stays the only explanation shown.
+  const runExplain = async () => {
+    if (aiBusy) return;
+    const allItems = panel.analytes.flatMap((a) => {
+      const v = numericVals[a.id];
+      if (a.kind !== "numeric" || v === undefined) return [];
+      const r = effRange(panel, a);
+      return [{
+        name: a.name, value: v, unit: a.unit, flag: flags[a.id] ?? "none",
+        rangeLow: r?.low, rangeHigh: r?.high,
+      }];
+    });
+    const abnormalItems = allItems.filter((i) => i.flag !== "normal" && i.flag !== "none");
+    const items = abnormalItems.length > 0 ? abnormalItems : allItems;
+    if (items.length === 0) return;
+    setAiBusy(true);
+    setAiNote(null);
+    const r = await callAi("explain", { lang: aiLang, items, notes });
+    setAiBusy(false);
+    if (r.status === "ok" && r.text && numbersAreGrounded(r.text, [JSON.stringify(items), notes.join(" ")])) {
+      setAiText(r.text);
+    } else if (r.status === "quota") {
+      setAiText(null);
+      setAiNote("Aaj ke muft AI jawab khatam ho gaye hein — upar di gayi app ki interpretation hi dekhein. Lab settings me apni Gemini key lagayein to aap ki apni limit chalegi.");
+    } else if (r.status === "bad-key") {
+      setAiText(null);
+      setAiNote("Aap ki lagayi hui Gemini key kaam nahi kar rahi — Lab settings me check karein. Upar wali interpretation hi final he.");
+    } else {
+      setAiText(null);
+      setAiNote("AI tashreeh abhi nahi mil saki — upar di gayi app ki interpretation hi final he.");
+    }
+  };
   const hasCritical = Object.values(flags).some((f) => f === "critical-low" || f === "critical-high");
 
   const createReminder = async (hours: number) => {
@@ -1531,6 +1577,44 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
       ) : (
         <CBox isDark={isDark} color={ACCENT} title={lt(lang, "interpretation")} text={lt(lang, "noPatternNotes")} />
       )}
+
+      <CCard isDark={isDark}>
+        <CTitle isDark={isDark} color="#7C3AED">🗣 Asaan alfaaz me samjhao — AI tashreeh</CTitle>
+        <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, lineHeight: Math.round(17 * ts), marginBottom: 10 }}>
+          AI inhi results ko asaan alfaaz me samjhata he — koi naya number nahi bana sakta; jo number data me nahi,
+          wo jawab reject ho jata he aur app ki apni interpretation hi rehti he.
+        </Text>
+        <View style={{ flexDirection: "row", gap: 6, marginBottom: 10 }}>
+          <CChip isDark={isDark} label="English" color="#7C3AED" selected={aiLang === "en"} onPress={() => { setAiLang("en"); setAiText(null); }} />
+          <CChip isDark={isDark} label="Roman Urdu" color="#7C3AED" selected={aiLang === "ur"} onPress={() => { setAiLang("ur"); setAiText(null); }} />
+        </View>
+        <TouchableOpacity
+          onPress={runExplain}
+          disabled={aiBusy || !online}
+          activeOpacity={0.8}
+          style={{
+            backgroundColor: "#7C3AED", borderRadius: 12, padding: 13,
+            flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7,
+            opacity: aiBusy || !online ? 0.55 : 1,
+          }}
+        >
+          <Feather name="message-square" size={16} color="#FFF" />
+          <Text style={{ fontSize: Math.round(13.5 * ts), fontWeight: "800", color: "#FFF" }}>
+            {aiBusy ? "Samjha raha he…" : "Asaan alfaaz me samjhao"}
+          </Text>
+        </TouchableOpacity>
+        {!online ? (
+          <Text style={{ fontSize: Math.round(11.5 * ts), color: "#D97706", marginTop: 8 }}>
+            Internet chahiye — AI tashreeh ke liye net lazmi he. Upar wali interpretation offline bhi mukammal he.
+          </Text>
+        ) : null}
+        {aiText ? (
+          <Text style={{ fontSize: Math.round(13 * ts), color: p.tp, lineHeight: Math.round(19 * ts), marginTop: 11 }}>{aiText}</Text>
+        ) : null}
+        {aiNote ? (
+          <Text style={{ fontSize: Math.round(12 * ts), color: "#D97706", marginTop: 9, lineHeight: Math.round(17 * ts) }}>{aiNote}</Text>
+        ) : null}
+      </CCard>
 
       {hints.length > 0 ? (
         <CCard isDark={isDark}>

@@ -40,6 +40,16 @@ import { OpenChest } from "@/components/cardiac/OpenChest";
 import { DrainTracker } from "@/components/cardiac/DrainTracker";
 import { BloodProducts } from "@/components/cardiac/BloodProducts";
 import { LabScanTool } from "@/components/lab/LabScanTool";
+import { AiAssistant } from "@/components/ai/AiAssistant";
+import { DoseChartTool } from "@/components/features/DoseChartTool";
+import { QuizTool } from "@/components/features/QuizTool";
+import { SyringeTimerTool } from "@/components/features/SyringeTimerTool";
+import { VentStarterTool } from "@/components/features/VentStarterTool";
+import { PewsTool } from "@/components/features/PewsTool";
+import { WardSummaryTool } from "@/components/features/WardSummaryTool";
+import { BackupTool } from "@/components/features/BackupTool";
+import { VialCheckTool } from "@/components/features/VialCheckTool";
+import { MyNotesTool } from "@/components/features/MyNotesTool";
 import Svg, { Circle, Path, Ellipse } from "react-native-svg";
 
 // Text-size setting (Settings > Text Size) — module helpers below the main
@@ -430,7 +440,7 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   gcs:{title:"Pediatric GCS",icon:"activity",color:"#16A34A",subtitle:"Modified GCS for children & infants"},
   scores:{title:"ICU Scores",icon:"activity",color:"#FF4C60",subtitle:"FOUR · OSI · SIPA · WAT-1"},
   renal:{title:"Renal & Hepatic",icon:"shield",color:"#DC2626",subtitle:"Dose adjustments by organ function"},
-  pews:{title:"PEWS Score",icon:"activity",color:"#FF4C60",subtitle:"Pediatric Early Warning Score"},
+  pews:{title:"PEWS Score",icon:"activity",color:"#FF4C60",subtitle:"Brighton PEWS · age-banded HR/RR · standard escalation"},
   apgar:{title:"APGAR Score",icon:"heart",color:"#EC4899",subtitle:"Neonatal assessment at 1 & 5 min"},
   // ── New: Clinical Calculators ──────────────────────────────────────────────
   gir:{title:"GIR Calculator",icon:"droplet",color:"#14B8A6",subtitle:"Glucose Infusion Rate · mg/kg/min"},
@@ -441,6 +451,15 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   // ── Ventilator & ABG Management ────────────────────────────────────────────
   "ventilator":{title:"Ventilator & ABG Management",icon:"wind",color:"#0D9488",subtitle:"PALICC 2023 · Harriet Lane · Hamilton C3"},
   "lab-scan":{title:"Lab Scan — Report Reader",icon:"file-text",color:"#0D9488",subtitle:"Photo ya manual values · confirm → flags · history · calcs · X-Ray + ECG"},
+  "ai-assistant":{title:"PeadsCal Assistant — AI Chat",icon:"message-circle",color:"#7C3AED",subtitle:"Grounded jawab · sirf app ke verified data se · dose verify"},
+  "dose-chart":{title:"Patient Dose Chart",icon:"file-text",color:"#0D9488",subtitle:"Ek patient · emergency drugs + infusions · share/print"},
+  "quiz":{title:"Quiz Mode",icon:"help-circle",color:"#7C3AED",subtitle:"Formulary se khud bane MCQ · offline practice"},
+  "syringe-timer":{title:"Syringe Timer",icon:"clock",color:"#0891B2",subtitle:"Syringe kitni dair chalegi — in-app andaza"},
+  "vent-starter":{title:"Vent Starter Card",icon:"wind",color:"#2563EB",subtitle:"Vt · rate guide · PEEP start · Harriet Lane 24e"},
+  "ward-summary":{title:"Ward Handover Summary",icon:"clipboard",color:"#059669",subtitle:"Saved patients ki ek shareable sheet"},
+  "vial-check":{title:"Vial Photo Check",icon:"camera",color:"#D97706",subtitle:"Label parho · confirm karo · formulary se muqabla"},
+  "my-notes":{title:"My Notes",icon:"edit-3",color:"#DB2777",subtitle:"Apne notes · sirf is device par"},
+  "backup":{title:"Data Backup",icon:"save",color:"#64748B",subtitle:"Profiles + lab history · export / import"},
   // ── New: Nursing batch ─────────────────────────────────────────────────────
   "pain-sedation":{title:"Pain & Sedation Scores",icon:"thermometer",color:"#DB2777",subtitle:"FLACC · COMFORT-B · SAS (Riker) · Faces"},
   "fluid-balance":{title:"Fluid Balance — I/O Chart",icon:"clipboard",color:"#0369A1",subtitle:"Intake & Output · Urine mL/kg/hr"},
@@ -650,11 +669,6 @@ export default function ToolDetailScreen() {
   const vapPct=Math.round((vapChecked.filter(Boolean).length/VAP_BUNDLE_UPDATED.length)*100);
   const clabsiPct=Math.round((clabsiChecked.filter(Boolean).length/CLABSI_BUNDLE_UPDATED.length)*100);
   const cautiPct=Math.round((cautiChecked.filter(Boolean).length/CAUTI_BUNDLE.length)*100);
-
-  // ── PEWS state ────────────────────────────────────────────────────────────
-  const [pewsB,setPewsB] = useState(""); const [pewsCv,setPewsCv] = useState(""); const [pewsR,setPewsR] = useState("");
-  const pewsSum = (parseInt(pewsB)||0)+(parseInt(pewsCv)||0)+(parseInt(pewsR)||0);
-  const pewsAlert = pewsSum>=5;
 
   // ── APGAR state ───────────────────────────────────────────────────────────
   const [apgarA,setApgarA] = useState<number|null>(null);
@@ -1328,28 +1342,17 @@ export default function ToolDetailScreen() {
         </View>
       );
 
-      // ── PEWS ──────────────────────────────────────────────────────────────
+      // ── PEWS (Brighton — standard published chart, lib/pews.ts) ───────────
       case "pews": return (
         <View style={{gap:12}}>
-          <View style={{flexDirection:"row",justifyContent:"flex-end"}}><StarButton isFav={isFav("tool-pews")} onToggle={()=>toggleFav({id:"tool-pews",type:"tool",label:"PEWS Score",color:"#FF4C60"})} size={18} color="#FF4C60"/></View>
-          <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Pediatric Early Warning Score (PEWS) — 3 categories 0–3 each. Total 0–9.</Text>
-          {[{l:"Behavior",v:pewsB,s:setPewsB},{l:"Cardiovascular",v:pewsCv,s:setPewsCv},{l:"Respiratory",v:pewsR,s:setPewsR}].map(x=>(
-            <View key={x.l}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:8}}>{x.l} (0–3)</Text>
-              <View style={{flexDirection:"row",gap:8}}>
-                {[0,1,2,3].map(n=>(
-                  <TouchableOpacity key={n} onPress={()=>x.s(n.toString())} style={{flex:1,paddingVertical:12,borderRadius:10,alignItems:"center",borderWidth:1.5,backgroundColor:x.v===n.toString()?"#FF4C60":isDark?"#041B16":"#F8FAFC",borderColor:x.v===n.toString()?"#FF4C60":border}}>
-                    <Text style={{fontSize: Math.round(16 * activeTextScale),fontWeight:"700",color:x.v===n.toString()?"#FFFFFF":tm}}>{n}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
+            <View>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#FF4C60"}}>Brighton PEWS</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Standard chart · age-banded HR/RR · total 0–13</Text>
             </View>
-          ))}
-          <View style={{backgroundColor:pewsAlert?"#FF4C6015":"#16A34A15",borderColor:pewsAlert?"#FF4C6040":"#16A34A40",borderWidth:1.5,borderRadius:12,padding:16,alignItems:"center"}}>
-            <Text style={{fontSize: Math.round(28 * activeTextScale),fontWeight:"900",color:pewsAlert?"#FF4C60":"#16A34A"}}>PEWS = {pewsSum} / 9</Text>
-            <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:pewsAlert?"#FF4C60":"#16A34A",marginTop:4}}>{pewsAlert?"⚠ Urgent: Activate Rapid Response":"Routine monitoring"}</Text>
+            <StarButton isFav={isFav("tool-pews")} onToggle={()=>toggleFav({id:"tool-pews",type:"tool",label:"PEWS Score",color:"#FF4C60"})} size={18} color="#FF4C60"/>
           </View>
-        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: Brighton PEWS — Monaghan, Arch Dis Child 2005</Text>
+          <PewsTool isDark={isDark}/>
         </View>
       );
 
@@ -2207,6 +2210,111 @@ export default function ToolDetailScreen() {
             <StarButton isFav={isFav("tool-lab-scan")} onToggle={()=>toggleFav({id:"tool-lab-scan",type:"tool",label:"Lab Scan — Report Reader",color:"#0D9488"})} size={18} color="#0D9488"/>
           </View>
           <LabScanTool isDark={isDark}/>
+        </View>
+      );
+
+      case "ai-assistant": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
+            <View>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#7C3AED"}}>Harriet Lane 24e · Grounded AI</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Jawab sirf app ke verified formulary data se · dose verify local hisaab se</Text>
+            </View>
+            <StarButton isFav={isFav("tool-ai-assistant")} onToggle={()=>toggleFav({id:"tool-ai-assistant",type:"tool",label:"PeadsCal Assistant — AI Chat",color:"#7C3AED"})} size={18} color="#7C3AED"/>
+          </View>
+          <AiAssistant isDark={isDark}/>
+        </View>
+      );
+
+      case "dose-chart": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
+            <View>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Harriet Lane 24e · app ke apne hisaab se</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Emergency drugs + common infusions, ek hi sheet par</Text>
+            </View>
+            <StarButton isFav={isFav("tool-dose-chart")} onToggle={()=>toggleFav({id:"tool-dose-chart",type:"tool",label:"Patient Dose Chart",color:"#0D9488"})} size={18} color="#0D9488"/>
+          </View>
+          <DoseChartTool isDark={isDark}/>
+        </View>
+      );
+
+      case "quiz": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
+            <View>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#7C3AED"}}>Formulary Practice</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Sawal app ke data se · sahi jawab hamesha exact data value</Text>
+            </View>
+            <StarButton isFav={isFav("tool-quiz")} onToggle={()=>toggleFav({id:"tool-quiz",type:"tool",label:"Quiz Mode",color:"#7C3AED"})} size={18} color="#7C3AED"/>
+          </View>
+          <QuizTool isDark={isDark}/>
+        </View>
+      );
+
+      case "syringe-timer": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
+            <View>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0891B2"}}>Infusion Syringe</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Baqi mL · baqi waqt · khatam hone ka andaza waqt</Text>
+            </View>
+            <StarButton isFav={isFav("tool-syringe-timer")} onToggle={()=>toggleFav({id:"tool-syringe-timer",type:"tool",label:"Syringe Timer",color:"#0891B2"})} size={18} color="#0891B2"/>
+          </View>
+          <SyringeTimerTool isDark={isDark}/>
+        </View>
+      );
+
+      case "vent-starter": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
+            <View>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#2563EB"}}>Harriet Lane 24e · PALICC 2023</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Sirf shuruaati settings — phir blood gas ke mutabiq</Text>
+            </View>
+            <StarButton isFav={isFav("tool-vent-starter")} onToggle={()=>toggleFav({id:"tool-vent-starter",type:"tool",label:"Vent Starter Card",color:"#2563EB"})} size={18} color="#2563EB"/>
+          </View>
+          <VentStarterTool isDark={isDark}/>
+        </View>
+      );
+
+      case "ward-summary": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-ward-summary")} onToggle={()=>toggleFav({id:"tool-ward-summary",type:"tool",label:"Ward Handover Summary",color:"#059669"})} size={18} color="#059669"/>
+          </View>
+          <WardSummaryTool isDark={isDark}/>
+        </View>
+      );
+
+      case "vial-check": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
+            <View>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#D97706"}}>Label Check · AI parhai</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Confirm aap karte hein — muqabla formulary se</Text>
+            </View>
+            <StarButton isFav={isFav("tool-vial-check")} onToggle={()=>toggleFav({id:"tool-vial-check",type:"tool",label:"Vial Photo Check",color:"#D97706"})} size={18} color="#D97706"/>
+          </View>
+          <VialCheckTool isDark={isDark}/>
+        </View>
+      );
+
+      case "my-notes": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-my-notes")} onToggle={()=>toggleFav({id:"tool-my-notes",type:"tool",label:"My Notes",color:"#DB2777"})} size={18} color="#DB2777"/>
+          </View>
+          <MyNotesTool isDark={isDark}/>
+        </View>
+      );
+
+      case "backup": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-backup")} onToggle={()=>toggleFav({id:"tool-backup",type:"tool",label:"Data Backup",color:"#64748B"})} size={18} color="#64748B"/>
+          </View>
+          <BackupTool isDark={isDark}/>
         </View>
       );
 
