@@ -88,7 +88,7 @@ export function LesionPathways({ isDark, initialKey }: { isDark: boolean; initia
   return (
     <View style={{ gap: 12 }}>
       <CScreenHead isDark={isDark} color="#0D9488" kicker="LESION PATHWAYS">
-        Post-op care by operation — ICU Cardiac Information Folder. Pehle operation chunein.
+        Post-op care by operation — ICU Cardiac Information Folder. Choose the operation first.
       </CScreenHead>
 
       <CCard isDark={isDark}>

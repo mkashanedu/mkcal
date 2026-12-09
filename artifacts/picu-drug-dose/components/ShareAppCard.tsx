@@ -62,8 +62,8 @@ export function ShareAppCard({ isDark }: { isDark: boolean }) {
       ) : null}
       <Text style={{ fontSize: 13, fontWeight: "800", color: tp }}>{PEADSCAL_URL}</Text>
       <Text style={{ fontSize: 11.5, color: tm, textAlign: "center", lineHeight: 16 }}>
-        Colleague ke phone camera se QR scan karein — app khul jayega. QR isi device par
-        banta he, internet ki zaroorat nahi.
+        Scan the QR with a colleague's phone camera — the app will open. The QR is generated on this device;
+        no internet is needed.
       </Text>
       <TouchableOpacity
         onPress={doShare}

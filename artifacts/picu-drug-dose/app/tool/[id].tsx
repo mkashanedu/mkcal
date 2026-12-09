@@ -7,6 +7,7 @@ import React, { useEffect, useState } from "react";
 import {
   Platform,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -48,8 +49,12 @@ import { VentStarterTool } from "@/components/features/VentStarterTool";
 import { PewsTool } from "@/components/features/PewsTool";
 import { WardSummaryTool } from "@/components/features/WardSummaryTool";
 import { BackupTool } from "@/components/features/BackupTool";
+import { LibraryTool } from "@/components/features/LibraryTool";
+import { VentCalcTool } from "@/components/features/VentCalcTool";
 import { VialCheckTool } from "@/components/features/VialCheckTool";
 import { MyNotesTool } from "@/components/features/MyNotesTool";
+import { StudyHub } from "@/components/study/StudyHub";
+import { PatientSafetyHub } from "@/components/safety/PatientSafetyHub";
 import Svg, { Circle, Path, Ellipse } from "react-native-svg";
 
 // Text-size setting (Settings > Text Size) — module helpers below the main
@@ -428,7 +433,7 @@ const HDFS_HIGH_RISK: string[] = [
 
 // ─── Fluid Balance (I/O chart) ────────────────────────────────────────────────
 const IO_INTAKE_TYPES: string[] = ["IV fluids","Enteral feed","Oral","IV meds & flushes","Blood products"];
-const IO_OUTPUT_TYPES: string[] = ["Urine","Stool","Vomitus","Drain","Insensible / other"];
+const IO_OUTPUT_TYPES: string[] = ["Urine","NG aspirate","Drain","Stool","Vomitus","Insensible / other"];
 interface IOEntry { id:string; kind:"in"|"out"; type:string; volume:number; time:string }
 
 const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:string}> = {
@@ -436,7 +441,7 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   vis:{title:"VIS / Cardiac",icon:"heart",color:"#E53E3E",subtitle:"Vasoactive-Inotropic Score"},
   bundles:{title:"PICU Care Bundles",icon:"check-square",color:"#7C3AED",subtitle:"ICU daily checklists"},
   fluids:{title:"IV Fluids",icon:"droplet",color:"#14B8A6",subtitle:"Holliday-Segar · Dehydration · DKA"},
-  electrolytes:{title:"Electrolyte Correction",icon:"zap",color:"#0D9488",subtitle:"K⁺ Potassium correction"},
+  electrolytes:{title:"Electrolyte Correction",icon:"zap",color:"#0D9488",subtitle:"K⁺ / Na⁺ correction — opens the protocol section"},
   gcs:{title:"Pediatric GCS",icon:"activity",color:"#16A34A",subtitle:"Modified GCS for children & infants"},
   scores:{title:"ICU Scores",icon:"activity",color:"#FF4C60",subtitle:"FOUR · OSI · SIPA · WAT-1"},
   renal:{title:"Renal & Hepatic",icon:"shield",color:"#DC2626",subtitle:"Dose adjustments by organ function"},
@@ -450,21 +455,23 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   "streptokinase-empyema":{title:"Streptokinase — Empyema",icon:"shield",color:"#0D9488",subtitle:"Intrapleural Fibrinolysis Protocol"},
   // ── Ventilator & ABG Management ────────────────────────────────────────────
   "ventilator":{title:"Ventilator & ABG Management",icon:"wind",color:"#0D9488",subtitle:"PALICC 2023 · Harriet Lane · Hamilton C3"},
-  "lab-scan":{title:"Lab Scan — Report Reader",icon:"file-text",color:"#0D9488",subtitle:"Photo ya manual values · confirm → flags · history · calcs · X-Ray + ECG"},
-  "ai-assistant":{title:"PeadsCal Assistant — AI Chat",icon:"message-circle",color:"#7C3AED",subtitle:"Grounded jawab · sirf app ke verified data se · dose verify"},
-  "dose-chart":{title:"Patient Dose Chart",icon:"file-text",color:"#0D9488",subtitle:"Ek patient · emergency drugs + infusions · share/print"},
-  "quiz":{title:"Quiz Mode",icon:"help-circle",color:"#7C3AED",subtitle:"Formulary se khud bane MCQ · offline practice"},
-  "syringe-timer":{title:"Syringe Timer",icon:"clock",color:"#0891B2",subtitle:"Syringe kitni dair chalegi — in-app andaza"},
+  "lab-scan":{title:"Lab Scan — Report Reader",icon:"file-text",color:"#0D9488",subtitle:"Photo or typed values · confirm → flags · history · calcs · X-Ray + ECG"},
+  "ai-assistant":{title:"PeadsCal Assistant — AI Chat",icon:"message-circle",color:"#7C3AED",subtitle:"Grounded answers · all app data · dose verify · gap list"},
+  "dose-chart":{title:"Patient Dose Chart",icon:"file-text",color:"#0D9488",subtitle:"One patient · emergency drugs + infusions · share/print"},
+  "quiz":{title:"Quiz Mode",icon:"help-circle",color:"#7C3AED",subtitle:"MCQs built from the formulary · offline practice"},
+  "syringe-timer":{title:"Syringe Timer",icon:"clock",color:"#0891B2",subtitle:"How long the syringe will last — in-app estimate"},
   "vent-starter":{title:"Vent Starter Card",icon:"wind",color:"#2563EB",subtitle:"Vt · rate guide · PEEP start · Harriet Lane 24e"},
-  "ward-summary":{title:"Ward Handover Summary",icon:"clipboard",color:"#059669",subtitle:"Saved patients ki ek shareable sheet"},
-  "vial-check":{title:"Vial Photo Check",icon:"camera",color:"#D97706",subtitle:"Label parho · confirm karo · formulary se muqabla"},
-  "my-notes":{title:"My Notes",icon:"edit-3",color:"#DB2777",subtitle:"Apne notes · sirf is device par"},
+  "vent-calc":{title:"Vent Calculations",icon:"wind",color:"#2563EB",subtitle:"Every ventilator formula · computed live · sources shown"},
+  "ward-summary":{title:"Ward Handover Summary",icon:"clipboard",color:"#059669",subtitle:"Saved patients on one shareable sheet"},
+  "vial-check":{title:"Vial Photo Check",icon:"camera",color:"#D97706",subtitle:"Read the label · confirm · compare with the formulary"},
+  "my-notes":{title:"My Notes",icon:"edit-3",color:"#DB2777",subtitle:"Your notes · on this device only"},
   "backup":{title:"Data Backup",icon:"save",color:"#64748B",subtitle:"Profiles + lab history · export / import"},
+  "library":{title:"My Library",icon:"book",color:"#64748B",subtitle:"Built-in documents · your bookmarks"},
   // ── New: Nursing batch ─────────────────────────────────────────────────────
   "pain-sedation":{title:"Pain & Sedation Scores",icon:"thermometer",color:"#DB2777",subtitle:"FLACC · COMFORT-B · SAS (Riker) · Faces"},
   "fluid-balance":{title:"Fluid Balance — I/O Chart",icon:"clipboard",color:"#0369A1",subtitle:"Intake & Output · Urine mL/kg/hr"},
   "braden-q":{title:"Braden Q — Pressure Injury Risk",icon:"layers",color:"#B45309",subtitle:"7 subscales · Total 7–28 · ≤16 at risk"},
-  "humpty-dumpty":{title:"Humpty Dumpty — Falls Risk",icon:"alert-triangle",color:"#65A30D",subtitle:"Score 7–23 · ≥12 high risk · JCI IPSG 6"},
+  "humpty-dumpty":{title:"Humpty Dumpty — Falls Risk",icon:"alert-triangle",color:"#65A30D",subtitle:"Score 7–23 · ≥12 high risk · Falls prevention (AOP.02.00)"},
   // ── PCICU / Cardiac Surgery batch ──────────────────────────────────────────
   pcicu:{title:"PCICU · Cardiac Surgery",icon:"heart",color:"#E53E3E",subtitle:"Post-op cardiac hub · ICU Cardiac Information Folder"},
   "lesion-pathways":{title:"Lesion Post-Op Pathways",icon:"heart",color:"#E53E3E",subtitle:"18 operations · SpO2 targets · ICU Cardiac Information Folder"},
@@ -479,6 +486,10 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   "blood-products":{title:"Post-Bypass Blood Products",icon:"droplet",color:"#B91C1C",subtitle:"PRBC · FFP · platelets · cryoprecipitate"},
   // ── Dose verification (was missing — header fell back to generic "Tool") ──
   "dose-check":{title:"Dose Double-Check",icon:"check-circle",color:"#059669",subtitle:"Verify a prepared dose · weight-based range check"},
+  // ── v14 hubs ───────────────────────────────────────────────────────────────
+  "waveform-guide":{title:"Waveform Guide",icon:"activity",color:"#2563EB",subtitle:"Ventilator waveforms & loops — inside the Ventilator tool"},
+  "study":{title:"Study & Learning",icon:"book-open",color:"#7C3AED",subtitle:"Illustrated topics · flashcards · daily pearl"},
+  "patient-safety":{title:"Patient Safety — JCI IPSG",icon:"shield",color:"#059669",subtitle:"IPSG 8th edition · 5 goals · falls under AOP.02.00"},
 };
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -794,12 +805,53 @@ export default function ToolDetailScreen() {
   const ioNet = ioTotalIn-ioTotalOut;
   const ioUop = ioWtNum>0&&ioHoursNum>0 ? +(ioUrine/(ioWtNum*ioHoursNum)).toFixed(2) : null;
   const switchIoKind = (k:"in"|"out") => { setIoKind(k); setIoType(k==="in"?IO_INTAKE_TYPES[0]:IO_OUTPUT_TYPES[0]); };
+  const [ioEditId,setIoEditId] = useState<string|null>(null);
   const addIoEntry = () => {
     const v = parseFloat(ioVolume)||0;
     if(v<=0) return;
-    setIoEntries(prev=>[...prev,{id:Date.now().toString(),kind:ioKind,type:ioType,volume:v,time:ioTime.trim()}]);
+    if(ioEditId){
+      // Editing an existing entry: replace it in place, keep its id.
+      setIoEntries(prev=>prev.map(e=>e.id===ioEditId?{...e,kind:ioKind,type:ioType,volume:v,time:ioTime.trim()}:e));
+      setIoEditId(null);
+    } else {
+      setIoEntries(prev=>[...prev,{id:Date.now().toString(),kind:ioKind,type:ioType,volume:v,time:ioTime.trim()}]);
+    }
     setIoVolume("");
     setIoTime("");
+  };
+  const startIoEdit = (e:IOEntry) => {
+    setIoEditId(e.id);
+    setIoKind(e.kind);
+    setIoType(e.type);
+    setIoVolume(String(e.volume));
+    setIoTime(e.time);
+  };
+  const cancelIoEdit = () => { setIoEditId(null); setIoVolume(""); setIoTime(""); };
+  const ioByType = (kind:"in"|"out") => {
+    const m = new Map<string,number>();
+    for(const e of ioEntries){ if(e.kind===kind) m.set(e.type,(m.get(e.type)??0)+e.volume); }
+    return [...m.entries()];
+  };
+  const shareIoSummary = async () => {
+    const lines = [
+      "PeadsCal — Fluid Balance (I/O) Shift Summary",
+      `Weight: ${ioWtNum>0?ioWtNum+" kg":"—"} · Period: ${ioHoursNum>0?ioHoursNum+" h":"—"}`,
+      "",
+      "INTAKE",
+      ...ioByType("in").map(([t,v])=>`• ${t}: ${v} mL`),
+      `Total IN: ${ioTotalIn} mL`,
+      "",
+      "OUTPUT",
+      ...ioByType("out").map(([t,v])=>`• ${t}: ${v} mL`),
+      `Total OUT: ${ioTotalOut} mL`,
+      "",
+      `Net balance: ${ioNet>0?"+":""}${ioNet} mL${ioWtNum>0?` (${+(ioNet/ioWtNum).toFixed(1)} mL/kg)`:""}`,
+      `Urine output: ${ioUop!==null?ioUop+" mL/kg/hr":"—"}`,
+      "",
+      "Entries:",
+      ...ioEntries.map(e=>`${e.time?e.time+" — ":""}${e.type}: ${e.kind==="in"?"+":"−"}${e.volume} mL`),
+    ];
+    try { await Share.share({ message: lines.join("\n"), title: "Fluid Balance — shift summary" }); } catch {}
   };
 
   // ── Inline input styles ───────────────────────────────────────────────────
@@ -835,18 +887,18 @@ export default function ToolDetailScreen() {
             let amtBase: number | null = null;
             if (massToMg[dcUnit] !== undefined && massToMg[dcBaseUnit] !== undefined) amtBase = (amt * massToMg[dcUnit]) / massToMg[dcBaseUnit];
             else if (dcUnit === dcBaseUnit) amtBase = amt;
-            if (amtBase === null) { dcVerdict = "Unit match nahi hoti — dose " + dcBaseUnit + " me check karein."; dcColor = "#D97706"; }
-            else if (amtBase < dcLo * 0.995) { dcVerdict = "✗ KAM HE — sahi range se neeche"; dcColor = "#DC2626"; }
-            else if (amtBase > dcHi * 1.005) { dcVerdict = "✗ ZYADA HE — KHATRA, dobara hisaab karein"; dcColor = "#DC2626"; }
-            else { dcVerdict = "✓ SAHI RANGE ME HE"; dcColor = "#059669"; }
+            if (amtBase === null) { dcVerdict = "Units do not match — check the dose in " + dcBaseUnit + "."; dcColor = "#D97706"; }
+            else if (amtBase < dcLo * 0.995) { dcVerdict = "✗ TOO LOW — below the correct range"; dcColor = "#DC2626"; }
+            else if (amtBase > dcHi * 1.005) { dcVerdict = "✗ TOO HIGH — DANGER, recalculate"; dcColor = "#DC2626"; }
+            else { dcVerdict = "✓ WITHIN THE CORRECT RANGE"; dcColor = "#059669"; }
           }
         }
         const fmtN = (n: number) => n >= 100 ? Math.round(n).toString() : n >= 10 ? (+n.toFixed(1)).toString() : (+n.toFixed(2)).toString();
         return (
           <View style={{gap:12}}>
             <View style={c.card}><Text style={c.cardTitle}>Dose Double-Check — {weight} kg</Text>
-              <Text style={c.note}>Jo dose banayi gayi he, use yahan likho — app batayega ke is wazan par wo sahi range me he ya nahi. Pehle dawa chuno:</Text>
-              <TextInput style={inputStyle} value={dcQuery} onChangeText={(t)=>{setDcQuery(t);}} placeholder="Dawa ka naam likho…" placeholderTextColor={tm} />
+              <Text style={c.note}>Enter the dose that was prepared — the app will tell you whether it is in the correct range at this weight. First choose the drug:</Text>
+              <TextInput style={inputStyle} value={dcQuery} onChangeText={(t)=>{setDcQuery(t);}} placeholder="Type the drug name…" placeholderTextColor={tm} />
               {dcMatches.length>0 && (
                 <View style={{gap:6, marginTop:8}}>
                   {dcMatches.map(d=>(
@@ -858,7 +910,7 @@ export default function ToolDetailScreen() {
               )}
             </View>
             {dcDrug && dcDose && (
-              <View style={c.card}><Text style={c.cardTitle}>{dcDrug.name} — istemal chuno</Text>
+              <View style={c.card}><Text style={c.cardTitle}>{dcDrug.name} — choose the use</Text>
                 <View style={{flexDirection:"row", flexWrap:"wrap", gap:6}}>
                   {dcDrug.doses.map((dd,i)=>(
                     <TouchableOpacity key={i} onPress={()=>setDcDoseIdx(i)} style={{paddingHorizontal:10, paddingVertical:7, borderRadius:999, borderWidth:1, borderColor: dcDoseIdx===i ? "#059669" : border, backgroundColor: dcDoseIdx===i ? "#059669" : "transparent"}}>
@@ -866,9 +918,9 @@ export default function ToolDetailScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
-                <Text style={[c.note, {marginTop:8}]}>Sahi range is wazan par: <Text style={{fontWeight:"800", color:tp}}>{dcLo!==null && dcHi!==null ? fmtN(dcLo) + " – " + fmtN(dcHi) + " " + dcBaseUnit : "—"}</Text> ({dcDose.min ?? dcDose.value}–{dcDose.max ?? dcDose.value} {dcDose.unit})</Text>
+                <Text style={[c.note, {marginTop:8}]}>Correct range at this weight: <Text style={{fontWeight:"800", color:tp}}>{dcLo!==null && dcHi!==null ? fmtN(dcLo) + " – " + fmtN(dcHi) + " " + dcBaseUnit : "—"}</Text> ({dcDose.min ?? dcDose.value}–{dcDose.max ?? dcDose.value} {dcDose.unit})</Text>
                 <View style={{flexDirection:"row", gap:8, marginTop:6}}>
-                  <TextInput style={[inputStyle, {flex:1}]} value={dcAmount} onChangeText={setDcAmount} keyboardType="decimal-pad" placeholder="Banayi gayi dose" placeholderTextColor={tm} />
+                  <TextInput style={[inputStyle, {flex:1}]} value={dcAmount} onChangeText={setDcAmount} keyboardType="decimal-pad" placeholder="Prepared dose" placeholderTextColor={tm} />
                   <View style={{flexDirection:"row", gap:4}}>
                     {["mg","mcg","g","units","mL"].map(u=>(
                       <TouchableOpacity key={u} onPress={()=>setDcUnit(u)} style={{paddingHorizontal:9, paddingVertical:10, borderRadius:10, borderWidth:1, borderColor: dcUnit===u ? "#059669" : border, backgroundColor: dcUnit===u ? "#059669" : "transparent"}}>
@@ -882,7 +934,7 @@ export default function ToolDetailScreen() {
                     <Text style={{color: dcColor, fontWeight:"800", fontSize: Math.round(15 * activeTextScale)}}>{dcVerdict}</Text>
                   </View>
                 )}
-                <Text style={c.ref}>Reference: PeadsCal dataset — Harriet Lane 24e. Ye sirf ek check he; final faisla hamesha clinical judgement aur dusre nurse ki tasdeeq se karein.</Text>
+                <Text style={c.ref}>Reference: PeadsCal dataset — Harriet Lane 24e. This is only a check; the final decision always rests on clinical judgement and a second nurse's verification.</Text>
               </View>
             )}
           </View>
@@ -1154,9 +1206,9 @@ export default function ToolDetailScreen() {
             <StarButton isFav={isFav("tool-electrolytes")} onToggle={()=>toggleFav({id:"tool-electrolytes",type:"tool",label:"Electrolyte Correction",color:"#0D9488"})} size={18} color="#0D9488"/>
           </View>
           <View style={{backgroundColor:isDark?"#041B16":"#EFF6FF",borderColor:isDark?"#1E3A5F":"#BFDBFE",borderWidth:1,borderRadius:12,padding:16,gap:12}}>
-            <Text style={{fontSize: Math.round(13 * activeTextScale),color:tp,lineHeight:20}}>Potassium correction ab Protocols (Calcs) tab me he — K+ aur Na+ dono wahan hein.</Text>
-            <TouchableOpacity onPress={()=>router.push("/(tabs)/calcs" as any)} style={{paddingVertical:12,borderRadius:10,alignItems:"center",backgroundColor:"#0D9488"}}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#FFFFFF"}}>Protocols (Calcs) tab kholo</Text>
+            <Text style={{fontSize: Math.round(13 * activeTextScale),color:tp,lineHeight:20}}>Electrolyte Correction (K⁺ and Na⁺ — deficit, recipe and safety checklist) lives in the Calculators &amp; Protocols hub and opens as a protocol section.</Text>
+            <TouchableOpacity onPress={()=>router.push({ pathname: "/(tabs)/calcs", params: { section: "elec" } } as any)} style={{paddingVertical:12,borderRadius:10,alignItems:"center",backgroundColor:"#0D9488"}}>
+              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#FFFFFF"}}>Open Electrolyte Correction</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1237,7 +1289,7 @@ export default function ToolDetailScreen() {
                 <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>SBP (mmHg)</Text><TextInput style={inputStyle} value={sipaSBP} onChangeText={setSipaSBP} keyboardType="decimal-pad" placeholder="e.g. 80" placeholderTextColor={tm}/></View>
               </View>
               <View style={{flexDirection:"row",gap:8}}><Chip label="Years" color="#D97706" selected={sipaAgeUnit==="years"} onPress={()=>setSipaAgeUnit("years")} isDark={isDark}/><Chip label="Months" color="#D97706" selected={sipaAgeUnit==="months"} onPress={()=>setSipaAgeUnit("months")} isDark={isDark}/></View>
-              {sipaSi!==null&&sipaAgeMonths>0&&(sipaThresholdVal===null?(<View style={{backgroundColor:"#F59E0B15",borderColor:"#F59E0B40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}><Text style={{fontSize: Math.round(17 * activeTextScale),fontWeight:"900",color:"#D97706"}}>SIPA = {sipaSi}</Text><Text style={{fontSize: Math.round(12.5 * activeTextScale),fontWeight:"700",color:"#D97706",marginTop:4,textAlign:"center"}}>SIPA sirf 4–16 saal ke liye validated he (Acker 2015) — is umar par threshold lagu nahi hota</Text></View>):(<View style={{backgroundColor:sipaAlert?"#FEE2E2":"#DCFCE715",borderColor:sipaAlert?"#FCA5A5":"#86EFAC40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}><Text style={{fontSize: Math.round(18 * activeTextScale),fontWeight:"900",color:sipaAlert?"#DC2626":"#16A34A"}}>SIPA = {sipaSi} (threshold: {sipaThresholdVal})</Text><Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:sipaAlert?"#DC2626":"#16A34A",marginTop:4}}>{sipaAlert?"SIPA ABOVE threshold — possible shock":"SIPA within normal limits"}</Text></View>))}
+              {sipaSi!==null&&sipaAgeMonths>0&&(sipaThresholdVal===null?(<View style={{backgroundColor:"#F59E0B15",borderColor:"#F59E0B40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}><Text style={{fontSize: Math.round(17 * activeTextScale),fontWeight:"900",color:"#D97706"}}>SIPA = {sipaSi}</Text><Text style={{fontSize: Math.round(12.5 * activeTextScale),fontWeight:"700",color:"#D97706",marginTop:4,textAlign:"center"}}>SIPA is validated only for ages 4–16 years (Acker 2015) — no threshold applies at this age</Text></View>):(<View style={{backgroundColor:sipaAlert?"#FEE2E2":"#DCFCE715",borderColor:sipaAlert?"#FCA5A5":"#86EFAC40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}><Text style={{fontSize: Math.round(18 * activeTextScale),fontWeight:"900",color:sipaAlert?"#DC2626":"#16A34A"}}>SIPA = {sipaSi} (threshold: {sipaThresholdVal})</Text><Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:sipaAlert?"#DC2626":"#16A34A",marginTop:4}}>{sipaAlert?"SIPA ABOVE threshold — possible shock":"SIPA within normal limits"}</Text></View>))}
             </>
           )}
           {scoreTab==="wat1"&&(
@@ -1382,7 +1434,7 @@ export default function ToolDetailScreen() {
           <TouchableOpacity onPress={()=>{setApgarA(null);setApgarP(null);setApgarG(null);setApgarAc(null);setApgarR(null);}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
             <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset APGAR</Text>
           </TouchableOpacity>
-        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: Apgar, 1953 · AAP / ACOG — score kabhi resuscitation ko nahi rokta; pehle NRP</Text>
+        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: Apgar, 1953 · AAP / ACOG — the score never delays resuscitation; NRP first</Text>
         </View>
       );
 
@@ -2032,12 +2084,33 @@ export default function ToolDetailScreen() {
             </View>
             <View style={{flex:1}}>
               <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Time (optional)</Text>
-              <TextInput style={inputStyle} value={ioTime} onChangeText={setIoTime} placeholder="e.g. 14:00" placeholderTextColor={tm}/>
+              <TextInput style={inputStyle} value={ioTime} onChangeText={setIoTime} keyboardType="numbers-and-punctuation" placeholder="e.g. 14:00" placeholderTextColor={tm}/>
             </View>
           </View>
-          <TouchableOpacity onPress={addIoEntry} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:12,borderRadius:10,backgroundColor:"#0369A1"}}>
-            <Feather name="plus" size={15} color="#FFFFFF"/><Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#FFFFFF"}}>Add entry</Text>
+          <TouchableOpacity onPress={addIoEntry} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:12,borderRadius:10,backgroundColor:ioEditId?"#059669":"#0369A1"}}>
+            <Feather name={ioEditId?"check":"plus"} size={15} color="#FFFFFF"/><Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#FFFFFF"}}>{ioEditId?"Save changes":"Add entry"}</Text>
           </TouchableOpacity>
+          {ioEditId?(
+            <TouchableOpacity onPress={cancelIoEdit} style={{alignItems:"center",paddingVertical:6}}>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#DC2626"}}>Cancel editing</Text>
+            </TouchableOpacity>
+          ):null}
+
+          {/* Live urine output — recomputed on every entry change */}
+          {ioEntries.length>0?(
+            <View style={{flexDirection:"row",gap:8}}>
+              <View style={{flex:1,borderRadius:12,padding:12,borderWidth:1.5,backgroundColor:(ioUop!==null&&ioUop<1)?"#DC262615":isDark?"#0B352B":"#F0FDF4",borderColor:(ioUop!==null&&ioUop<1)?"#DC2626":border}}>
+                <Text style={{fontSize: Math.round(10.5 * activeTextScale),fontWeight:"700",color:tm}}>URINE OUTPUT (LIVE)</Text>
+                <Text style={{fontSize: Math.round(19 * activeTextScale),fontWeight:"900",color:(ioUop!==null&&ioUop<1)?"#DC2626":tp}}>{ioUop!==null?`${ioUop} mL/kg/hr`:"—"}</Text>
+                <Text style={{fontSize: Math.round(10.5 * activeTextScale),color:tm}}>{ioUop===null?"needs weight + hours":ioUop<1?"Oliguria range (< 1) — KDIGO":"≥ 1 mL/kg/hr"}</Text>
+              </View>
+              <View style={{flex:1,borderRadius:12,padding:12,borderWidth:1.5,backgroundColor:isDark?"#0B352B":"#F8FAFC",borderColor:border}}>
+                <Text style={{fontSize: Math.round(10.5 * activeTextScale),fontWeight:"700",color:tm}}>NET BALANCE (LIVE)</Text>
+                <Text style={{fontSize: Math.round(19 * activeTextScale),fontWeight:"900",color:ioNet>0?"#0369A1":ioNet<0?"#D97706":tp}}>{ioNet>0?"+":""}{ioNet} mL</Text>
+                <Text style={{fontSize: Math.round(10.5 * activeTextScale),color:tm}}>IN {ioTotalIn} · OUT {ioTotalOut} mL</Text>
+              </View>
+            </View>
+          ):null}
 
           {/* Entries list */}
           {ioEntries.length>0?(
@@ -2051,7 +2124,10 @@ export default function ToolDetailScreen() {
                     {e.time?<Text style={{fontSize: Math.round(11 * activeTextScale),color:tm}}>{e.time}</Text>:null}
                   </View>
                   <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:e.kind==="in"?"#0369A1":"#D97706"}}>{e.kind==="in"?"+":"−"}{e.volume} mL</Text>
-                  <TouchableOpacity onPress={()=>setIoEntries(prev=>prev.filter(x=>x.id!==e.id))} style={{padding:4}}>
+                  <TouchableOpacity onPress={()=>startIoEdit(e)} style={{padding:4}}>
+                    <Feather name="edit-2" size={15} color="#0369A1"/>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={()=>{ setIoEntries(prev=>prev.filter(x=>x.id!==e.id)); if(ioEditId===e.id) cancelIoEdit(); }} style={{padding:4}}>
                     <Feather name="trash-2" size={15} color="#DC2626"/>
                   </TouchableOpacity>
                 </View>
@@ -2071,7 +2147,12 @@ export default function ToolDetailScreen() {
             <Row label="Urine output" value={ioUop!==null?`${ioUop} mL/kg/hr`:"— (needs weight + hours)"} isDark={isDark}/>
           </View>
 
-          <TouchableOpacity onPress={()=>{setIoEntries([]);}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
+          {ioEntries.length>0?(
+            <TouchableOpacity onPress={shareIoSummary} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:12,borderRadius:10,backgroundColor:"#0369A1"}}>
+              <Feather name="share-2" size={14} color="#FFFFFF"/><Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#FFFFFF"}}>Share shift summary</Text>
+            </TouchableOpacity>
+          ):null}
+          <TouchableOpacity onPress={()=>{setIoEntries([]); cancelIoEdit();}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
             <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Clear chart</Text>
           </TouchableOpacity>
           <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Saved on this device only — not a medical record.</Text>
@@ -2182,7 +2263,7 @@ export default function ToolDetailScreen() {
           <TouchableOpacity onPress={()=>setHdfs(hdfsDefaults)} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
             <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset Humpty Dumpty</Text>
           </TouchableOpacity>
-          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Hill-Rodriguez et al., J Spec Pediatr Nurs 2009 · JCI IPSG Goal 6</Text>
+          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Hill-Rodriguez et al., J Spec Pediatr Nurs 2009 · Falls prevention — JCI AOP.02.00 (8th ed.)</Text>
         </View>
       );
 
@@ -2200,12 +2281,39 @@ export default function ToolDetailScreen() {
         </View>
       );
 
+      case "waveform-guide": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-waveform-guide")} onToggle={()=>toggleFav({id:"tool-waveform-guide",type:"tool",label:"Waveform Guide",color:"#2563EB"})} size={18} color="#2563EB"/>
+          </View>
+          <VentilatorTool initialTab="waveforms"/>
+        </View>
+      );
+
+      case "study": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-study")} onToggle={()=>toggleFav({id:"tool-study",type:"tool",label:"Study & Learning",color:"#7C3AED"})} size={18} color="#7C3AED"/>
+          </View>
+          <StudyHub isDark={isDark}/>
+        </View>
+      );
+
+      case "patient-safety": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-patient-safety")} onToggle={()=>toggleFav({id:"tool-patient-safety",type:"tool",label:"Patient Safety — JCI IPSG",color:"#059669"})} size={18} color="#059669"/>
+          </View>
+          <PatientSafetyHub isDark={isDark}/>
+        </View>
+      );
+
       case "lab-scan": return (
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
               <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Harriet Lane 24e · Nelson</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Har age band ke ranges · confirm-before-results safety step</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Ranges for every age band · confirm-before-results safety step</Text>
             </View>
             <StarButton isFav={isFav("tool-lab-scan")} onToggle={()=>toggleFav({id:"tool-lab-scan",type:"tool",label:"Lab Scan — Report Reader",color:"#0D9488"})} size={18} color="#0D9488"/>
           </View>
@@ -2218,7 +2326,7 @@ export default function ToolDetailScreen() {
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
               <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#7C3AED"}}>Harriet Lane 24e · Grounded AI</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Jawab sirf app ke verified formulary data se · dose verify local hisaab se</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Answers from the app's verified data · dose verify by local calculation</Text>
             </View>
             <StarButton isFav={isFav("tool-ai-assistant")} onToggle={()=>toggleFav({id:"tool-ai-assistant",type:"tool",label:"PeadsCal Assistant — AI Chat",color:"#7C3AED"})} size={18} color="#7C3AED"/>
           </View>
@@ -2230,8 +2338,8 @@ export default function ToolDetailScreen() {
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Harriet Lane 24e · app ke apne hisaab se</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Emergency drugs + common infusions, ek hi sheet par</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Harriet Lane 24e · calculated by the app itself</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Emergency drugs + common infusions on one sheet</Text>
             </View>
             <StarButton isFav={isFav("tool-dose-chart")} onToggle={()=>toggleFav({id:"tool-dose-chart",type:"tool",label:"Patient Dose Chart",color:"#0D9488"})} size={18} color="#0D9488"/>
           </View>
@@ -2244,7 +2352,7 @@ export default function ToolDetailScreen() {
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
               <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#7C3AED"}}>Formulary Practice</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Sawal app ke data se · sahi jawab hamesha exact data value</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Questions from the app's data · the correct answer is always the exact data value</Text>
             </View>
             <StarButton isFav={isFav("tool-quiz")} onToggle={()=>toggleFav({id:"tool-quiz",type:"tool",label:"Quiz Mode",color:"#7C3AED"})} size={18} color="#7C3AED"/>
           </View>
@@ -2278,6 +2386,15 @@ export default function ToolDetailScreen() {
         </View>
       );
 
+      case "vent-calc": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-vent-calc")} onToggle={()=>toggleFav({id:"tool-vent-calc",type:"tool",label:"Vent Calculations",color:"#2563EB"})} size={18} color="#2563EB"/>
+          </View>
+          <VentCalcTool isDark={isDark}/>
+        </View>
+      );
+
       case "ward-summary": return (
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
@@ -2292,7 +2409,7 @@ export default function ToolDetailScreen() {
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
               <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#D97706"}}>Label Check · AI parhai</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Confirm aap karte hein — muqabla formulary se</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>You confirm — compared against the formulary</Text>
             </View>
             <StarButton isFav={isFav("tool-vial-check")} onToggle={()=>toggleFav({id:"tool-vial-check",type:"tool",label:"Vial Photo Check",color:"#D97706"})} size={18} color="#D97706"/>
           </View>
@@ -2315,6 +2432,15 @@ export default function ToolDetailScreen() {
             <StarButton isFav={isFav("tool-backup")} onToggle={()=>toggleFav({id:"tool-backup",type:"tool",label:"Data Backup",color:"#64748B"})} size={18} color="#64748B"/>
           </View>
           <BackupTool isDark={isDark}/>
+        </View>
+      );
+
+      case "library": return (
+        <View style={{gap:12}}>
+          <View style={{flexDirection:"row",justifyContent:"flex-end",alignItems:"center"}}>
+            <StarButton isFav={isFav("tool-library")} onToggle={()=>toggleFav({id:"tool-library",type:"tool",label:"My Library",color:"#64748B"})} size={18} color="#64748B"/>
+          </View>
+          <LibraryTool isDark={isDark}/>
         </View>
       );
 

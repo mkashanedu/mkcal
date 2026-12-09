@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
   FlatList,
@@ -20,6 +21,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useWeight } from "@/context/WeightContext";
 import { useDrawer } from "@/context/DrawerContext";
 import Colors from "@/constants/colors";
+import * as TC from "@/lib/toxCalc";
 
 const C = Colors.light;
 
@@ -95,37 +97,77 @@ function MaxDoseRow({ value, color }: { value: string; color: string }) {
   );
 }
 
-// ─── Antidote data type ───────────────────────────────────────────────────────
+function RefLine({ text, isDark }: { text: string; isDark: boolean }) {
+  const muted = isDark ? "#83ACA1" : "#64748B";
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6, marginTop: 2 }}>
+      <Feather name="book-open" size={12} color={muted} style={{ marginTop: 1 }} />
+      <Text style={{ flex: 1, fontSize: 11, color: muted, fontFamily: "Inter_400Regular", lineHeight: 15 }}>
+        Ref: {text}
+      </Text>
+    </View>
+  );
+}
+
+// ─── Antidote data ────────────────────────────────────────────────────────────
+// Every entry carries its own reference line (shown under the entry) and,
+// where the same drug has a Formulary monograph, a link to it — the dose
+// shown here is taken from that source so the two never drift apart.
 
 type AntidoteKey =
-  | "nac" | "naloxone" | "flumazenil" | "charcoal" | "atropine"
-  | "calcium-gluconate" | "glucagon" | "deferoxamine" | "bicarbonate"
-  | "intralipid" | "pyridoxine" | "edta"
-  | "cyanide" | "digoxin-fab" | "fomepizole" | "methylene-blue";
+  | "nac" | "charcoal" | "naloxone" | "flumazenil" | "physostigmine"
+  | "atropine" | "pralidoxime" | "calcium-gluconate" | "glucagon" | "hdie"
+  | "bicarbonate" | "intralipid" | "cyanide" | "digoxin-fab" | "fomepizole"
+  | "ethanol" | "leucovorin" | "deferoxamine" | "edta" | "bal" | "succimer"
+  | "penicillamine" | "pyridoxine" | "methylene-blue" | "octreotide"
+  | "cyproheptadine" | "levocarnitine" | "dantrolene" | "bromocriptine"
+  | "vitamin-k" | "protamine" | "thiamine" | "snake-venom" | "scorpion"
+  | "botulinum";
 
 interface AntidoteOption {
   key: AntidoteKey;
   label: string;
   color: string;
+  ref: string;
+  formularyId?: string;
 }
 
 const ANTIDOTE_OPTIONS: AntidoteOption[] = [
-  { key: "nac", label: "Paracetamol OD (N-Acetylcysteine)", color: "#0369A1" },
-  { key: "naloxone", label: "Opioids OD (Naloxone)", color: "#16A34A" },
-  { key: "flumazenil", label: "Benzodiazepines OD (Flumazenil)", color: "#7C3AED" },
-  { key: "charcoal", label: "GI Poisoning / Decon (Activated Charcoal)", color: "#374151" },
-  { key: "atropine", label: "Organophosphates (Atropine)", color: "#DC2626" },
-  { key: "calcium-gluconate", label: "Calcium Channel Blocker OD (Calcium Gluconate)", color: "#0D9488" },
-  { key: "glucagon", label: "Beta-Blocker OD (Glucagon)", color: "#D97706" },
-  { key: "deferoxamine", label: "Iron Toxicity (Deferoxamine)", color: "#7C3AED" },
-  { key: "bicarbonate", label: "TCA Overdose (Sodium Bicarbonate)", color: "#0D9488" },
-  { key: "intralipid", label: "Local Anesthetic Toxicity (Intralipid 20%)", color: "#F59E0B" },
-  { key: "pyridoxine", label: "Isoniazid / INH Seizures (Pyridoxine)", color: "#16A34A" },
-  { key: "edta", label: "Lead Toxicity (CaNa2 EDTA)", color: "#475569" },
-  { key: "cyanide", label: "Cyanide Toxicity (Hydroxocobalamin / Na Thiosulfate)", color: "#991B1B" },
-  { key: "digoxin-fab", label: "Digoxin Toxicity (DigiFab)", color: "#B45309" },
-  { key: "fomepizole", label: "Methanol / Ethylene Glycol (Fomepizole)", color: "#7C3AED" },
-  { key: "methylene-blue", label: "Methaemoglobinaemia (Methylene Blue)", color: "#1E40AF" },
+  { key: "nac", label: "Paracetamol OD (N-Acetylcysteine)", color: "#0369A1", ref: "Formulary monograph — N-Acetylcysteine IV (Harriet Lane 24e)", formularyId: "fx-n-acetylcysteine-iv" },
+  { key: "charcoal", label: "GI Poisoning / Decon (Activated Charcoal)", color: "#374151", ref: "StatPearls — Activated Charcoal (NCBI Bookshelf)" },
+  { key: "naloxone", label: "Opioids OD (Naloxone)", color: "#16A34A", ref: "Formulary — Naloxone (Harriet Lane 24e)", formularyId: "naloxone" },
+  { key: "flumazenil", label: "Benzodiazepines OD (Flumazenil)", color: "#7C3AED", ref: "Formulary — Flumazenil (Harriet Lane 24e)", formularyId: "flumazenil" },
+  { key: "physostigmine", label: "Anticholinergic Toxicity (Physostigmine)", color: "#7C3AED", ref: "Formulary monograph — Physostigmine Salicylate (Harriet Lane 24e)", formularyId: "fx-physostigmine-salicylate" },
+  { key: "atropine", label: "Organophosphates (Atropine)", color: "#DC2626", ref: "Formulary — Atropine, organophosphate dose (PALS 2025 | Harriet Lane 24e)", formularyId: "atropine" },
+  { key: "pralidoxime", label: "Organophosphates (Pralidoxime / 2-PAM)", color: "#B91C1C", ref: "Formulary monograph — Pralidoxime (Harriet Lane 24e)", formularyId: "fx-pralidoxime-chloride-atropine" },
+  { key: "calcium-gluconate", label: "Calcium Channel Blocker OD (Calcium Gluconate / Chloride)", color: "#0D9488", ref: "Formulary — Calcium Gluconate & Calcium Chloride (Harriet Lane 24e)", formularyId: "calcium-gluconate" },
+  { key: "glucagon", label: "Beta-Blocker OD (Glucagon)", color: "#D97706", ref: "Poisoning & Drug Overdose, 8e — Glucagon (AccessMedicine)", formularyId: "fx-glucagon-hcl" },
+  { key: "hdie", label: "Beta-Blocker / CCB OD (High-Dose Insulin — HDIE)", color: "#DB2777", ref: "Engebretsen et al., Clin Toxicol 2011 (PubMed); HIET protocol review (PMC 2022)" },
+  { key: "bicarbonate", label: "TCA Overdose (Sodium Bicarbonate)", color: "#0D9488", ref: "Formulary — Sodium Bicarbonate (Harriet Lane 24e); StatPearls — Tricyclic Antidepressant Toxicity (NCBI)", formularyId: "sodium-bicarbonate" },
+  { key: "intralipid", label: "Local Anesthetic Toxicity (Intralipid 20%)", color: "#F59E0B", ref: "StatPearls — Local Anesthetic Toxicity (NCBI Bookshelf)" },
+  { key: "cyanide", label: "Cyanide Toxicity (Hydroxocobalamin / Thiosulfate / Nitrite)", color: "#991B1B", ref: "Formulary — Hydroxocobalamin & Sodium Thiosulfate (Harriet Lane 24e); FDA label — Sodium Nitrite Injection (DailyMed)", formularyId: "hydroxocobalamin" },
+  { key: "digoxin-fab", label: "Digoxin Toxicity (DigiFab)", color: "#B45309", ref: "FDA label — DigiFab (DailyMed)" },
+  { key: "fomepizole", label: "Methanol / Ethylene Glycol (Fomepizole)", color: "#7C3AED", ref: "Formulary monograph — Fomepizole (Harriet Lane 24e)", formularyId: "fx-fomepizole" },
+  { key: "ethanol", label: "Methanol / Ethylene Glycol (Ethanol — if fomepizole unavailable)", color: "#9333EA", ref: "StatPearls — Ethanol (NCBI); CDC/ATSDR — Methanol Toxicity" },
+  { key: "leucovorin", label: "Methotrexate Toxicity / Methanol Adjunct (Leucovorin)", color: "#0F766E", ref: "FDA label — Leucovorin Calcium (DailyMed); CDC/ATSDR — Methanol Toxicity" },
+  { key: "deferoxamine", label: "Iron Toxicity (Deferoxamine)", color: "#7C3AED", ref: "Formulary monograph — Deferoxamine (Harriet Lane 24e)", formularyId: "fx-deferoxamine-mesylate" },
+  { key: "edta", label: "Lead Toxicity (CaNa2 EDTA)", color: "#475569", ref: "StatPearls — EDTA (NCBI Bookshelf)" },
+  { key: "bal", label: "Lead Encephalopathy (Dimercaprol / BAL)", color: "#334155", ref: "FDA label — BAL in Oil, Dimercaprol Injection" },
+  { key: "succimer", label: "Lead Toxicity — Oral (Succimer / DMSA)", color: "#0369A1", ref: "Formulary monograph — Succimer (Harriet Lane 24e)", formularyId: "fx-succimer" },
+  { key: "penicillamine", label: "Lead Poisoning — Specialist / Wilson (Penicillamine)", color: "#64748B", ref: "Formulary — Penicillamine (Harriet Lane 24e)", formularyId: "penicillamine" },
+  { key: "pyridoxine", label: "Isoniazid / INH Seizures (Pyridoxine)", color: "#16A34A", ref: "Formulary — Pyridoxine (Harriet Lane 24e); StatPearls — Toxicity of Antitubercular Drugs (NCBI)", formularyId: "pyridoxine" },
+  { key: "methylene-blue", label: "Methaemoglobinaemia (Methylene Blue)", color: "#1E40AF", ref: "Formulary monograph — Methylene Blue (Harriet Lane 24e); max total per Schafermeyer Pediatric Emergency Medicine, 4e", formularyId: "fx-methylene-blue" },
+  { key: "octreotide", label: "Sulfonylurea Hypoglycaemia (Octreotide)", color: "#0891B2", ref: "Klein-Schwartz et al., Br J Clin Pharmacol — sulfonylurea overdose review (PMC)", formularyId: "fx-octreotide-acetate" },
+  { key: "cyproheptadine", label: "Serotonin Syndrome (Cyproheptadine)", color: "#0891B2", ref: "Olson, Poisoning & Drug Overdose, 8e — Cyproheptadine (AccessMedicine)", formularyId: "fx-cyproheptadine" },
+  { key: "levocarnitine", label: "Valproate Toxicity (L-Carnitine)", color: "#65A30D", ref: "Olson, Poisoning & Drug Overdose, 7e — Carnitine (AccessMedicine); Formulary — Levocarnitine (Harriet Lane 24e)", formularyId: "levocarnitine" },
+  { key: "dantrolene", label: "Malignant Hyperthermia / NMS (Dantrolene)", color: "#DC2626", ref: "Formulary — Dantrolene (Harriet Lane 24e | MHAUS)", formularyId: "dantrolene" },
+  { key: "bromocriptine", label: "Neuroleptic Malignant Syndrome (Bromocriptine)", color: "#EA580C", ref: "Formulary — Bromocriptine (Harriet Lane 24e)", formularyId: "bromocriptine" },
+  { key: "vitamin-k", label: "Warfarin Reversal / VKDB (Vitamin K)", color: "#CA8A04", ref: "Formulary — Vitamin K / Phytomenadione (WHO PF 2024 | Harriet Lane 24e)", formularyId: "vitamin-k" },
+  { key: "protamine", label: "Heparin Reversal (Protamine Sulfate)", color: "#CA8A04", ref: "Formulary — Protamine Sulfate (Harriet Lane 24e)", formularyId: "protamine" },
+  { key: "thiamine", label: "Adjunct — Give Before Glucose (Thiamine)", color: "#A16207", ref: "Formulary — Thiamine / Vitamin B1 (WHO PF 2024 | Harriet Lane 24e)", formularyId: "thiamine" },
+  { key: "snake-venom", label: "Snakebite (Polyvalent Antivenom — ASV)", color: "#166534", ref: "WHO SEARO Snakebite Guidelines 2016 (via Ahmed et al., PMC); WHO scoping review, PLOS Negl Trop Dis (PMC)" },
+  { key: "scorpion", label: "Scorpion Sting (Prazosin ± Antivenom)", color: "#166534", ref: "Rodrigo & Gnanathasan, Systematic Reviews 2017 — scorpion envenoming trials (PMC)" },
+  { key: "botulinum", label: "Botulism (Botulinum Antitoxin — BabyBIG / BAT)", color: "#166534", ref: "FDA labels — BabyBIG & Botulism Antitoxin Heptavalent (DailyMed); CDC Botulism Guidelines 2021" },
 ];
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
@@ -134,6 +176,7 @@ export default function ToxicologyScreen() {
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
   const { openDrawer } = useDrawer();
+  const router = useRouter();
   const { weight: ctxWeight } = useWeight();
   const { isFav, toggleFav } = useFavorites();
   const { isFav: isFavGlobal, toggleFav: toggleFavGlobal } = useFavorites();
@@ -153,83 +196,67 @@ export default function ToxicologyScreen() {
   const toxWtN = Math.min(parseFloat(toxWt) || 0, 100);
   const digLevelN = parseFloat(digLevel) || 0;
 
-  // ── Computed doses ──
-  const nacP1 = +(150 * toxWtN).toFixed(0);
-  const nacP2 = +(50 * toxWtN).toFixed(0);
-  const nacP3 = +(100 * toxWtN).toFixed(0);
-  const nalDose = +(0.01 * toxWtN).toFixed(2);
-  const fluDose = +(0.01 * toxWtN).toFixed(2);
-  const charcoalDose = +(1 * toxWtN).toFixed(0);
-  const charcoalCap = Math.min(charcoalDose, 50);
-  const atropineDose = +(0.05 * toxWtN).toFixed(2);
-  const atropineCap = Math.min(atropineDose, 2);
-  const calciumDose = +(60 * toxWtN).toFixed(0);
-  const calciumCap = Math.min(calciumDose, 3000);
-  const glucagonDose = +(0.1 * toxWtN).toFixed(2);
-  const glucagonCap = Math.min(glucagonDose, 10);
-  const deferoxRate = +(15 * toxWtN).toFixed(0);
-  const bicarbRange = `${+(1 * toxWtN).toFixed(1)}–${+(2 * toxWtN).toFixed(1)}`;
-  const intralipidDose = +(1.5 * toxWtN).toFixed(1);
-  const pyridoxineDose = +(70 * toxWtN).toFixed(0);
-  const pyridoxineCap = Math.min(pyridoxineDose, 5000);
-  const edtaDose = +(50 * toxWtN).toFixed(0);
-
-  // New antidotes
-  const hydroxocoDose = +(70 * toxWtN).toFixed(0);
-  const hydroxocoCap = Math.min(hydroxocoDose, 5000);
-  const thiosulfateDose = +(1.65 * toxWtN).toFixed(1);
-  const thiosulfateCap = Math.min(thiosulfateDose, 50);
-  const digFabVials = digLevelN > 0 && toxWtN > 0 ? Math.ceil((digLevelN * toxWtN) / 100) : 0;
-  const digFabMg = digFabVials * 38;
-  const fomepizoleLoad = +(15 * toxWtN).toFixed(0);
-  const fomepizoleLoadCap = Math.min(fomepizoleLoad, 1000);
-  const fomepizoleMaint = +(10 * toxWtN).toFixed(0);
-  const fomepizoleMaintCap = Math.min(fomepizoleMaint, 1000);
-  const methyleneDose = +(1 * toxWtN).toFixed(0);
-  const methyleneCap = Math.min(+(2 * toxWtN).toFixed(0), 7000); // max 7 mg/kg total, 1-2 per dose
-  const methyleneTotalMax = Math.min(+(7 * toxWtN).toFixed(0), 7000);
-
   const selectedOpt = ANTIDOTE_OPTIONS.find((o) => o.key === toxDrug)!;
   const toxLabel = selectedOpt.label;
   const toxColor = selectedOpt.color;
 
   function renderAntidote() {
     if (toxWtN <= 0) return null;
+    const W = toxWtN;
     switch (toxDrug) {
-      case "nac":
+      case "nac": {
+        const d = TC.nacRegimen(W);
         return (
           <>
             <ResultBox color="#0369A1">
               <Text style={[sh.resultLabel, { color: "#0369A1" + "BB" }]}>N-Acetylcysteine (Paracetamol Poisoning)</Text>
-              <ResultRow label="Phase 1 — 150 mg/kg in 200 mL D5W over 60 min" value={`${nacP1} mg`} color="#0369A1" large />
-              <ResultRow label="Phase 2 — 50 mg/kg in 500 mL D5W over 4 hrs" value={`${nacP2} mg`} color="#0369A1" />
-              <ResultRow label="Phase 3 — 100 mg/kg in 1L D5W over 16 hrs" value={`${nacP3} mg`} color="#0369A1" />
-              <MaxDoseRow value="No absolute max; titrate to clinical response" color="#0369A1" />
+              <ResultRow label={`Phase 1 — 150 mg/kg in ${d.vol1} mL D5W (3 mL/kg) over 60 min`} value={`${d.p1} mg`} color="#0369A1" large />
+              <ResultRow label={`Phase 2 — 50 mg/kg in ${d.vol2} mL D5W (7 mL/kg) over 4 hrs`} value={`${d.p2} mg`} color="#0369A1" />
+              <ResultRow label={`Phase 3 — 100 mg/kg in ${d.vol3} mL D5W (14 mL/kg) over 16 hrs`} value={`${d.p3} mg`} color="#0369A1" />
+              <ResultRow label="Total regimen" value={`${d.total} mg (300 mg/kg / 21 hr)`} color="#0369A1" />
             </ResultBox>
             <InfoBox color="#0369A1" title="Preparation & Admin — NAC" isDark={isDark}
               text={"Start within 8–10 hours of ingestion for maximum efficacy\nCheck paracetamol level at 4h post-ingestion and plot on Rumack-Matthew nomogram\nAnaphylactoid reactions: slow infusion or interrupt; treat with antihistamine\nContinue until clinical improvement and LFTs trending down"} />
           </>
         );
-      case "naloxone":
+      }
+      case "charcoal": {
+        const d = TC.charcoalDose(W);
+        return (
+          <>
+            <ResultBox color="#374151">
+              <Text style={[sh.resultLabel, { color: "#374151" + "BB" }]}>Activated Charcoal — GI Decontamination</Text>
+              <ResultRow label="Dose (1 g/kg PO/NG, max 50 g)" value={`${d} g`} color="#374151" large />
+              <MaxDoseRow value="50 g (single dose)" color="#374151" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Charcoal" isDark={isDark}
+              text={"Mix with water. Avoid in depressed mental status\nNOT for Iron, Lithium, Acids, or Alkalis\nAspiration risk if gag reflex absent — protect airway first\nMost effective within 1 hour of ingestion\nMay cause constipation or vomiting"} />
+          </>
+        );
+      }
+      case "naloxone": {
+        const d = TC.naloxoneDose(W);
         return (
           <>
             <ResultBox color="#16A34A">
               <Text style={[sh.resultLabel, { color: "#16A34A" + "BB" }]}>Naloxone — Opioid Reversal</Text>
-              <ResultRow label="Dose (0.01 mg/kg IV, max 2 mg)" value={`${Math.min(nalDose, 2)} mg`} color="#16A34A" large />
-              <ResultRow label="Repeat every 2–3 min if needed" value="Max total 10 mg" color="#16A34A" />
-              <ResultRow label="Infusion (if required)" value={`${+(0.005 * toxWtN).toFixed(3)} mg/kg/hr`} color="#16A34A" />
-              <MaxDoseRow value="2 mg/dose IV; max cumulative 10 mg" color="#16A34A" />
+              <ResultRow label="Dose (0.01 mg/kg IV, max 2 mg)" value={`${d.bolus} mg`} color="#16A34A" large />
+              <ResultRow label="Repeat" value="Every 2–3 min if needed" color="#16A34A" />
+              <ResultRow label="Infusion if required (0.005–0.02 mg/kg/hr)" value={`${d.infusionLowMgHr}–${d.infusionHighMgHr} mg/hr total`} color="#16A34A" />
+              <MaxDoseRow value="2 mg per dose IV (formulary)" color="#16A34A" />
             </ResultBox>
             <InfoBox color="#16A34A" title="Preparation & Admin — Naloxone" isDark={isDark}
               text={"Half-life shorter than most opioids — resedation may occur\nMonitor closely for 4–6 hours after last dose\nIn neonates: 0.01 mg/kg every 2–3 min IV/IM/SC\nAvoid large bolus in opioid-dependent patients (precipitates withdrawal)"} />
           </>
         );
-      case "flumazenil":
+      }
+      case "flumazenil": {
+        const d = TC.flumazenilDose(W);
         return (
           <>
             <ResultBox color="#7C3AED">
               <Text style={[sh.resultLabel, { color: "#7C3AED" + "BB" }]}>Flumazenil — Benzodiazepine Reversal</Text>
-              <ResultRow label="Dose (0.01 mg/kg IV, max 0.2 mg/dose)" value={`${Math.min(fluDose, 0.2)} mg`} color="#7C3AED" large />
+              <ResultRow label="Dose (0.01 mg/kg IV, max 0.2 mg/dose)" value={`${d} mg`} color="#7C3AED" large />
               <ResultRow label="Repeat every 1 min (max 4 doses)" value="Total max 1 mg" color="#7C3AED" />
               <MaxDoseRow value="0.2 mg per dose; total max 1 mg" color="#7C3AED" />
             </ResultBox>
@@ -237,182 +264,496 @@ export default function ToxicologyScreen() {
               text={"AVOID in BZD-dependent patients (precipitates severe withdrawal/seizures)\nAvoid in mixed overdose with TCAs (risk of arrhythmia)\nShort duration (30–60 min) — resedation common; prepare for re-dosing\nDo NOT use if seizures controlled by BZDs — will unmask seizures"} />
           </>
         );
-      case "charcoal":
+      }
+      case "physostigmine": {
+        const d = TC.physostigmineDose(W);
         return (
           <>
-            <ResultBox color="#374151">
-              <Text style={[sh.resultLabel, { color: "#374151" + "BB" }]}>Activated Charcoal — GI Decontamination</Text>
-              <ResultRow label="Dose (1 g/kg PO/NG, max 50 g)" value={`${charcoalCap} g`} color="#374151" large />
-              <MaxDoseRow value="50 g total (single dose)" color="#374151" />
+            <ResultBox color="#7C3AED">
+              <Text style={[sh.resultLabel, { color: "#7C3AED" + "BB" }]}>Physostigmine — Anticholinergic Toxicity</Text>
+              <ResultRow label="Dose (0.02 mg/kg IV/IM, max 0.5 mg/dose)" value={`${d} mg`} color="#7C3AED" large />
+              <ResultRow label="Give slowly — no faster than 0.5 mg/min" value="Repeat q5–10 min if symptoms return" color="#7C3AED" />
+              <MaxDoseRow value="0.5 mg per dose; max total 2 mg" color="#7C3AED" />
             </ResultBox>
-            <WarningBox color="#DC2626" title="Preparation & Admin — Charcoal" isDark={isDark}
-              text={"Mix with water. Avoid in depressed mental status\nNOT for Iron, Lithium, Acids, or Alkalis\nAspiration risk if gag reflex absent — protect airway first\nMost effective within 1 hour of ingestion\nMay cause constipation or vomiting"} />
+            <WarningBox color="#DC2626" title="Preparation & Admin — Physostigmine" isDark={isDark}
+              text={"For anticholinergic delirium/toxicity — discuss with toxicology/poison centre\nFormulary contraindications: asthma, GI or GU obstruction, cardiovascular disease, vagotonic states, and use with depolarising muscle relaxants (e.g. succinylcholine)\nHave atropine available for cholinergic excess"} />
           </>
         );
-      case "atropine":
+      }
+      case "atropine": {
+        const d = TC.atropineOpDose(W);
         return (
           <>
             <ResultBox color="#DC2626">
               <Text style={[sh.resultLabel, { color: "#DC2626" + "BB" }]}>Atropine — Organophosphates</Text>
-              <ResultRow label="Dose (0.05 mg/kg IV, max 2 mg)" value={`${atropineCap} mg`} color="#DC2626" large />
+              <ResultRow label="Starting dose (0.05 mg/kg IV; formulary range 0.02–0.05, max 2 mg)" value={`${d} mg`} color="#DC2626" large />
               <MaxDoseRow value="2 mg per dose; titrate to atropinization" color="#DC2626" />
             </ResultBox>
             <WarningBox color="#DC2626" title="Preparation & Admin — Atropine" isDark={isDark}
               text={"Rapid IV push. Repeat every 5–10 mins until secretions dry\nLarge doses may be needed (hundreds of mg in severe cases)\nMonitor HR, pupil size, and bronchial secretions\nContinue until atropinization (dry skin, tachycardia, dilated pupils)\nCombine with pralidoxime (2-PAM) for organophosphate poisoning"} />
           </>
         );
-      case "calcium-gluconate":
+      }
+      case "pralidoxime": {
+        const d = TC.pralidoximeDose(W);
+        return (
+          <>
+            <ResultBox color="#B91C1C">
+              <Text style={[sh.resultLabel, { color: "#B91C1C" + "BB" }]}>Pralidoxime (2-PAM) — Organophosphate Poisoning</Text>
+              <ResultRow label="Loading (20–50 mg/kg IV over 15–30 min, max 2,000 mg)" value={`${d.loadLow}–${d.loadHigh} mg`} color="#B91C1C" large />
+              <ResultRow label="Then infusion (10–20 mg/kg/hr, max 500 mg/hr)" value={`${d.infLowMgHr}–${d.infHighMgHr} mg/hr`} color="#B91C1C" />
+              {d.imDose != null && (
+                <ResultRow label="If no IV access (<40 kg): IM dose (15 mg/kg)" value={`${d.imDose} mg`} color="#B91C1C" />
+              )}
+              <MaxDoseRow value="2,000 mg per IV dose; infusion max 500 mg/hr" color="#B91C1C" />
+            </ResultBox>
+            <InfoBox color="#B91C1C" title="Preparation & Admin — Pralidoxime" isDark={isDark}
+              text={"Give WITH atropine — the two are used together in organophosphate poisoning\nIntermittent alternative: repeat the IV dose in 1–2 hr if muscle weakness is not relieved, then every 10–12 hr if cholinergic signs reappear\nNot for poisonings by phosphates without anticholinesterase activity (formulary)"} />
+          </>
+        );
+      }
+      case "calcium-gluconate": {
+        const g = TC.calciumGluconateDose(W);
+        const c = TC.calciumChlorideDose(W);
         return (
           <>
             <ResultBox color="#0D9488">
               <Text style={[sh.resultLabel, { color: "#0D9488" + "BB" }]}>Calcium Gluconate 10% — CCB Overdose</Text>
-              <ResultRow label="Dose (60 mg/kg IV, max 3 g)" value={`${calciumCap} mg`} color="#0D9488" large />
-              <MaxDoseRow value="3,000 mg (3 g) per dose" color="#0D9488" />
+              <ResultRow label="Dose (100–200 mg/kg IV over 5–10 min, max 2 g)" value={`${g.lowMg}–${g.highMg} mg`} color="#0D9488" large />
+              <ResultRow label="Volume of 10% solution (100 mg/mL)" value={`${g.lowMl}–${g.highMl} mL`} color="#0D9488" />
+              <ResultRow label="Alternative — Calcium Chloride 10%, CENTRAL line only (20 mg/kg = 0.2 mL/kg, max 1 g)" value={`${c.mg} mg (${c.ml} mL)`} color="#0D9488" />
+              <MaxDoseRow value="Gluconate 2,000 mg (2 g) per dose; Chloride 1,000 mg per dose" color="#0D9488" />
             </ResultBox>
-            <WarningBox color="#DC2626" title="Preparation & Admin — Calcium Gluconate" isDark={isDark}
-              text={"Slow IV over 5–10 mins. Continuous ECG required\nTissue necrosis with extravasation — use central line if possible\nNEVER give IV push — fatal bradycardia/asystole\nIncompatible with sodium bicarbonate (precipitates)\nHave calcium gluconate ready for magnesium sulfate toxicity"} />
+            <WarningBox color="#DC2626" title="Preparation & Admin — Calcium Salts" isDark={isDark}
+              text={"Slow IV over 5–10 mins. Continuous ECG required\nTissue necrosis with extravasation — use central line if possible\nNEVER give IV push — fatal bradycardia/asystole\nIncompatible with sodium bicarbonate (precipitates)\nCalcium chloride is a vesicant — central line only\nHave calcium gluconate ready for magnesium sulfate toxicity"} />
           </>
         );
-      case "glucagon":
+      }
+      case "glucagon": {
+        const d = TC.glucagonDose(W);
         return (
           <>
             <ResultBox color="#D97706">
               <Text style={[sh.resultLabel, { color: "#D97706" + "BB" }]}>Glucagon — Beta-Blocker Overdose</Text>
-              <ResultRow label="Dose (0.1 mg/kg IV, max 10 mg)" value={`${glucagonCap} mg`} color="#D97706" large />
-              <MaxDoseRow value="10 mg per dose" color="#D97706" />
+              <ResultRow label="Dose (0.05–0.15 mg/kg IV over 1–2 min)" value={`${d.low}–${d.high} mg`} color="#D97706" large />
+              <ResultRow label="Repeat" value="Every 3–5 min until response" color="#D97706" />
+              <ResultRow label="Infusion if responding (0.05–0.1 mg/kg/hr)" value={`${d.infLowMgHr}–${d.infHighMgHr} mg/hr total`} color="#D97706" />
+              <MaxDoseRow value="No paediatric cap stated in source — titrate to response" color="#D97706" />
             </ResultBox>
             <WarningBox color="#DC2626" title="Preparation & Admin — Glucagon" isDark={isDark}
-              text={"Direct IV push over 1 min\nHyperglycemia and hyperglycemic response expected\nNausea/vomiting common — antiemetics may be needed\nHigh-dose insulin therapy + glucose is preferred rescue\nMay need repeated boluses or high-dose infusion 0.05–0.15 mg/kg/hr"} />
+              text={"Direct IV push over 1–2 min\nHyperglycemia and hyperglycemic response expected\nNausea/vomiting common — antiemetics may be needed\nHigh-dose insulin therapy (HDIE) is the preferred rescue — see the HDIE entry\nContraindicated in pheochromocytoma and insulinoma (formulary)"} />
           </>
         );
-      case "deferoxamine":
+      }
+      case "hdie": {
+        const d = TC.hdieDose(W);
+        return (
+          <>
+            <ResultBox color="#DB2777">
+              <Text style={[sh.resultLabel, { color: "#DB2777" + "BB" }]}>High-Dose Insulin Therapy (HDIE) — Beta-Blocker / CCB Overdose</Text>
+              <ResultRow label="Insulin bolus (1 unit/kg IV)" value={`${d.bolusUnits} units`} color="#DB2777" large />
+              <ResultRow label="Insulin infusion (start 1 unit/kg/hr; titrate 1–10 units/kg/hr)" value={`${d.infLowUnitsHr}–${d.infHighUnitsHr} units/hr`} color="#DB2777" />
+              <MaxDoseRow value="Infusion ceiling 10 units/kg/hr (protocol)" color="#DB2777" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — HDIE" isDark={isDark}
+              text={"Give dextrose with the bolus if blood glucose is low, and run a dextrose infusion to maintain glucose (protocol target ~6–12 mmol/L) — see the Dextrose entry in the Formulary for weight-based amounts\nCheck glucose every 15–30 min at first; hypoglycaemia and hypokalaemia are the main adverse effects\nThe potassium fall is a shift into cells, not total-body loss — replace cautiously\nICU therapy with toxicology/poison-centre advice. This is a weight-based protocol from published reviews — it is not paediatric-trial-derived"} />
+          </>
+        );
+      }
+      case "bicarbonate": {
+        const d = TC.bicarbonateDose(W);
+        return (
+          <>
+            <ResultBox color="#0D9488">
+              <Text style={[sh.resultLabel, { color: "#0D9488" + "BB" }]}>Sodium Bicarbonate — TCA Overdose</Text>
+              <ResultRow label="Bolus (1 mEq/kg IV, max 50 mEq)" value={`${d.bolus} mEq`} color="#0D9488" large />
+              <ResultRow label="Then infusion / repeat boluses" value="Titrate to QRS narrowing" color="#0D9488" />
+              <MaxDoseRow value="50 mEq per bolus (formulary); target pH 7.50–7.55" color="#0D9488" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Sodium Bicarbonate" isDark={isDark}
+              text={"Target pH 7.50–7.55 and narrow QRS on ECG (StatPearls)\nInfusion option: 150 mEq in 1 L D5W at 1.5× the maintenance rate (StatPearls)\nHypokalaemia commonly develops during therapy — supplement potassium if low\nAvoid in respiratory acidosis — worsens intracellular acidosis\nIncompatible with calcium gluconate (precipitates)\nCheck blood gas after each dose"} />
+          </>
+        );
+      }
+      case "intralipid": {
+        const d = TC.intralipidDose(W);
+        return (
+          <>
+            <ResultBox color="#F59E0B">
+              <Text style={[sh.resultLabel, { color: "#F59E0B" + "BB" }]}>Intralipid 20% — Local Anesthetic Toxicity</Text>
+              <ResultRow label="Bolus (1.5 mL/kg IV over 2–3 min)" value={`${d.bolusMl} mL`} color="#F59E0B" large />
+              <ResultRow label="Then infusion (0.25 mL/kg/min)" value={`${d.infusionMlMin} mL/min`} color="#F59E0B" />
+              <MaxDoseRow value={`Max total ~12 mL/kg (= ${d.maxMl} mL here)`} color="#F59E0B" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Intralipid" isDark={isDark}
+              text={"Repeat the bolus and double the infusion rate if instability persists\nContinue the infusion for at least 15 min after hemodynamic stability is restored\nMay turn plasma/urine milky white — expected\nPropofol is NOT a substitute for lipid emulsion\nCall for help early; lipid emulsion is a rescue therapy"} />
+          </>
+        );
+      }
+      case "cyanide": {
+        const h = TC.hydroxocobalaminDose(W);
+        const t = TC.thiosulfateDose(W);
+        const n = TC.sodiumNitriteDose(W);
+        return (
+          <>
+            <ResultBox color="#991B1B">
+              <Text style={[sh.resultLabel, { color: "#991B1B" + "BB" }]}>Cyanide Toxicity — Hydroxocobalamin / Sodium Thiosulfate</Text>
+              <ResultRow label="Hydroxocobalamin (70 mg/kg IV, max 5 g)" value={`${h} mg`} color="#991B1B" large />
+              <ResultRow label="Administered over 15 min" value="Renally excreted as cyanocobalamin" color="#991B1B" />
+              <ResultRow label="Sodium Thiosulfate 25% (250 mg/kg = 1 mL/kg, max 12.5 g / 50 mL)" value={`${t.mg} mg (${t.ml} mL)`} color="#991B1B" />
+              <ResultRow label="Sodium Nitrite 3% — kit alternative (0.2 mL/kg = 6 mg/kg IV at 2.5–5 mL/min, max 10 mL)" value={`${n.ml} mL (${n.mg} mg)`} color="#991B1B" />
+              <MaxDoseRow value="Hydroxocobalamin max 5 g; Thiosulfate max 12.5 g; Nitrite max 10 mL" color="#991B1B" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Cyanide Antidotes" isDark={isDark}
+              text={"Hydroxocobalamin is first choice: IV over 15 min; repeat once if needed\nSodium thiosulfate: adjunct/alternative, given after hydroxocobalamin if needed\nSodium nitrite: only when hydroxocobalamin is unavailable — it forms methaemoglobin; reduce the dose in anaemia, give it BEFORE thiosulfate, and NEVER through the same line as hydroxocobalamin (incompatible)\nMonitor blood pressure — transient hypertension with hydroxocobalamin; hypotension risk with nitrite\nRed discoloration of skin/urine is expected with hydroxocobalamin\nContinue supportive care; monitor lactate and acid-base status"} />
+            <InfoBox color="#991B1B" title="Clinical Pearls — Cyanide" isDark={isDark}
+              text={"Hydroxocobalamin binds cyanide to form cyanocobalamin (excreted renally)\nSodium thiosulfate donates sulfur to convert cyanide to thiocyanate (less toxic)\nUse both agents together in severe poisoning\nConsider hyperbaric oxygen if refractory despite antidotes"} />
+          </>
+        );
+      }
+      case "digoxin-fab": {
+        const d = TC.digoxinFabDose(digLevelN, W);
+        return (
+          <>
+            <ResultBox color="#B45309">
+              <Text style={[sh.resultLabel, { color: "#B45309" + "BB" }]}>Digoxin Immune Fab (DigiFab) — Digoxin Toxicity</Text>
+              <ResultRow label="DigiFab vials needed" value={d.vials > 0 ? `${d.vials} vial${d.vials > 1 ? "s" : ""}` : "Enter digoxin level"} color="#B45309" large />
+              <ResultRow label="Total DigiFab dose (40 mg per vial)" value={`${d.mg} mg`} color="#B45309" />
+              <ResultRow label="Formula" value="Vials = (Digoxin ng/mL × weight kg) / 100" color="#B45309" />
+              <MaxDoseRow value="Empiric if level unknown — acute ingestion: 20 vials (small child: 10, then 10 more if needed); chronic toxicity: 6 vials (≥20 kg) or 1 vial (<20 kg)" color="#B45309" />
+            </ResultBox>
+            <InputField label="Serum Digoxin (ng/mL)" value={digLevel} onChange={setDigLevel} placeholder="e.g. 4.2" unit="ng/mL" isDark={isDark} />
+            <WarningBox color="#DC2626" title="Preparation & Admin — DigiFab" isDark={isDark}
+              text={"Reconstitute each 40 mg vial with 4 mL sterile water; infuse IV over 30 min\nMonitor for reversal of arrhythmias and hyperkalemia\nSerum potassium can fall rapidly after treatment — monitor frequently in the first hours\nMay cause hypokalemia as digoxin effect reverses\nEach vial (40 mg) binds ~0.5 mg digoxin"} />
+            <InfoBox color="#B45309" title="Clinical Pearls — Digoxin Fab" isDark={isDark}
+              text={"Indicated for: life-threatening arrhythmias, K+ >5 mEq/L, acute ingestion >0.1 mg/kg\nCardiac effects reverse within 30–90 min; full effect by 4 hours\nSerum digoxin levels rise post-Fab (bound drug is measured) — draw the level BEFORE giving Fab and do NOT use post-Fab levels for monitoring\nConsider in any child with arrhythmia + possible digoxin exposure"} />
+          </>
+        );
+      }
+      case "fomepizole": {
+        const d = TC.fomepizoleDose(W);
+        return (
+          <>
+            <ResultBox color="#7C3AED">
+              <Text style={[sh.resultLabel, { color: "#7C3AED" + "BB" }]}>Fomepizole (4-MP) — Methanol / Ethylene Glycol</Text>
+              <ResultRow label="Loading (15 mg/kg IV)" value={`${d.load} mg`} color="#7C3AED" large />
+              <ResultRow label="Maintenance (10 mg/kg q12h × 4 doses)" value={`${d.maint} mg`} color="#7C3AED" />
+              <ResultRow label="Then (15 mg/kg q12h)" value={`${d.maintLate} mg`} color="#7C3AED" />
+              <MaxDoseRow value="No absolute cap in formulary — continue until toxic alcohol <20 mg/dL, asymptomatic, normal pH" color="#7C3AED" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Fomepizole" isDark={isDark}
+              text={"Administer IV over 30 min\nDilute in 100 mL NS or D5W\nIf fomepizole unavailable, use ethanol as alternative (see Ethanol entry)\nMonitor ethylene glycol / methanol levels q4–6h\nAdd thiamine (100 mg) and pyridoxine (50 mg) for ethylene glycol to shunt metabolism\nHemodialysis may be needed for severe acidosis or renal failure"} />
+            <InfoBox color="#7C3AED" title="Clinical Pearls — Fomepizole" isDark={isDark}
+              text={"Fomepizole inhibits alcohol dehydrogenase — blocks toxic metabolite formation\nContinue until ethylene glycol <20 mg/dL AND no metabolic acidosis\nCost is high; if unavailable, IV ethanol is an effective alternative\nConsider dialysis if: pH <7.25, refractory electrolyte disturbances, renal failure, or EG >50 mg/dL"} />
+          </>
+        );
+      }
+      case "ethanol": {
+        const d = TC.ethanolDose(W);
+        return (
+          <>
+            <ResultBox color="#9333EA">
+              <Text style={[sh.resultLabel, { color: "#9333EA" + "BB" }]}>Ethanol — Methanol / Ethylene Glycol (fomepizole unavailable)</Text>
+              <ResultRow label="10% Ethanol IV — loading (8–10 mL/kg, max 200 mL)" value={`${d.ivLoadLow}–${d.ivLoadHigh} mL`} color="#9333EA" large />
+              <ResultRow label="10% Ethanol IV — maintenance (0.83 mL/kg/hr)" value={`${d.ivMaintMlHr} mL/hr`} color="#9333EA" />
+              <ResultRow label="95% Ethanol PO — loading (0.8–1.0 mL/kg)" value={`${d.poLoadLow}–${d.poLoadHigh} mL`} color="#9333EA" />
+              <ResultRow label="95% Ethanol PO — maintenance (0.1 mL/kg/hr)" value={`${d.poMaintMlHr} mL/hr`} color="#9333EA" />
+              <MaxDoseRow value="IV loading max 200 mL; target blood ethanol 100–150 mg/dL" color="#9333EA" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Ethanol" isDark={isDark}
+              text={"Fomepizole is preferred whenever available — ethanol is the fallback\nCheck blood ethanol hourly until the target level (100–150 mg/dL), then every 2–4 hrs; increase the infusion during haemodialysis\nHypoglycaemia risk is high in children (impaired gluconeogenesis) — monitor glucose closely\nDo NOT give together with fomepizole (fomepizole prolongs ethanol half-life)\nContinue until methanol/ethylene glycol <20 mg/dL"} />
+          </>
+        );
+      }
+      case "leucovorin": {
+        const d = TC.leucovorinMethanolDose(W);
+        return (
+          <>
+            <ResultBox color="#0F766E">
+              <Text style={[sh.resultLabel, { color: "#0F766E" + "BB" }]}>Leucovorin (Folinic Acid) — MTX Toxicity / Methanol Adjunct</Text>
+              <ResultRow label="Methanol adjunct (1–2 mg/kg IV every 4–6 hrs)" value={`${d.low}–${d.high} mg`} color="#0F766E" large />
+              <ResultRow label="Methotrexate rescue (FDA label — per m², specialist)" value="See notes" color="#0F766E" />
+              <MaxDoseRow value="Methanol adjunct: no maximum stated in CDC source" color="#0F766E" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Leucovorin" isDark={isDark}
+              text={"Methotrexate — impaired elimination (FDA label): 10 mg/m² IV/IM every 6 hrs until serum MTX <0.01 micromolar; increase to 100 mg/m² IV every 3 hrs if 24-hr creatinine rises ≥50%, 24-hr MTX >5 micromolar, or 48-hr MTX >0.9 micromolar. High-dose MTX rescue: 15 mg IV/IM q6h × 10 doses, starting 24 hrs after the MTX infusion starts\nMethanol: folinic acid drives formate to CO2 + water; folic acid is an acceptable substitute for this indication only (CDC)\nNEVER give intrathecally — may be fatal\nIV rate: do not exceed 160 mg/min (calcium content)\nGive as early as possible — effectiveness falls with delay; monitor MTX level and creatinine at least daily"} />
+          </>
+        );
+      }
+      case "deferoxamine": {
+        const d = TC.deferoxamineRate(W);
         return (
           <>
             <ResultBox color="#7C3AED">
               <Text style={[sh.resultLabel, { color: "#7C3AED" + "BB" }]}>Deferoxamine — Iron Toxicity</Text>
-              <ResultRow label="Rate (15 mg/kg/hr IV infusion)" value={`${deferoxRate} mg/hr`} color="#7C3AED" large />
-              <MaxDoseRow value="15 mg/kg/hr max rate" color="#7C3AED" />
+              <ResultRow label="Rate (15 mg/kg/hr IV infusion)" value={`${d} mg/hr`} color="#7C3AED" large />
+              <MaxDoseRow value="15 mg/kg/hr max rate; max 6 g in 24 hrs (formulary)" color="#7C3AED" />
             </ResultBox>
             <WarningBox color="#DC2626" title="Preparation & Admin — Deferoxamine" isDark={isDark}
               text={"Max rate 15 mg/kg/hr. Watch for hypotension\nContinue until urine turns pink (vin-rose urine) — indicates iron chelation\nMay cause acute lung injury (ARDS) at high doses >24 hrs\nMonitor for allergic reactions; reduce infusion rate if hypotension\nRe-check serum iron and TIBC at 6–8 hrs"} />
           </>
         );
-      case "bicarbonate":
+      }
+      case "edta": {
+        const d = TC.edtaDose(W);
         return (
           <>
-            <ResultBox color="#0D9488">
-              <Text style={[sh.resultLabel, { color: "#0D9488" + "BB" }]}>Sodium Bicarbonate — TCA Overdose</Text>
-              <ResultRow label="Dose (1–2 mEq/kg IV)" value={`${bicarbRange} mEq`} color="#0D9488" large />
-              <MaxDoseRow value="2 mEq/kg per dose; titrate to pH 7.45–7.55" color="#0D9488" />
+            <ResultBox color="#475569">
+              <Text style={[sh.resultLabel, { color: "#475569" + "BB" }]}>CaNa2 EDTA — Lead Toxicity</Text>
+              <ResultRow label="Blood lead 45–70 mcg/dL (25 mg/kg/day × 5 days)" value={`${d.lowDay} mg/day`} color="#475569" large />
+              <ResultRow label="Blood lead >70 mcg/dL (50 mg/kg/day IV, in 6 divided doses)" value={`${d.highDay} mg/day`} color="#475569" />
+              <MaxDoseRow value="Dose by blood lead level — 5-day courses (StatPearls)" color="#475569" />
             </ResultBox>
-            <WarningBox color="#DC2626" title="Preparation & Admin — Sodium Bicarbonate" isDark={isDark}
-              text={"Target pH 7.45–7.55 and narrow QRS on ECG\nAvoid in respiratory acidosis — worsens intracellular acidosis\nHypernatremia, hyperosmolarity risk with repeated doses\nIncompatible with calcium gluconate (precipitates)\nCheck blood gas after each dose"} />
+            <WarningBox color="#DC2626" title="Preparation & Admin — CaNa2 EDTA" isDark={isDark}
+              text={"Ensure adequate urine output before administration\nRenal toxicity risk — monitor creatinine daily\nDo NOT confuse with Na2EDTA (disodium EDTA) — causes fatal hypocalcemia\nUse CaNa2EDTA only. Give IM with procaine if IV access limited\nFor lead encephalopathy, combine with dimercaprol (BAL) — see the BAL entry\nBaseline and follow-up lead levels required"} />
           </>
         );
-      case "intralipid":
+      }
+      case "bal": {
+        const d = TC.balDose(W);
         return (
           <>
-            <ResultBox color="#F59E0B">
-              <Text style={[sh.resultLabel, { color: "#F59E0B" + "BB" }]}>Intralipid 20% — Local Anesthetic Toxicity</Text>
-              <ResultRow label="Dose (1.5 mL/kg IV bolus)" value={`${intralipidDose} mL`} color="#F59E0B" large />
-              <MaxDoseRow value="Max 12 mL/kg total over 30 min" color="#F59E0B" />
+            <ResultBox color="#334155">
+              <Text style={[sh.resultLabel, { color: "#334155" + "BB" }]}>Dimercaprol (BAL) — Lead Encephalopathy</Text>
+              <ResultRow label="First dose (4 mg/kg deep IM, given alone)" value={`${d.full} mg`} color="#334155" large />
+              <ResultRow label="Then — encephalopathy (4 mg/kg IM every 4 hrs, WITH CaNa2EDTA at a separate site)" value={`${d.full} mg/dose`} color="#334155" />
+              <ResultRow label="Less severe poisoning (3 mg/kg IM every 4 hrs after the first dose)" value={`${d.reduced} mg/dose`} color="#334155" />
+              <MaxDoseRow value="Course 2–7 days, by clinical response (FDA label)" color="#334155" />
             </ResultBox>
-            <WarningBox color="#DC2626" title="Preparation & Admin — Intralipid" isDark={isDark}
-              text={"Administer rapid bolus, follow with 0.25 mL/kg/min infusion\nMaximum 10–12 mL/kg over 30 min\nMay turn plasma/urine milky white — expected\nContinue for 30 min after hemodynamic stability restored\nCall for help early; lipid emulsion is a rescue therapy"} />
+            <WarningBox color="#DC2626" title="Preparation & Admin — Dimercaprol (BAL)" isDark={isDark}
+              text={"Deep IM only — injections are painful; use a separate site from CaNa2EDTA\nCONTRAINDICATED in peanut allergy — BAL is formulated in peanut oil\nMay cause severe haemolysis in G6PD deficiency\nRenal toxicity risk — alkalinise urine and monitor renal function\nFever is common in children during treatment\nDo not give with iron preparations"} />
           </>
         );
-      case "pyridoxine":
+      }
+      case "succimer": {
+        const d = TC.succimerDose(W);
+        return (
+          <>
+            <ResultBox color="#0369A1">
+              <Text style={[sh.resultLabel, { color: "#0369A1" + "BB" }]}>Succimer (DMSA) — Lead Chelation, Oral</Text>
+              <ResultRow label="Dose (10 mg/kg/dose PO)" value={`${d} mg/dose`} color="#0369A1" large />
+              <ResultRow label="Schedule" value="Every 8 hrs × 5 days, then every 12 hrs × 14 days" color="#0369A1" />
+              <MaxDoseRow value="10 mg/kg/dose (formulary)" color="#0369A1" />
+            </ResultBox>
+            <InfoBox color="#0369A1" title="Preparation & Admin — Succimer" isDark={isDark}
+              text={"Oral chelator for lead poisoning in children — specialist-guided\nBaseline and follow-up blood lead levels required\nMonitor renal and liver function during the course"} />
+          </>
+        );
+      }
+      case "penicillamine": {
+        const d = TC.penicillamineDose(W);
+        return (
+          <>
+            <ResultBox color="#64748B">
+              <Text style={[sh.resultLabel, { color: "#64748B" + "BB" }]}>Penicillamine — Lead Poisoning (Specialist) / Wilson Disease</Text>
+              <ResultRow label="Dose (10–20 mg/kg/day PO, divided q8–12h, max 1 g/day)" value={`${d.lowDay}–${d.highDay} mg/day`} color="#64748B" large />
+              <MaxDoseRow value="1,000 mg/day" color="#64748B" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Penicillamine" isDark={isDark}
+              text={"Give on an empty stomach\nGive a pyridoxine (vitamin B6) supplement alongside\nMonitor renal function and bone marrow; check for proteinuria\nSpecialist use only for lead poisoning"} />
+          </>
+        );
+      }
+      case "pyridoxine": {
+        const d = TC.pyridoxineDose(W);
         return (
           <>
             <ResultBox color="#16A34A">
               <Text style={[sh.resultLabel, { color: "#16A34A" + "BB" }]}>Pyridoxine — Isoniazid/TB Drug Seizures</Text>
-              <ResultRow label="Dose (70 mg/kg IV, max 5 g)" value={`${pyridoxineCap} mg`} color="#16A34A" large />
+              <ResultRow label="Dose if INH amount unknown (70 mg/kg IV, max 5 g)" value={`${d} mg`} color="#16A34A" large />
+              <ResultRow label="If INH amount known" value="Gram-for-gram equal to INH ingested (max 5 g)" color="#16A34A" />
               <MaxDoseRow value="5,000 mg (5 g) per dose" color="#16A34A" />
             </ResultBox>
             <WarningBox color="#DC2626" title="Preparation & Admin — Pyridoxine" isDark={isDark}
               text={"Dilute in D5W. Slow IV over 30–60 mins\nAdminister gram-for-gram with INH if amount ingested is known\nSeizures may recur — continue until INH metabolized\nMonitor for peripheral neuropathy with chronic use\nIf IV unavailable, use IM or PO route"} />
           </>
         );
-      case "edta":
-        return (
-          <>
-            <ResultBox color="#475569">
-              <Text style={[sh.resultLabel, { color: "#475569" + "BB" }]}>CaNa2 EDTA — Lead Toxicity</Text>
-              <ResultRow label="Dose (50 mg/kg/day IV)" value={`${edtaDose} mg/day`} color="#475569" large />
-              <MaxDoseRow value="50 mg/kg/day; max 75 mg/kg/day (severe)" color="#475569" />
-            </ResultBox>
-            <WarningBox color="#DC2626" title="Preparation & Admin — CaNa2 EDTA" isDark={isDark}
-              text={"Ensure adequate urine output before administration\nRenal toxicity risk — monitor creatinine daily\nDo NOT confuse with Na2EDTA (disodium EDTA) — causes fatal hypocalcemia\nUse CaNa2EDTA only. Give IM with procaine if IV access limited\nBaseline and follow-up lead levels required"} />
-          </>
-        );
-      case "cyanide":
-        return (
-          <>
-            <ResultBox color="#991B1B">
-              <Text style={[sh.resultLabel, { color: "#991B1B" + "BB" }]}>Cyanide Toxicity — Hydroxocobalamin / Sodium Thiosulfate</Text>
-              <ResultRow label="Hydroxocobalamin (70 mg/kg IV, max 5 g)" value={`${hydroxocoCap} mg`} color="#991B1B" large />
-              <ResultRow label="Administered over 15 min" value="Renally excreted as cyanocobalamin" color="#991B1B" />
-              <ResultRow label="Sodium Thiosulfate (1.65 mL/kg 25%, max 50 mL)" value={`${thiosulfateCap} mL`} color="#991B1B" />
-              <ResultRow label="Administered over 10–20 min (after hydroxocobalamin)" value="Sulfur donor converts CN⁻ → SCN⁻" color="#991B1B" />
-              <MaxDoseRow value="Hydroxocobalamin max 5 g; Thiosulfate max 50 mL" color="#991B1B" />
-            </ResultBox>
-            <WarningBox color="#DC2626" title="Preparation & Admin — Cyanide Antidotes" isDark={isDark}
-              text={"Hydroxocobalamin: IV over 15 min; repeat once if needed\nSodium thiosulfate: give AFTER hydroxocobalamin if needed\nMonitor blood pressure — transient hypertension with hydroxocobalamin\nRed discoloration of skin/urine is expected with hydroxocobalamin\nContinue supportive care; monitor lactate and acid-base status"} />
-            <InfoBox color="#991B1B" title="Clinical Pearls — Cyanide" isDark={isDark}
-              text={"Hydroxocobalamin binds cyanide to form cyanocobalamin (excreted renally)\nSodium thiosulfate donates sulfur to convert cyanide to thiocyanate (less toxic)\nUse both agents together in severe poisoning\nConsider hyperbaric oxygen if refractory despite antidotes"} />
-          </>
-        );
-      case "digoxin-fab":
-        return (
-          <>
-            <ResultBox color="#B45309">
-              <Text style={[sh.resultLabel, { color: "#B45309" + "BB" }]}>Digoxin Immune Fab (DigiFab) — Digoxin Toxicity</Text>
-              <ResultRow label="DigiFab vials needed" value={digFabVials > 0 ? `${digFabVials} vial${digFabVials > 1 ? "s" : ""}` : "Enter digoxin level"} color="#B45309" large />
-              <ResultRow label="Total DigiFab dose" value={`${digFabMg} mg`} color="#B45309" />
-              <ResultRow label="Formula" value="Vials = (Digoxin ng/mL × weight kg) / 100" color="#B45309" />
-              <MaxDoseRow value="Empiric max 10–20 vials if level unknown" color="#B45309" />
-            </ResultBox>
-            <InputField label="Serum Digoxin (ng/mL)" value={digLevel} onChange={setDigLevel} placeholder="e.g. 4.2" unit="ng/mL" isDark={isDark} />
-            <WarningBox color="#DC2626" title="Preparation & Admin — DigiFab" isDark={isDark}
-              text={"Reconstitute each 38 mg vial with 4 mL sterile water; infuse IV over 30 min\nMonitor for reversal of arrhythmias and hyperkalemia\nMay cause hypokalemia as digoxin effect reverses\nIn renal failure, Fab-digoxin complex may accumulate — monitor levels\nEach vial (38 mg) binds ~0.5 mg digoxin"} />
-            <InfoBox color="#B45309" title="Clinical Pearls — Digoxin Fab" isDark={isDark}
-              text={"Indicated for: life-threatening arrhythmias, K+ >5 mEq/L, acute ingestion >0.1 mg/kg\nCardiac effects reverse within 30–90 min; full effect by 4 hours\nSerum digoxin levels rise post-Fab (bound drug is measured) — do NOT use for monitoring\nConsider in any child with arrhythmia + possible digoxin exposure"} />
-          </>
-        );
-      case "fomepizole":
-        return (
-          <>
-            <ResultBox color="#7C3AED">
-              <Text style={[sh.resultLabel, { color: "#7C3AED" + "BB" }]}>Fomepizole (4-MP) — Methanol / Ethylene Glycol</Text>
-              <ResultRow label="Loading (15 mg/kg IV, max 1 g)" value={`${fomepizoleLoadCap} mg`} color="#7C3AED" large />
-              <ResultRow label="Maintenance (10 mg/kg q12h × 4 doses)" value={`${fomepizoleMaintCap} mg`} color="#7C3AED" />
-              <ResultRow label="Then 15 mg/kg q12h until EG <20 mg/dL" value="Titrate to clearance" color="#7C3AED" />
-              <MaxDoseRow value="Loading max ~1,000 mg; continue until toxic alcohol cleared" color="#7C3AED" />
-            </ResultBox>
-            <WarningBox color="#DC2626" title="Preparation & Admin — Fomepizole" isDark={isDark}
-              text={"Administer IV over 30 min\nDilute in 100 mL NS or D5W\nIf fomepizole unavailable, use ethanol as alternative\nMonitor ethylene glycol / methanol levels q4–6h\nAdd thiamine (100 mg) and pyridoxine (50 mg) for ethylene glycol to shunt metabolism\nHemodialysis may be needed for severe acidosis or renal failure"} />
-            <InfoBox color="#7C3AED" title="Clinical Pearls — Fomepizole" isDark={isDark}
-              text={"Fomepizole inhibits alcohol dehydrogenase — blocks toxic metabolite formation\nContinue until ethylene glycol <20 mg/dL AND no metabolic acidosis\nCost is high; if unavailable, IV ethanol is an effective alternative\nConsider dialysis if: pH <7.25, refractory electrolyte disturbances, renal failure, or EG >50 mg/dL"} />
-          </>
-        );
-      case "methylene-blue":
+      }
+      case "methylene-blue": {
+        const d = TC.methyleneBlueDose(W);
         return (
           <>
             <ResultBox color="#1E40AF">
               <Text style={[sh.resultLabel, { color: "#1E40AF" + "BB" }]}>Methylene Blue — Methaemoglobinaemia</Text>
-              <ResultRow label="Dose (1–2 mg/kg IV over 5 min)" value={`${methyleneDose} mg`} color="#1E40AF" large />
-              <ResultRow label="Repeat in 1 hour if needed" value={`Max total ${methyleneTotalMax} mg`} color="#1E40AF" />
-              <ResultRow label="Max single dose" value={`${methyleneCap} mg`} color="#1E40AF" />
+              <ResultRow label="Dose (1–2 mg/kg IV over 5 min)" value={`${d.low}–${d.high} mg`} color="#1E40AF" large />
+              <ResultRow label="Repeat in 30–60 min if needed" value={`Max total ${d.totalMax} mg`} color="#1E40AF" />
               <MaxDoseRow value="7 mg/kg total cumulative dose" color="#1E40AF" />
             </ResultBox>
             <WarningBox color="#DC2626" title="Preparation & Admin — Methylene Blue" isDark={isDark}
               text={"Slow IV push over 5 min\nActs via NADPH-methemoglobin reductase — reduces MetHb back to Hb\nMonitor SpO2 and ABG — expect rapid cyanosis resolution within 30 min\nMay cause blue/green urine discoloration — benign\nDose-related serotonin syndrome risk at higher doses"} />
-            <WarningBox color="#B45309" title="⚠ Absolute Contraindication" isDark={isDark}
-              text={"G6PD DEFICIENCY — methylene blue causes severe hemolysis\nTest for G6PD deficiency before administration if time permits\nIf G6PD deficiency confirmed: use exchange transfusion or hyperbaric oxygen\nNeonates are at higher risk for hemolysis — use extreme caution"} />
+            <WarningBox color="#B45309" title="⚠ G6PD Deficiency — Caution" isDark={isDark}
+              text={"Methylene blue needs G6PD to work and may cause haemolysis in G6PD deficiency — the formulary advises caution; check G6PD status before administration if time permits\nIf G6PD deficiency confirmed: use exchange transfusion or hyperbaric oxygen\nNeonates are at higher risk for hemolysis — use extreme caution"} />
             <InfoBox color="#1E40AF" title="Clinical Pearls — Methylene Blue" isDark={isDark}
               text={"Indicated for methemoglobin >30% or symptomatic patient\nDapsone, nitrates, and local anesthetics are common causes in children\n1 mg/kg usually sufficient; reserve 2 mg/kg for severe cases\nIf no response, consider underlying NADPH reductase deficiency (rare)"} />
           </>
         );
+      }
+      case "octreotide": {
+        const d = TC.octreotideDose(W);
+        return (
+          <>
+            <ResultBox color="#0891B2">
+              <Text style={[sh.resultLabel, { color: "#0891B2" + "BB" }]}>Octreotide — Sulfonylurea Hypoglycaemia</Text>
+              <ResultRow label="Dose (1–2 mcg/kg SC preferred, or IV, every 6–12 hrs PRN)" value={`${d.lowMcg}–${d.highMcg} mcg`} color="#0891B2" large />
+              <ResultRow label="Alternative: IV infusion (1 mcg/kg/hr)" value={`${d.infusionMcgHr} mcg/hr`} color="#0891B2" />
+              <MaxDoseRow value="No paediatric max stated in source" color="#0891B2" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Octreotide" isDark={isDark}
+              text={"Correct the hypoglycaemia with IV dextrose FIRST — octreotide then prevents rebound (dextrose alone stimulates more insulin release)\nObserve for 12 hrs after stopping dextrose/octreotide — recurrent hypoglycaemia can be delayed; do not discharge at night\nAdverse effects: hyperglycaemia, nausea, abdominal pain, diarrhoea, bradycardia"} />
+          </>
+        );
+      }
+      case "cyproheptadine": {
+        const d = TC.cyproheptadineDose(W);
+        return (
+          <>
+            <ResultBox color="#0891B2">
+              <Text style={[sh.resultLabel, { color: "#0891B2" + "BB" }]}>Cyproheptadine — Serotonin Syndrome</Text>
+              <ResultRow label="Dose (0.25 mg/kg/day PO, divided every 6 hrs, max 12 mg/day)" value={`${d.dayTotal} mg/day`} color="#0891B2" large />
+              <ResultRow label="Per dose (every 6 hrs)" value={`${d.perDose} mg`} color="#0891B2" />
+              <MaxDoseRow value="12 mg/day" color="#0891B2" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Cyproheptadine" isDark={isDark}
+              text={"Oral only — no IV form; tablets may be crushed and given via NG/OG tube\nAdjunct for mild–moderate serotonin syndrome when benzodiazepines, cooling and supportive care are not enough — it does not replace them\nEvidence is case-report based\nAnticholinergic effects: mydriasis, urinary retention"} />
+          </>
+        );
+      }
+      case "levocarnitine": {
+        const d = TC.carnitineRegimen(W);
+        return (
+          <>
+            <ResultBox color="#65A30D">
+              <Text style={[sh.resultLabel, { color: "#65A30D" + "BB" }]}>L-Carnitine — Valproate Toxicity / Hyperammonaemia</Text>
+              <ResultRow label="Loading (100 mg/kg IV over 15–30 min, or slow bolus 2–3 min)" value={`${d.load} mg`} color="#65A30D" large />
+              <ResultRow label="Maintenance (50 mg/kg IV every 8 hrs, max 3 g/dose)" value={`${d.maint} mg/dose`} color="#65A30D" />
+              <MaxDoseRow value="Maintenance max 3,000 mg/dose; loading max not stated in source" color="#65A30D" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — L-Carnitine" isDark={isDark}
+              text={"Give early — early IV carnitine is associated with better outcomes in valproate hepatotoxicity/encephalopathy\nContinue until clinical improvement and ammonia falling\nIV preferred — oral bioavailability is only 5–15%\nFormulary daily regimen for deficiency/hyperammonaemia: 50–100 mg/kg/day divided q8–12h, max 3 g/day (see Formulary)\nAdverse effects: nausea, vomiting, diarrhoea, fishy body odour"} />
+          </>
+        );
+      }
+      case "dantrolene": {
+        const d = TC.dantroleneDose(W);
+        return (
+          <>
+            <ResultBox color="#DC2626">
+              <Text style={[sh.resultLabel, { color: "#DC2626" + "BB" }]}>Dantrolene — Malignant Hyperthermia / NMS</Text>
+              <ResultRow label="Bolus (1–2.5 mg/kg IV rapid push)" value={`${d.low}–${d.high} mg`} color="#DC2626" large />
+              <ResultRow label="Repeat every 5–10 min until symptoms resolve" value="Total may reach 10 mg/kg or more" color="#DC2626" />
+              <ResultRow label="Post-crisis maintenance (1 mg/kg IV every 6 hrs × 24–48 hrs)" value={`${d.maintenance} mg/dose`} color="#DC2626" />
+              <MaxDoseRow value="No fixed cap in crisis — titrate to response (formulary)" color="#DC2626" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Dantrolene" isDark={isDark}
+              text={"Reconstitute each 20 mg vial with 60 mL sterile water — this takes time; prepare several vials at once in a crisis\nMonitor core temperature, muscle rigidity, CPK, ABG and electrolytes\nAlso used as an adjunct in neuroleptic malignant syndrome"} />
+          </>
+        );
+      }
+      case "bromocriptine":
+        return (
+          <>
+            <ResultBox color="#EA580C">
+              <Text style={[sh.resultLabel, { color: "#EA580C" + "BB" }]}>Bromocriptine — Neuroleptic Malignant Syndrome (Adjunct)</Text>
+              <ResultRow label="Dose (fixed — not weight-based)" value="1.25–2.5 mg PO" color="#EA580C" large />
+              <ResultRow label="Frequency" value="Every 8–12 hrs" color="#EA580C" />
+              <MaxDoseRow value="Specialist use, with the NMS protocol" color="#EA580C" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Bromocriptine" isDark={isDark}
+              text={"Adjunct only — the main treatment of NMS is stopping the causative drug, supportive care and dantrolene\nWatch for hypotension and nausea"} />
+          </>
+        );
+      case "vitamin-k": {
+        const d = TC.vitaminKDose(W);
+        return (
+          <>
+            <ResultBox color="#CA8A04">
+              <Text style={[sh.resultLabel, { color: "#CA8A04" + "BB" }]}>Vitamin K (Phytomenadione) — Warfarin Reversal / VKDB</Text>
+              <ResultRow label="Dose (0.3 mg/kg IV slow over 20 min, or IM; max 10 mg)" value={`${d} mg`} color="#CA8A04" large />
+              <MaxDoseRow value="10 mg per dose" color="#CA8A04" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Vitamin K" isDark={isDark}
+              text={"IV must be diluted and given slowly — anaphylaxis risk; have epinephrine ready\nIM preferred when it is not an emergency\nVitamin K only partially corrects anticoagulation — use FFP/PCC for acute bleeding"} />
+          </>
+        );
+      }
+      case "protamine": {
+        const d = TC.protamineDose(W);
+        return (
+          <>
+            <ResultBox color="#CA8A04">
+              <Text style={[sh.resultLabel, { color: "#CA8A04" + "BB" }]}>Protamine Sulfate — Heparin Reversal</Text>
+              <ResultRow label="Dose (1–1.5 mg/kg IV slow, max 50 mg)" value={`${d.low}–${d.high} mg`} color="#CA8A04" large />
+              <ResultRow label="Rule of thumb" value="1 mg protamine neutralises ~100 units of heparin given in the last 2 hrs" color="#CA8A04" />
+              <MaxDoseRow value="50 mg; infusion rate max 5 mg/min" color="#CA8A04" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Protamine" isDark={isDark}
+              text={"Give slowly — rapid IV causes severe hypotension\nThe longer since the heparin was given, the less protamine is needed"} />
+          </>
+        );
+      }
+      case "thiamine":
+        return (
+          <>
+            <ResultBox color="#A16207">
+              <Text style={[sh.resultLabel, { color: "#A16207" + "BB" }]}>Thiamine (Vitamin B1) — Adjunct, Before Glucose</Text>
+              <ResultRow label="Dose (fixed — not weight-based)" value="50–100 mg/day" color="#A16207" large />
+              <ResultRow label="Route" value="IV over 30 min / IM / PO" color="#A16207" />
+              <MaxDoseRow value="Give BEFORE carbohydrates in malnourished children" color="#A16207" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Thiamine" isDark={isDark}
+              text={"Give BEFORE glucose in Wernicke risk / malnutrition — glucose alone can precipitate acute thiamine deficiency\nIV anaphylaxis risk — dilute and give slowly over 30 min\nAdjunct in toxicology: refeeding risk, chronic alcohol exposure (adolescents), and with ethylene glycol (see Fomepizole entry)"} />
+          </>
+        );
+      case "snake-venom": {
+        const d = TC.asvDilution(W);
+        return (
+          <>
+            <ResultBox color="#166534">
+              <Text style={[sh.resultLabel, { color: "#166534" + "BB" }]}>Polyvalent Anti-Snake Venom (ASV) — Systemic Envenoming</Text>
+              <ResultRow label="Initial dose — NOT weight-based (children = adults)" value="8–10 vials" color="#166534" large />
+              <ResultRow label="Severity guide" value="Mild 5 vials · Moderate 5–10 · Severe 10–20 vials" color="#166534" />
+              <ResultRow label={`Dilute in ${d.lowMl}–${d.highMl} mL NS or D5W (5–10 mL/kg)`} value="IV infusion over 1 hr" color="#166534" />
+              <ResultRow label="Repeat dose (5–10 vials)" value="Blood still incoagulable at 6 hrs, bleeding continues at 1–2 hrs, or neuro/CV signs worsen" color="#166534" />
+              <MaxDoseRow value="Same vial dose for children and adults — snakes inject the same venom load" color="#166534" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — ASV" isDark={isDark}
+              text={"Have adrenaline drawn up BEFORE starting — about 20% of patients react (early anaphylaxis or late serum sickness). For a reaction: stop ASV, give IM adrenaline 0.01 mg/kg in children\nDo NOT do a skin/sensitivity test — it does not predict reactions and delays treatment\nGive only for systemic and/or severe local envenoming — not for dry bites\nAntivenom does not replace airway/ventilation support in neurotoxic paralysis\nPakistan: polyvalent ASV is produced by the National Institute of Health, Islamabad; production has been insufficient for national demand and Indian ASV is also imported (WHO scoping review)"} />
+          </>
+        );
+      }
+      case "scorpion": {
+        const d = TC.scorpionPrazosinDose(W);
+        return (
+          <>
+            <ResultBox color="#166534">
+              <Text style={[sh.resultLabel, { color: "#166534" + "BB" }]}>Scorpion Sting — Red Scorpion Envenoming (South Asia)</Text>
+              <ResultRow label="Prazosin (30 mcg/kg/dose PO)" value={`${d.mcg} mcg (${d.mg} mg)`} color="#166534" large />
+              <ResultRow label="Prazosin schedule (trial regimens)" value="On presentation and at 3 hrs, then 6-hourly while systemic envenoming persists" color="#166534" />
+              <ResultRow label="Antivenom (Indian monovalent anti-M. tamulus, where available)" value="30 mL in 100 mL NS IV over 30 min — not age-dependent" color="#166534" />
+              <MaxDoseRow value="Antivenom + prazosin together resolved symptoms faster than prazosin alone in trials" color="#166534" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Evidence & Cautions — Scorpion Sting" isDark={isDark}
+              text={"The dosing above is from Indian trials of the red scorpion (Mesobuthus/Hottentotta tamulus) and its Indian monovalent antivenom — no Pakistan-specific antivenom product or dose is verified; follow local protocol and poison-centre advice\nDeaths are usually from cardiogenic shock and pulmonary oedema — ICU supportive care is essential\nPrazosin can worsen pulmonary oedema in patients with baseline hypertension"} />
+          </>
+        );
+      }
+      case "botulinum": {
+        const d = TC.botulinumDose(W);
+        return (
+          <>
+            <ResultBox color="#166534">
+              <Text style={[sh.resultLabel, { color: "#166534" + "BB" }]}>Botulinum Antitoxin — Botulism</Text>
+              <ResultRow label="BabyBIG — infant botulism <1 yr (50 mg/kg = 1 mL/kg, single IV infusion)" value={`${d.babyBigMg} mg (${d.babyBigMl} mL)`} color="#166534" large />
+              <ResultRow label="BabyBIG rate" value="Start 0.5 mL/kg/hr; after 15 min, if tolerated, 1.0 mL/kg/hr max" color="#166534" />
+              <ResultRow label="Heptavalent BAT — age ≥1 yr (one adult vial = 100%)" value={`${d.batPercent}% of 1 vial at this weight`} color="#166534" />
+              <ResultRow label="BAT — infants <1 yr (if BAT is used)" value="10% of 1 vial, regardless of weight" color="#166534" />
+              <MaxDoseRow value="BAT: never more than 1 vial; minimum paediatric dose 20% of a vial" color="#166534" />
+            </ResultBox>
+            <WarningBox color="#DC2626" title="Preparation & Admin — Botulinum Antitoxin" isDark={isDark}
+              text={"Give as soon as botulism is clinically diagnosed — do not wait for laboratory confirmation; arrange supply via public-health authorities\nBAT: dilute 1:10 in normal saline, slow IV infusion starting 0.01 mL/kg/min\nBAT is an equine product — anaphylaxis risk; have epinephrine ready. Watch for delayed serum sickness (10–21 days)\nBAT contains maltose — it falsely raises readings on GDH-PQQ glucose meters; use glucose-specific testing\nBabyBIG: contraindicated after a severe reaction to human immunoglobulin, and in selective IgA deficiency with anti-IgA antibodies"} />
+          </>
+        );
+      }
       default:
         return null;
     }
@@ -432,7 +773,7 @@ export default function ToxicologyScreen() {
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={[sh.headerTitle, { color: textPrimary }]}>Toxicology & Antidotes</Text>
-            <Text style={[sh.headerSub, { color: textMuted }]}>16 antidotes • Weight-based dosing • Ref: Harriet Lane 24e / Nelson's</Text>
+            <Text style={[sh.headerSub, { color: textMuted }]}>{ANTIDOTE_OPTIONS.length} antidotes • Weight-based dosing • Every entry referenced</Text>
           </View>
         </View>
       </View>
@@ -508,13 +849,31 @@ export default function ToxicologyScreen() {
 
           <View style={{ gap: 10, marginTop: 10 }}>
             {renderAntidote()}
+            {toxWtN > 0 && (
+              <>
+                <RefLine text={selectedOpt.ref} isDark={isDark} />
+                {selectedOpt.formularyId && (
+                  <TouchableOpacity
+                    onPress={() => router.push({ pathname: "/drug/[id]", params: { id: selectedOpt.formularyId! } })}
+                    activeOpacity={0.7}
+                    style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                  >
+                    <Feather name="book-open" size={13} color={toxColor} />
+                    <Text style={{ fontSize: 12, fontFamily: "Inter_600SemiBold", color: toxColor }}>
+                      Open the Formulary monograph for this drug
+                    </Text>
+                    <Feather name="arrow-right" size={13} color={toxColor} />
+                  </TouchableOpacity>
+                )}
+              </>
+            )}
           </View>
 
           {/* Citation footer */}
           <View style={[sh.citationBox, { backgroundColor: isDark ? "#041B16" : "#F8FAFD", borderColor: isDark ? "#1E3A5F" : "#E2E8F0" }]}>
             <Feather name="book-open" size={13} color={textMuted} style={{ marginTop: 1 }} />
             <Text style={{ flex: 1, fontSize: 11, color: textMuted, fontFamily: "Inter_400Regular", lineHeight: 16, fontStyle: "italic" }}>
-              Reference: All antidote protocols derived from Harriet Lane 24e / Nelson's Pediatrics • Pediatric doses apply to ages ≤1 year unless specified.
+              Reference: Each antidote above carries its own source line (Formulary — Harriet Lane 24e / Nelson, FDA labels, StatPearls/NCBI, WHO). Weight-based paediatric doses — always confirm against the Formulary monograph and your local protocol.
             </Text>
           </View>
           <ProfessionalFooter />

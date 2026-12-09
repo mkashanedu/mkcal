@@ -54,13 +54,13 @@ export function HandoverAi({ isDark }: { isDark: boolean }) {
     setBusy(false);
     if (r.status === "ok" && r.fields) {
       setFields(r.fields);
-      setNote("Tartib tayyar he — har khana check karke theek kar lein, phir handover me istemal karein.");
+      setNote("The arrangement is ready — check and correct every field, then use it in the handover.");
     } else if (r.status === "quota") {
-      setNote("Aaj ke muft AI jawab khatam ho gaye hein — aap ke notes wese ke wese mehfooz hein, khud tartib de lein. Apni Gemini key (Lab settings) ho to apni limit chalti he.");
+      setNote("Today's free AI answers are used up — your notes are safe exactly as they are; arrange them yourself. If you have added your own Gemini key (Lab settings), your own limit applies.");
     } else if (r.status === "bad-key") {
-      setNote("Aap ki lagayi hui Gemini key kaam nahi kar rahi — notes mehfooz hein. Key Lab settings me check karein.");
+      setNote("Your Gemini key is not working — your notes are safe. Check the key in Lab settings.");
     } else {
-      setNote("AI tartib abhi nahi ho saki — aap ke notes wese ke wese mehfooz hein, khud tartib de lein.");
+      setNote("The AI arrangement could not be done right now — your notes are safe exactly as they are; arrange them yourself.");
     }
   };
 
@@ -74,15 +74,15 @@ export function HandoverAi({ isDark }: { isDark: boolean }) {
     <CCard isDark={isDark}>
       <CTitle isDark={isDark} color={ACCENT}>📝 Notes se Handover — AI tartib</CTitle>
       <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, lineHeight: Math.round(18 * ts) }}>
-        Kachay notes likhein ya bol kar type karein — AI unhe STICH ke khano me tartib de dega. AI notes se bahar
-        kuch nahi jod sakta; jo baat notes me nahi, wo khana khali rahega.{" "}
-        <Text style={{ fontWeight: "800", color: p.tp }}>Patient ka naam / MR number na likhein — bed number kafi he.</Text>
+        Write or dictate your rough notes — the AI arranges them into the STICH fields. The AI cannot add anything
+        beyond your notes; anything not in the notes leaves that field empty.{" "}
+        <Text style={{ fontWeight: "800", color: p.tp }}>Do not write the patient's name / MR number — the bed number is enough.</Text>
       </Text>
       <TextInput
         style={{ ...fieldStyle, minHeight: 96, marginTop: 12 }}
         value={raw}
         onChangeText={setRaw}
-        placeholder={"Masalan: bed 4, 8 kg, VSD band ho gaya, morphine chal raha he, art line right radial, drain 20 ml, ventilator SIMV…"}
+        placeholder={"For example: bed 4, 8 kg, VSD closed, morphine running, art line right radial, drain 20 ml, ventilator SIMV…"}
         placeholderTextColor={p.tm}
         multiline
       />
@@ -98,12 +98,12 @@ export function HandoverAi({ isDark }: { isDark: boolean }) {
       >
         <Feather name="repeat" size={16} color="#FFF" />
         <Text style={{ fontSize: Math.round(14 * ts), fontWeight: "800", color: "#FFF" }}>
-          {busy ? "Tartib ho rahi he…" : "AI se tartib dein"}
+          {busy ? "Arranging…" : "Arrange with AI"}
         </Text>
       </TouchableOpacity>
       {!online ? (
         <Text style={{ fontSize: Math.round(11.5 * ts), color: "#D97706", marginTop: 8 }}>
-          Internet chahiye — AI tartib ke liye net lazmi he. Notes likh lein, net ate hi tartib ho jayegi.
+          Internet required — the AI arrangement needs a connection. Write your notes; the arrangement can be done as soon as you are back online.
         </Text>
       ) : null}
       {note ? (
@@ -129,7 +129,7 @@ export function HandoverAi({ isDark }: { isDark: boolean }) {
             onPress={() => setFields(null)}
             style={{ alignSelf: "center", padding: 6 }}
           >
-            <Text style={{ fontSize: Math.round(11.5 * ts), fontWeight: "700", color: p.tm }}>Tartib saaf karein</Text>
+            <Text style={{ fontSize: Math.round(11.5 * ts), fontWeight: "700", color: p.tm }}>Clear arrangement</Text>
           </TouchableOpacity>
         </View>
       ) : null}

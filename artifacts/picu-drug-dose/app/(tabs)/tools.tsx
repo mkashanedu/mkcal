@@ -1,6 +1,18 @@
 /**
- * Tools tab — clean navigation grid.
- * Each card navigates to /tool/[id] for the full-screen calculator.
+ * Tools tab — v14 hub index.
+ *
+ * Kashan's reorganization rule: every feature has exactly ONE home.
+ * This screen is the map: named hubs (Drugs & Doses · Emergency ·
+ * Cardiac/PCICU · Ventilation & ABG · Labs · Scores & Assessments ·
+ * Calculators & Protocols · Study & Learning · Patient Safety ·
+ * Personal), each item listed once, at most 2 taps from Home.
+ * The old Protocols (Calcs) tab is dissolved — its sections live in
+ * the hubs below and open the shared protocol screen at that section.
+ *
+ * Hub colours come from SemanticColors (constants/colors.ts) — the same
+ * colour language as the Home dashboard: red = Emergency, cardiac red =
+ * Cardiac/PCICU, teal = Drugs, blue = Ventilation & ABG, cyan = Labs,
+ * purple = Assistant/Study, green = Patient Safety, slate = Personal.
  */
 import { Feather } from "@expo/vector-icons";
 import React from "react";
@@ -15,7 +27,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
-import Colors from "@/constants/colors";
+import Colors, { SemanticColors } from "@/constants/colors";
 import { useTheme } from "@/context/ThemeContext";
 import { useFavorites } from "@/context/FavoritesContext";
 import { useDrawer } from "@/context/DrawerContext";
@@ -23,330 +35,174 @@ import { ProfessionalFooter } from "@/components/ProfessionalFooter";
 
 const C = Colors.light;
 
-const CLINICAL_CALCULATORS = [
+interface HubItem {
+  /** tool id (opens /tool/[id]) — exactly one of tool/route is set */
+  tool?: string;
+  /** direct route for tab screens, stack routes and protocol sections */
+  route?: string;
+  params?: Record<string, string>;
+  title: string;
+  subtitle: string;
+  icon: string;
+  color: string;
+}
+
+interface Hub {
+  title: string;
+  icon: string;
+  color: string;
+  items: HubItem[];
+}
+
+const CALCS = "/(tabs)/calcs";
+
+const HUBS: Hub[] = [
   {
-    key: "ai-assistant",
-    title: "PeadsCal Assistant — AI Chat",
-    subtitle: "Drug sawal · grounded jawab sirf verified data se · Dose verify · Apni key ki option",
+    title: "ASSISTANT",
     icon: "message-circle",
-    color: "#7C3AED",
-    badge: "NEW",
+    color: SemanticColors.assistant,
+    items: [
+      { tool: "ai-assistant", title: "PeadsCal Assistant — AI Chat", subtitle: "Ask about drugs, lesions, infusions, lab ranges · Dose verify · Your own key option", icon: "message-circle", color: "#7C3AED" },
+    ],
   },
   {
-    key: "lab-scan",
-    title: "Lab Scan — Report Reader",
-    subtitle: "Report ki photo ya manual values · ABG/VBG · CBC · LFT · TDM · X-Ray check · Confirm → Flags",
-    icon: "file-text",
-    color: "#0D9488",
-    badge: "NEW",
+    title: "DRUGS & DOSES",
+    icon: "book-open",
+    color: SemanticColors.drugs,
+    items: [
+      { route: "/(tabs)/calculator", title: "Dose Calculator", subtitle: "Weight & age-based doses · 548 drugs", icon: "sliders", color: "#0D9488" },
+      { route: "/(tabs)/formulary", title: "Formulary", subtitle: "Browse 489 drugs by category · Tablets, syrups, nebulisers & IV", icon: "book-open", color: "#0D9488" },
+      { route: "/(tabs)/infusion", title: "Infusions", subtitle: "37 infusion drugs · Concentrations · Rates by weight", icon: "activity", color: SemanticColors.drugs },
+      { tool: "dose-chart", title: "Patient Dose Chart", subtitle: "One patient's full sheet · Emergency drugs + common infusions · Share / print", icon: "file-text", color: "#0D9488" },
+      { tool: "dose-check", title: "Dose Double-Check", subtitle: "Verify a prepared dose · Correct range at this weight", icon: "check-circle", color: "#059669" },
+      { tool: "vial-check", title: "Vial Photo Check", subtitle: "Photo of the label · Name + concentration read · Confirm, then compared with the formulary", icon: "camera", color: SemanticColors.drugs },
+      { route: "/ysite", title: "Y-Site Compatibility", subtitle: "Can two IV drugs share one line?", icon: "git-merge", color: "#0F7668" },
+      { route: "/(tabs)/toxicology", title: "Toxicology & Antidotes", subtitle: "35 antidotes · Weight-based dosing · Every entry referenced", icon: "shield", color: "#991B1B" },
+    ],
   },
   {
-    key: "dose-chart",
-    title: "Patient Dose Chart",
-    subtitle: "Ek patient ki mukammal sheet · Emergency drugs + common infusions · Share / print",
-    icon: "file-text",
-    color: "#0D9488",
-    badge: "NEW",
-  },
-  {
-    key: "vial-check",
-    title: "Vial Photo Check",
-    subtitle: "Vial ke label ki photo · Naam + concentration parho · Confirm ke baad formulary se muqabla",
-    icon: "camera",
-    color: "#D97706",
-    badge: "NEW",
-  },
-  {
-    key: "syringe-timer",
-    title: "Syringe Timer",
-    subtitle: "Syringe kitni dair chalegi · Baqi mL · Khatam hone ka andaza waqt",
-    icon: "clock",
-    color: "#0891B2",
-    badge: "NEW",
-  },
-  {
-    key: "vent-starter",
-    title: "Vent Starter Card",
-    subtitle: "Weight + age band → Vt · rate guide · PEEP start · Harriet Lane 24e",
-    icon: "wind",
-    color: "#2563EB",
-    badge: "NEW",
-  },
-  {
-    key: "quiz",
-    title: "Quiz Mode",
-    subtitle: "Formulary se khud bane sawal · Score + reference har jawab ke baad · Offline",
-    icon: "help-circle",
-    color: "#7C3AED",
-    badge: "NEW",
-  },
-  {
-    key: "ward-summary",
-    title: "Ward Handover Summary",
-    subtitle: "Saved patients ki ek shareable sheet · Bed · age band · weight",
-    icon: "clipboard",
-    color: "#059669",
-    badge: "NEW",
-  },
-  {
-    key: "my-notes",
-    title: "My Notes",
-    subtitle: "Apne notes banayein, dhundhein, share karein · Sirf is device par",
-    icon: "edit-3",
-    color: "#DB2777",
-    badge: "NEW",
-  },
-  {
-    key: "backup",
-    title: "Data Backup",
-    subtitle: "Profiles + lab history ek file me · Export / import · Koi upload nahi",
-    icon: "save",
-    color: "#64748B",
-    badge: "NEW",
-  },
-  {
-    key: "ventilator",
-    title: "Ventilator & ABG Management",
-    subtitle: "Vt · PEEP · Pplat · Driving Pressure · Hamilton C3 Modes · PARDS & Asthma Protocols",
-    icon: "wind",
-    color: "#0D9488",
-    badge: "NEW",
-  },
-  {
-    key: "gir",
-    title: "GIR Calculator",
-    subtitle: "Glucose Infusion Rate · IV rate + dextrose% + weight → mg/kg/min",
-    icon: "droplet",
-    color: "#14B8A6",
-    badge: "NEW",
-  },
-  {
-    key: "fluids",
-    title: "IV Fluids & Dehydration",
-    subtitle: "Holliday-Segar · Maintenance · Deficit · DKA · Resuscitation",
-    icon: "droplet",
-    color: "#14B8A6",
-  },
-  {
-    key: "electrolytes",
-    title: "Electrolyte Correction — K⁺",
-    subtitle: "K⁺ & Na⁺ correction — Protocols tab me",
-    icon: "zap",
-    color: "#0D9488",
-  },
-  {
-    key: "growth",
-    title: "Growth Charts — WHO Standards",
-    subtitle: "Weight-for-age · Z-score · Nutritional status · FTT detection",
-    icon: "bar-chart-2",
-    color: "#0D9488",
-  },
-  {
-    key: "dose-check",
-    title: "Dose Double-Check",
-    subtitle: "Doosre ki banayi dose verify karo · Weight ke hisaab se sahi range",
-    icon: "check-circle",
-    color: "#059669",
-  },
-];
-
-const CARDIAC_TOOLS = [
-  {
-    key: "pcicu",
-    title: "PCICU · Cardiac Surgery Hub",
-    subtitle: "Post-op cardiac surgery — pathways · pacing · drains · problem cards",
-    icon: "heart",
-    color: "#E53E3E",
-    badge: "NEW",
-  },
-  {
-    key: "lesion-pathways",
-    title: "Lesion Post-Op Pathways",
-    subtitle: "18 operations · PDA · BT shunt · TOF · Glenn · Fontan · Arterial Switch",
-    icon: "heart",
-    color: "#E53E3E",
-    badge: "NEW",
-  },
-  {
-    key: "handover",
-    title: "STICH Handover",
-    subtitle: "Theatre → ICU handover · technology transfer · must-do lists",
-    icon: "repeat",
-    color: "#0D9488",
-    badge: "NEW",
-  },
-  {
-    key: "jet",
-    title: "JET Protocol",
-    subtitle: "Junctional ectopic tachycardia · cooling · electrolytes · pacing",
-    icon: "activity",
-    color: "#DC2626",
-    badge: "NEW",
-  },
-  {
-    key: "lcos",
-    title: "Low Cardiac Output (LCOS)",
-    subtitle: "CO = HR × SV · recognise low output · first steps",
-    icon: "trending-down",
-    color: "#EA580C",
-    badge: "NEW",
-  },
-  {
-    key: "postop-htn",
-    title: "Post-Op Hypertension",
-    subtitle: "BP limits calculator · esmolol & SNP titration · centile table",
-    icon: "trending-up",
-    color: "#B45309",
-    badge: "NEW",
-  },
-  {
-    key: "pht-crisis",
-    title: "Pulmonary Hypertension Crisis",
-    subtitle: "Crisis signs · fentanyl · hand-ventilate 100% O₂",
-    icon: "wind",
-    color: "#7C3AED",
-    badge: "NEW",
-  },
-  {
-    key: "pacing",
-    title: "Epicardial Pacing Helper",
-    subtitle: "Modes DDD · VVI · AAI · hourly record · threshold checks",
-    icon: "zap",
-    color: "#0369A1",
-    badge: "NEW",
-  },
-  {
-    key: "drain-tracker",
-    title: "Chest Drain Tracker",
-    subtitle: "Drain losses mL/kg · 10 mL/kg/hr alert · removal analgesia",
-    icon: "clipboard",
-    color: "#0369A1",
-    badge: "NEW",
-  },
-  {
-    key: "open-chest",
-    title: "Open Chest & Closure",
-    subtitle: "Open-chest care · no external compressions · closure checklist",
-    icon: "unlock",
-    color: "#B91C1C",
-    badge: "NEW",
-  },
-  {
-    key: "blood-products",
-    title: "Post-Bypass Blood Products",
-    subtitle: "PRBC · FFP · platelets · cryoprecipitate by weight",
-    icon: "droplet",
-    color: "#B91C1C",
-    badge: "NEW",
-  },
-];
-
-const ICU_PROTOCOLS = [
-  {
-    key: "phoenix-sepsis",
-    title: "Phoenix Sepsis Score 2024",
-    subtitle: "Respiratory · Cardiovascular · Coagulation · Neurological domains",
-    icon: "activity",
-    color: "#7C3AED",
-    badge: "NEW",
-  },
-  {
-    key: "big-score",
-    title: "BIG Score — Pediatric Trauma",
-    subtitle: "Base Deficit + (2.5 × INR) + (15 − GCS) · Mortality prediction",
-    icon: "trending-up",
-    color: "#DC2626",
-    badge: "NEW",
-  },
-  {
-    key: "streptokinase-empyema",
-    title: "Streptokinase — Empyema Thoracis",
-    subtitle: "Intrapleural fibrinolysis · Age-based dosing · 3-day protocol",
-    icon: "shield",
-    color: "#0D9488",
-    badge: "NEW",
-  },
-  {
-    key: "bundles",
-    title: "PICU Care Bundles",
-    subtitle: "FASTHUG · VAP · CLABSI · CAUTI daily checklists",
-    icon: "check-square",
-    color: "#7C3AED",
-  },
-];
-
-const TOOL_SECTIONS = [
-  {
-    key: "pews",
-    title: "PEWS Score",
-    subtitle: "Pediatric Early Warning Score · Rapid Response trigger",
-    icon: "activity",
-    color: "#FF4C60",
-  },
-  {
-    key: "gcs",
-    title: "Pediatric GCS (pGCS)",
-    subtitle: "Modified GCS for children & infants · Eye · Verbal · Motor",
-    icon: "activity",
-    color: "#16A34A",
-  },
-  {
-    key: "scores",
-    title: "Advanced ICU Scores",
-    subtitle: "FOUR Score · OSI · SIPA · WAT-1 withdrawal scale",
-    icon: "activity",
-    color: "#FF4C60",
-  },
-  {
-    key: "apgar",
-    title: "APGAR Score (1 & 5 min)",
-    subtitle: "Neonatal assessment · Appearance · Pulse · Grimace · Activity · Respiration",
-    icon: "heart",
-    color: "#EC4899",
-  },
-  {
-    key: "pain-sedation",
-    title: "Pain & Sedation Scores",
-    subtitle: "FLACC · COMFORT-B · SAS (Riker) — bedside nursing scores",
-    icon: "thermometer",
-    color: "#DB2777",
-  },
-  {
-    key: "vis",
-    title: "VIS / Cardiac & Haemodynamic",
-    subtitle: "Vasoactive-Inotropic Score · BP Percentile · Normal Vitals",
-    icon: "heart",
-    color: "#E53E3E",
-  },
-  {
-    key: "renal",
-    title: "Renal & Hepatic Adjustments",
-    subtitle: "Schwartz eGFR · Drug dose adjustments by organ function",
-    icon: "shield",
-    color: "#DC2626",
-  },
-  {
-    key: "braden-q",
-    title: "Braden Q — Pressure Injury Risk",
-    subtitle: "7 subscales · Total 7–28 · ≤16 at risk",
-    icon: "layers",
-    color: "#B45309",
-  },
-  {
-    key: "humpty-dumpty",
-    title: "Humpty Dumpty — Falls Risk",
-    subtitle: "Score 7–23 · ≥12 high risk · JCI IPSG Goal 6",
+    title: "EMERGENCY",
     icon: "alert-triangle",
-    color: "#65A30D",
+    color: SemanticColors.emergency,
+    items: [
+      { route: "/(tabs)/emergency", title: "Emergency / Resuscitation", subtitle: "PALS arrest screen · CPR timer · Arrest drugs by weight · ETT / DOPE · Hs & Ts", icon: "alert-circle", color: "#DC2626" },
+      { route: "/emergency-sheet", title: "Emergency Sheet", subtitle: "Shareable one-page emergency reference", icon: "file-text", color: "#DC2626" },
+      { route: "/(tabs)/toxicology", title: "Toxicology & Antidotes", subtitle: "35 antidotes · Weight-based dosing · Preparation & pearls", icon: "shield", color: "#991B1B" },
+      { route: CALCS, params: { section: "seiz" }, title: "Status Epilepticus Pathway", subtitle: "Timed pathway · First & second line steps", icon: "clock", color: "#DC2626" },
+      { route: CALCS, params: { section: "airway" }, title: "Airway & Lines Reference", subtitle: "OETT · UAC · UVC sizes and depths", icon: "cpu", color: SemanticColors.ventilation },
+    ],
   },
   {
-    key: "fluid-balance",
-    title: "Fluid Balance — I/O Chart",
-    subtitle: "Intake & output chart · Urine mL/kg/hr · Saved on device",
-    icon: "clipboard",
-    color: "#0369A1",
+    title: "CARDIAC · PCICU",
+    icon: "heart",
+    color: SemanticColors.cardiac,
+    items: [
+      { tool: "pcicu", title: "PCICU · Cardiac Surgery Hub", subtitle: "Post-op cardiac surgery — pathways · pacing · drains · problem cards", icon: "heart", color: SemanticColors.cardiac },
+      { tool: "study", title: "Post-Op Cardiac Simulator (Training)", subtitle: "LCOS · JET · PHT crisis · Heart block · Tamponade · In the Study & Learning hub · Training only", icon: "monitor", color: "#DC2626" },
+      { tool: "lesion-pathways", title: "Lesion Post-Op Pathways", subtitle: "18 operations · PDA · BT shunt · TOF · Glenn · Fontan · Arterial Switch", icon: "heart", color: SemanticColors.cardiac },
+      { tool: "handover", title: "STICH Handover", subtitle: "Theatre → ICU handover · Technology transfer · Must-do lists", icon: "repeat", color: SemanticColors.cardiac },
+      { tool: "jet", title: "JET Protocol", subtitle: "Junctional ectopic tachycardia · Cooling · Electrolytes · Pacing", icon: "activity", color: "#DC2626" },
+      { tool: "lcos", title: "Low Cardiac Output (LCOS)", subtitle: "CO = HR × SV · Recognise low output · First steps", icon: "trending-down", color: "#EA580C" },
+      { tool: "postop-htn", title: "Post-Op Hypertension", subtitle: "BP limits calculator · Esmolol & SNP titration · Centile table", icon: "trending-up", color: "#B45309" },
+      { tool: "pht-crisis", title: "Pulmonary Hypertension Crisis", subtitle: "Crisis signs · Fentanyl · Hand-ventilate 100% O₂", icon: "wind", color: SemanticColors.cardiac },
+      { tool: "pacing", title: "Epicardial Pacing Helper", subtitle: "Modes DDD · VVI · AAI · Hourly record · Threshold checks", icon: "zap", color: "#0369A1" },
+      { tool: "drain-tracker", title: "Chest Drain Tracker", subtitle: "Drain losses mL/kg · 10 mL/kg/hr alert · Removal analgesia", icon: "clipboard", color: "#0369A1" },
+      { tool: "open-chest", title: "Open Chest & Closure", subtitle: "Open-chest care · No external compressions · Closure checklist", icon: "unlock", color: "#B91C1C" },
+      { tool: "blood-products", title: "Post-Bypass Blood Products", subtitle: "PRBC · FFP · Platelets · Cryoprecipitate by weight", icon: "droplet", color: "#B91C1C" },
+      { route: CALCS, params: { section: "card" }, title: "Tet Spells · PGE1", subtitle: "Hypercyanotic spells · Prostaglandin essentials", icon: "heart", color: "#E53E3E" },
+    ],
+  },
+  {
+    title: "VENTILATION & ABG",
+    icon: "wind",
+    color: SemanticColors.ventilation,
+    items: [
+      { tool: "ventilator", title: "Ventilator & ABG Management", subtitle: "Vt · PEEP · Pplat · Driving pressure · Hamilton C3 modes · PARDS & asthma protocols", icon: "wind", color: SemanticColors.ventilation },
+      { tool: "waveform-guide", title: "Waveform Guide", subtitle: "Ventilator waveforms · Loops · What each shape means", icon: "activity", color: "#2563EB" },
+      { tool: "vent-starter", title: "Vent Starter Card", subtitle: "Weight + age band → Vt · Rate guide · PEEP start · Harriet Lane 24e", icon: "wind", color: "#2563EB" },
+      { tool: "study", title: "Ventilator Simulator (Training)", subtitle: "5 cases · Hamilton-C3-style face · Monitor, waveforms & ABG · In the Study & Learning hub · Training only", icon: "monitor", color: "#0891B2" },
+      { tool: "vent-calc", title: "Vent Calculations", subtitle: "Ppeak = Pinsp + PEEP · MV · Compliance · Resistance · OI · P/F · All formulas live with sources", icon: "wind", color: "#2563EB" },
+      { route: CALCS, params: { section: "abg" }, title: "ABG Analyzer", subtitle: "Stepwise blood-gas interpretation · Share the result", icon: "wind", color: SemanticColors.ventilation },
+      { route: CALCS, params: { section: "osmo" }, title: "Osmotherapy · Raised ICP", subtitle: "Hypertonic saline / mannitol approach · Raised ICP steps", icon: "alert-triangle", color: "#EA580C" },
+    ],
+  },
+  {
+    title: "LABS",
+    icon: "file-text",
+    color: SemanticColors.labs,
+    items: [
+      { tool: "lab-scan", title: "Lab Scan — Report Reader", subtitle: "Photo or typed values · ABG/VBG · CBC · LFT · TDM · X-Ray check · Confirm → Flags", icon: "file-text", color: SemanticColors.labs },
+      { route: CALCS, params: { section: "bloods" }, title: "Bloods & Lytes Reference", subtitle: "Quick reference values for bloods & electrolytes", icon: "droplet", color: SemanticColors.labs },
+    ],
+  },
+  {
+    title: "SCORES & ASSESSMENTS",
+    icon: "activity",
+    color: SemanticColors.warning,
+    items: [
+      { tool: "pews", title: "PEWS Score", subtitle: "Brighton PEWS · Age-banded HR/RR · Standard escalation", icon: "activity", color: SemanticColors.warning },
+      { tool: "gcs", title: "Pediatric GCS (pGCS)", subtitle: "Modified GCS for children & infants · Eye · Verbal · Motor", icon: "activity", color: "#16A34A" },
+      { tool: "apgar", title: "APGAR Score (1 & 5 min)", subtitle: "Neonatal assessment · Appearance · Pulse · Grimace · Activity · Respiration", icon: "heart", color: "#EC4899" },
+      { tool: "pain-sedation", title: "Pain & Sedation Scores", subtitle: "FLACC · COMFORT-B · SAS (Riker) · Wong-Baker Faces", icon: "thermometer", color: "#DB2777" },
+      { tool: "scores", title: "Advanced ICU Scores", subtitle: "FOUR Score · OSI · SIPA · WAT-1 withdrawal scale", icon: "activity", color: "#FF4C60" },
+      { tool: "phoenix-sepsis", title: "Phoenix Sepsis Score 2024", subtitle: "Respiratory · Cardiovascular · Coagulation · Neurological domains", icon: "activity", color: "#FF4C60" },
+      { tool: "big-score", title: "BIG Score — Pediatric Trauma", subtitle: "Base Deficit + (2.5 × INR) + (15 − GCS) · Mortality prediction", icon: "trending-up", color: "#DC2626" },
+      { tool: "vis", title: "VIS / Cardiac & Haemodynamic", subtitle: "Vasoactive-Inotropic Score · BP Percentile · Normal Vitals", icon: "heart", color: SemanticColors.cardiac },
+      { tool: "braden-q", title: "Braden Q — Pressure Injury Risk", subtitle: "7 subscales · Total 7–28 · ≤16 at risk", icon: "layers", color: "#B45309" },
+      { tool: "humpty-dumpty", title: "Humpty Dumpty — Falls Risk", subtitle: "Score 7–23 · ≥12 high risk · Falls prevention (AOP.02.00)", icon: "alert-triangle", color: "#65A30D" },
+    ],
+  },
+  {
+    title: "CALCULATORS & PROTOCOLS",
+    icon: "cpu",
+    color: "#14B8A6",
+    items: [
+      { tool: "gir", title: "GIR Calculator", subtitle: "Glucose Infusion Rate · IV rate + dextrose% + weight → mg/kg/min · TPN reference", icon: "droplet", color: "#14B8A6" },
+      { tool: "fluids", title: "IV Fluids & Dehydration", subtitle: "Holliday-Segar · Maintenance · Deficit · DKA · Resuscitation", icon: "droplet", color: "#14B8A6" },
+      { route: CALCS, params: { section: "elec" }, title: "Electrolyte Correction — K⁺ / Na⁺", subtitle: "Deficit, recipe & safety checklist · Pre-filled from Lab Scan results", icon: "zap", color: "#0D9488" },
+      { tool: "renal", title: "Renal & Hepatic Adjustments", subtitle: "Schwartz eGFR · Drug dose adjustments by organ function", icon: "shield", color: "#DC2626" },
+      { tool: "growth", title: "Growth Charts — WHO Standards", subtitle: "Weight-for-age · Z-score · Nutritional status · FTT detection", icon: "bar-chart-2", color: "#0D9488" },
+      { tool: "fluid-balance", title: "Fluid Balance — I/O Chart", subtitle: "Intake & output chart · Live urine mL/kg/hr · Edit entries · Shift summary", icon: "clipboard", color: "#0369A1" },
+      { tool: "syringe-timer", title: "Syringe Timer", subtitle: "How long the syringe will last · mL remaining · Estimated finish time", icon: "clock", color: "#0891B2" },
+      { route: CALCS, params: { section: "burns" }, title: "Pediatric Burns · Parkland", subtitle: "4 × weight × %TBSA · First 8h / next 16h rates", icon: "thermometer", color: "#B45309" },
+      { route: CALCS, params: { section: "tran" }, title: "Pediatric Transfusion", subtitle: "Blood product volumes & rates by weight", icon: "droplet", color: "#B91C1C" },
+      { tool: "streptokinase-empyema", title: "Streptokinase — Empyema Thoracis", subtitle: "Intrapleural fibrinolysis · Age-based dosing · 3-day protocol", icon: "shield", color: "#0D9488" },
+      { tool: "bundles", title: "PICU Care Bundles", subtitle: "FASTHUG · VAP · CLABSI · CAUTI daily checklists", icon: "check-square", color: "#7C3AED" },
+    ],
+  },
+  {
+    title: "STUDY & LEARNING",
+    icon: "book-open",
+    color: SemanticColors.study,
+    items: [
+      { tool: "study", title: "Study & Learning Hub", subtitle: "35 illustrated topics · JCI chapters · Smart flashcards · Exam Mode · Simulators · Daily pearl", icon: "book-open", color: "#7C3AED" },
+      { tool: "quiz", title: "Quiz Mode", subtitle: "MCQs built from the formulary · Score + reference after every answer · Offline", icon: "help-circle", color: "#7C3AED" },
+    ],
+  },
+  {
+    title: "PATIENT SAFETY",
+    icon: "shield",
+    color: SemanticColors.safety,
+    items: [
+      { tool: "patient-safety", title: "Patient Safety — JCI IPSG (8th ed.)", subtitle: "5 goals · Read-back & SBAR · High-alert drugs · Time-out · Hand hygiene · Falls (AOP.02.00)", icon: "shield", color: "#059669" },
+    ],
+  },
+  {
+    title: "PERSONAL & HANDOVER",
+    icon: "user",
+    color: SemanticColors.personal,
+    items: [
+      { tool: "ward-summary", title: "Ward Handover Summary", subtitle: "Saved patients on one shareable sheet · Bed · Age band · Weight", icon: "clipboard", color: "#059669" },
+      { tool: "my-notes", title: "My Notes", subtitle: "Create, search and share your notes · On this device only", icon: "edit-3", color: "#DB2777" },
+      { tool: "backup", title: "Data Backup", subtitle: "Profiles + lab history in one file · Export / import · No upload", icon: "save", color: "#64748B" },
+      { tool: "library", title: "My Library", subtitle: "Built-in reference documents (JCI standards list) · Your bookmarks · On this device", icon: "book", color: "#64748B" },
+      { route: "/(tabs)/favorites", title: "Favorites", subtitle: "Your starred drugs, infusions & tools", icon: "star", color: "#D97706" },
+      { route: "/history", title: "Calculation History", subtitle: "Your recent dose calculations", icon: "clock", color: "#64748B" },
+    ],
   },
 ];
+
+const TOTAL_ITEMS = HUBS.reduce((a, h) => a + h.items.length, 0);
 
 export default function ToolsScreen() {
   const insets = useSafeAreaInsets();
@@ -359,6 +215,14 @@ export default function ToolsScreen() {
   const border = isDark ? "#1D5243" : "#E2E8F0";
   const textPrimary = isDark ? "#C9E8DF" : "#0D1B2A";
   const textMuted = isDark ? "#83ACA1" : "#8A9BB0";
+
+  const openItem = (item: HubItem) => {
+    if (item.tool) {
+      router.push({ pathname: "/tool/[id]", params: { id: item.tool } });
+    } else if (item.route) {
+      router.push({ pathname: item.route as any, params: item.params } as any);
+    }
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
@@ -380,7 +244,7 @@ export default function ToolsScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[styles.headerTitle, { color: textPrimary }]}>PeadsCal</Text>
             <Text style={[styles.headerSub, { color: textMuted }]}>
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 548 drugs
+              Pediatric Clinical Guide • Based on Harriet Lane & Nelson • 548 drugs
             </Text>
           </View>
           <TouchableOpacity
@@ -399,230 +263,66 @@ export default function ToolsScreen() {
         {/* ── Page heading ── */}
         <View style={{ marginBottom: 18 }}>
           <Text style={{ fontSize: 22, fontWeight: "800", color: textPrimary, letterSpacing: -0.4 }}>
-            Tools &amp; Protocols
+            Tools &amp; Hubs
           </Text>
           <Text style={{ fontSize: 13, color: textMuted, marginTop: 3 }}>
-            {CLINICAL_CALCULATORS.length + ICU_PROTOCOLS.length + TOOL_SECTIONS.length + CARDIAC_TOOLS.length} tools · Tap any card to open
+            {TOTAL_ITEMS} destinations in {HUBS.length} hubs · Every feature has one home · Tap any card to open
           </Text>
         </View>
 
-        {/* ── PCICU / CARDIAC SURGERY ── */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 }}>
-          <View style={{ flex: 1, height: 1, backgroundColor: isDark ? "#1D5243" : "#E2E8F0" }} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#E53E3E15", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
-            <Feather name="heart" size={12} color="#E53E3E" />
-            <Text style={{ fontSize: 11, fontWeight: "800", color: "#E53E3E", letterSpacing: 0.5 }}>PCICU · CARDIAC SURGERY</Text>
-          </View>
-          <View style={{ flex: 1, height: 1, backgroundColor: isDark ? "#1D5243" : "#E2E8F0" }} />
-        </View>
-
-        {CARDIAC_TOOLS.map((tool) => {
-          const fav = isFav("tool-" + tool.key);
-          return (
-            <TouchableOpacity
-              key={tool.key}
-              onPress={() => router.push({ pathname: "/tool/[id]", params: { id: tool.key } })}
-              activeOpacity={0.75}
-              style={[
-                styles.toolCard,
-                {
-                  backgroundColor: cardBg,
-                  borderColor: tool.color + "40",
-                  borderWidth: 1.5,
-                  ...Platform.select({
-                    ios: { shadowColor: tool.color, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.10, shadowRadius: 8 },
-                    android: { elevation: 3 },
-                    web: { boxShadow: `0 2px 10px ${tool.color}20` },
-                  }),
-                },
-              ]}
-            >
-              <View style={[styles.stripe, { backgroundColor: tool.color }]} />
-              <View style={[styles.iconWrap, { backgroundColor: tool.color + "1A" }]}>
-                <Feather name={tool.icon as any} size={20} color={tool.color} />
+        {HUBS.map((hub) => (
+          <View key={hub.title}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8, marginBottom: 10 }}>
+              <View style={{ flex: 1, height: 1, backgroundColor: border }} />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: hub.color + "15", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
+                <Feather name={hub.icon as any} size={12} color={hub.color} />
+                <Text style={{ fontSize: 11, fontWeight: "800", color: hub.color, letterSpacing: 0.5 }}>{hub.title}</Text>
               </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 }}>
-                  <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={2}>
-                    {tool.title}
-                  </Text>
-                  <View style={{ backgroundColor: tool.color, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
-                    <Text style={{ fontSize: 8, fontWeight: "800", color: "#FFFFFF" }}>{tool.badge}</Text>
+              <View style={{ flex: 1, height: 1, backgroundColor: border }} />
+            </View>
+
+            {hub.items.map((item) => {
+              const fav = item.tool ? isFav("tool-" + item.tool) : false;
+              return (
+                <TouchableOpacity
+                  key={item.title}
+                  onPress={() => openItem(item)}
+                  activeOpacity={0.75}
+                  style={[
+                    styles.toolCard,
+                    {
+                      backgroundColor: cardBg,
+                      borderColor: item.color + "40",
+                      borderWidth: 1.5,
+                      ...Platform.select({
+                        ios: { shadowColor: item.color, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.10, shadowRadius: 8 },
+                        android: { elevation: 3 },
+                        web: { boxShadow: `0 2px 10px ${item.color}20` },
+                      }),
+                    },
+                  ]}
+                >
+                  <View style={[styles.stripe, { backgroundColor: item.color }]} />
+                  <View style={[styles.iconWrap, { backgroundColor: item.color + "1A" }]}>
+                    <Feather name={item.icon as any} size={20} color={item.color} />
                   </View>
-                </View>
-                <Text style={[styles.toolSubtitle, { color: textMuted }]} numberOfLines={2}>
-                  {tool.subtitle}
-                </Text>
-              </View>
-              <View style={{ alignItems: "center", gap: 6 }}>
-                {fav && <View style={[styles.favDot, { backgroundColor: tool.color }]} />}
-                <Feather name="chevron-right" size={18} color={tool.color} />
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-
-        {/* ── CLINICAL CALCULATORS ── */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 }}>
-          <View style={{ flex: 1, height: 1, backgroundColor: isDark ? "#1D5243" : "#E2E8F0" }} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#14B8A615", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
-            <Feather name="cpu" size={12} color="#14B8A6" />
-            <Text style={{ fontSize: 11, fontWeight: "800", color: "#14B8A6", letterSpacing: 0.5 }}>CLINICAL CALCULATORS</Text>
-          </View>
-          <View style={{ flex: 1, height: 1, backgroundColor: isDark ? "#1D5243" : "#E2E8F0" }} />
-        </View>
-
-        {CLINICAL_CALCULATORS.map((tool) => {
-          const fav = isFav("tool-" + tool.key);
-          return (
-            <TouchableOpacity
-              key={tool.key}
-              onPress={() => router.push({ pathname: "/tool/[id]", params: { id: tool.key } })}
-              activeOpacity={0.75}
-              style={[
-                styles.toolCard,
-                {
-                  backgroundColor: cardBg,
-                  borderColor: tool.color + "40",
-                  borderWidth: 1.5,
-                  ...Platform.select({
-                    ios: { shadowColor: tool.color, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.10, shadowRadius: 8 },
-                    android: { elevation: 3 },
-                    web: { boxShadow: `0 2px 10px ${tool.color}20` },
-                  }),
-                },
-              ]}
-            >
-              <View style={[styles.stripe, { backgroundColor: tool.color }]} />
-              <View style={[styles.iconWrap, { backgroundColor: tool.color + "1A" }]}>
-                <Feather name={tool.icon as any} size={20} color={tool.color} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 }}>
-                  <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={2}>
-                    {tool.title}
-                  </Text>
-                  <View style={{ backgroundColor: tool.color, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
-                    <Text style={{ fontSize: 8, fontWeight: "800", color: "#FFFFFF" }}>{tool.badge}</Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={2}>
+                      {item.title}
+                    </Text>
+                    <Text style={[styles.toolSubtitle, { color: textMuted }]} numberOfLines={2}>
+                      {item.subtitle}
+                    </Text>
                   </View>
-                </View>
-                <Text style={[styles.toolSubtitle, { color: textMuted }]} numberOfLines={2}>
-                  {tool.subtitle}
-                </Text>
-              </View>
-              <View style={{ alignItems: "center", gap: 6 }}>
-                {fav && <View style={[styles.favDot, { backgroundColor: tool.color }]} />}
-                <Feather name="chevron-right" size={18} color={tool.color} />
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-
-        {/* ── ICU PROTOCOLS ── */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8, marginBottom: 10 }}>
-          <View style={{ flex: 1, height: 1, backgroundColor: isDark ? "#1D5243" : "#E2E8F0" }} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#0D948815", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
-            <Feather name="file-text" size={12} color="#0D9488" />
-            <Text style={{ fontSize: 11, fontWeight: "800", color: "#0D9488", letterSpacing: 0.5 }}>ICU PROTOCOLS</Text>
-          </View>
-          <View style={{ flex: 1, height: 1, backgroundColor: isDark ? "#1D5243" : "#E2E8F0" }} />
-        </View>
-
-        {ICU_PROTOCOLS.map((tool) => {
-          const fav = isFav("tool-" + tool.key);
-          return (
-            <TouchableOpacity
-              key={tool.key}
-              onPress={() => router.push({ pathname: "/tool/[id]", params: { id: tool.key } })}
-              activeOpacity={0.75}
-              style={[
-                styles.toolCard,
-                {
-                  backgroundColor: cardBg,
-                  borderColor: tool.color + "40",
-                  borderWidth: 1.5,
-                  ...Platform.select({
-                    ios: { shadowColor: tool.color, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.10, shadowRadius: 8 },
-                    android: { elevation: 3 },
-                    web: { boxShadow: `0 2px 10px ${tool.color}20` },
-                  }),
-                },
-              ]}
-            >
-              <View style={[styles.stripe, { backgroundColor: tool.color }]} />
-              <View style={[styles.iconWrap, { backgroundColor: tool.color + "1A" }]}>
-                <Feather name={tool.icon as any} size={20} color={tool.color} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 2 }}>
-                  <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={2}>
-                    {tool.title}
-                  </Text>
-                  <View style={{ backgroundColor: tool.color, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 }}>
-                    <Text style={{ fontSize: 8, fontWeight: "800", color: "#FFFFFF" }}>{tool.badge}</Text>
+                  <View style={{ alignItems: "center", gap: 6 }}>
+                    {fav && <View style={[styles.favDot, { backgroundColor: item.color }]} />}
+                    <Feather name="chevron-right" size={18} color={item.color} />
                   </View>
-                </View>
-                <Text style={[styles.toolSubtitle, { color: textMuted }]} numberOfLines={2}>
-                  {tool.subtitle}
-                </Text>
-              </View>
-              <View style={{ alignItems: "center", gap: 6 }}>
-                {fav && <View style={[styles.favDot, { backgroundColor: tool.color }]} />}
-                <Feather name="chevron-right" size={18} color={tool.color} />
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-
-        {/* ── CLINICAL TOOLS ── */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 8, marginBottom: 10 }}>
-          <View style={{ flex: 1, height: 1, backgroundColor: isDark ? "#1D5243" : "#E2E8F0" }} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: isDark ? "#1D5243" : "#F0F4F8", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
-            <Feather name="tool" size={12} color={textMuted} />
-            <Text style={{ fontSize: 11, fontWeight: "800", color: textMuted, letterSpacing: 0.5 }}>CLINICAL TOOLS</Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
-          <View style={{ flex: 1, height: 1, backgroundColor: isDark ? "#1D5243" : "#E2E8F0" }} />
-        </View>
-
-        {TOOL_SECTIONS.map((tool) => {
-          const fav = isFav("tool-" + tool.key);
-          return (
-            <TouchableOpacity
-              key={tool.key}
-              onPress={() => router.push({ pathname: "/tool/[id]", params: { id: tool.key } })}
-              activeOpacity={0.75}
-              style={[
-                styles.toolCard,
-                {
-                  backgroundColor: cardBg,
-                  borderColor: border,
-                  ...Platform.select({
-                    ios: { shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8 },
-                    android: { elevation: 2 },
-                    web: { boxShadow: "0 2px 10px rgba(0,0,0,0.06)" },
-                  }),
-                },
-              ]}
-            >
-              <View style={[styles.stripe, { backgroundColor: tool.color }]} />
-              <View style={[styles.iconWrap, { backgroundColor: tool.color + "1A" }]}>
-                <Feather name={tool.icon as any} size={20} color={tool.color} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[styles.toolTitle, { color: textPrimary }]} numberOfLines={2}>
-                  {tool.title}
-                </Text>
-                <Text style={[styles.toolSubtitle, { color: textMuted }]} numberOfLines={2}>
-                  {tool.subtitle}
-                </Text>
-              </View>
-              <View style={{ alignItems: "center", gap: 6 }}>
-                {fav && <View style={[styles.favDot, { backgroundColor: tool.color }]} />}
-                <Feather name="chevron-right" size={18} color={tool.color} />
-              </View>
-            </TouchableOpacity>
-          );
-        })}
+        ))}
 
         <ProfessionalFooter />
       </ScrollView>

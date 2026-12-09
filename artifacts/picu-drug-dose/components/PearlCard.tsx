@@ -14,7 +14,7 @@ const ACCENT = "#B45309";
 
 export function PearlCard({ isDark, textScale = 1 }: { isDark: boolean; textScale?: number }) {
   const pearl = pearlForDate(new Date());
-  const card = isDark ? "#0E2A45" : "#FFFFFF";
+  const card = isDark ? "#0B352B" : "#FFFFFF";
   const tp = isDark ? "#FFFFFF" : "#0D1B2A";
   const tm = isDark ? "#83ACA1" : "#64748B";
 
@@ -25,7 +25,7 @@ export function PearlCard({ isDark, textScale = 1 }: { isDark: boolean; textScal
         borderColor: ACCENT,
         borderWidth: 1,
         borderLeftWidth: 4,
-        borderRadius: 14,
+        borderRadius: 16,
         padding: 14,
       }}
     >

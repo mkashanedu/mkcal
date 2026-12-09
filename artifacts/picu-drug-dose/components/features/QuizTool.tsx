@@ -55,7 +55,7 @@ export function QuizTool({ isDark }: { isDark: boolean }) {
           Score: {score} / {questions.length}
         </Text>
         <Text style={{ fontSize: Math.round(13 * ts), color: p.tm, marginBottom: 12 }}>
-          Ye sawal app ke apne formulary data se bane thay — har sahi jawab data ki exact value thi.
+          These questions were built from the app's own formulary data — every correct answer was an exact data value.
         </Text>
         <TouchableOpacity
           onPress={restart}
@@ -109,7 +109,7 @@ export function QuizTool({ isDark }: { isDark: boolean }) {
         {picked !== null && (
           <View style={{ marginTop: 12 }}>
             <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "700", color: picked === q.correctIndex ? "#16A34A" : "#DC2626" }}>
-              {picked === q.correctIndex ? "Sahi jawab ✓" : `Ghalat — sahi jawab: ${q.correctText}`}
+              {picked === q.correctIndex ? "Correct ✓" : `Wrong — correct answer: ${q.correctText}`}
             </Text>
             <CRef isDark={isDark}>{`Reference: ${q.reference}`}</CRef>
             <TouchableOpacity
@@ -118,13 +118,13 @@ export function QuizTool({ isDark }: { isDark: boolean }) {
               style={{ backgroundColor: ACCENT, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 10 }}
             >
               <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>
-                {idx + 1 >= questions.length ? "Result dekhein" : "Agla Sawal"}
+                {idx + 1 >= questions.length ? "See result" : "Next question"}
               </Text>
             </TouchableOpacity>
           </View>
         )}
       </CCard>
-      <CRef isDark={isDark}>Sawal app ke formulary data se khud bante hein — koi AI nahi, internet ki zaroorat nahi.</CRef>
+      <CRef isDark={isDark}>Questions are generated from the app's formulary data — no AI, no internet needed.</CRef>
     </View>
   );
 }

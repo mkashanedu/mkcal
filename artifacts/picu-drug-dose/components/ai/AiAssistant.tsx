@@ -1,21 +1,33 @@
 /**
- * PeadsCal Assistant — grounded AI chat.
+ * PeadsCal Assistant — grounded AI chat (v14).
  *
  * Safety design (the whole point of this screen):
- *  - Every question is matched against the app's OWN formulary first
- *    (lib/aiGrounding.ts) and the matched entries travel with it. The
- *    server prompt allows answers ONLY from that data and requires a
- *    fixed refusal sentence otherwise.
- *  - Every AI reply passes the numeric guard (lib/aiClient.ts): if it
- *    contains any number that was not in the data sent, the reply is
- *    discarded and a locally-built summary of the same entries is shown
- *    instead. No dosing number can originate from the AI.
- *  - Dose-verify is computed LOCALLY (formulary range × weight); the AI
- *    may only re-phrase the local verdict, and any failure shows the
- *    local verdict word-for-word.
- *  - Every AI message carries a Report button (Play policy), the header
- *    carries the fixed disclaimer, and history stays on this device.
- *  - Offline: the input is disabled with a plain note — never an error.
+ *  - Every question is matched against ALL of the app's own verified
+ *    data first (lib/aiGrounding.ts `gatherGrounding`: formulary +
+ *    infusions + lesion pathways + lab ranges + pearls) and the
+ *    matched entries travel with it. The server prompt allows answers
+ *    ONLY from that data and requires a fixed refusal sentence
+ *    otherwise.
+ *  - Every grounded AI reply passes the numeric guard
+ *    (lib/aiClient.ts): if it contains any number that was not in the
+ *    data sent, the reply is discarded and a locally-built summary of
+ *    the same entries is shown instead. No dosing number can
+ *    originate from the AI.
+ *  - v14: when NO app data covers a question, a general-knowledge
+ *    answer may be given (server task "general") — clearly LABELLED
+ *    in the UI as general knowledge, not app-verified, and screened
+ *    locally for dose patterns (a reply containing a per-kg dose is
+ *    discarded). Dose questions with no local data keep the refusal
+ *    behaviour — doses NEVER come from the AI.
+ *  - Every unanswered-by-app-data question is recorded in the
+ *    on-device gap list (lib/gapList.ts) — the work queue for the
+ *    verify-and-add pipeline.
+ *  - Dose-verify is computed LOCALLY (formulary range × weight); the
+ *    AI may only re-phrase the local verdict, and any failure shows
+ *    the local verdict word-for-word.
+ *  - Every AI message carries a Report button (Play policy), the
+ *    header carries the fixed disclaimer, and history stays on this
+ *    device. Offline: the input is disabled with a plain note.
  */
 import React, { useEffect, useRef, useState } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
@@ -28,21 +40,29 @@ import {
   ChatMessage, callAi, clearChatHistory, loadChatHistory, numbersAreGrounded, saveChatHistory,
 } from "@/lib/aiClient";
 import {
-  drugToEntry, localEntrySummary, matchDrugsForQuestion, verifyDoseLocal,
+  drugToEntry, gatherGrounding, localEntrySummary, verifyDoseLocal,
 } from "@/lib/aiGrounding";
+import { addGapQuestion, clearGapList, loadGapList, type GapQuestion } from "@/lib/gapList";
+import { shareText } from "@/lib/shareText";
 import { DRUGS, Drug } from "@/constants/allDrugs";
 import { matchesDrugQuery } from "@/lib/search";
 import { useWeight } from "@/context/WeightContext";
 
 const ACCENT = "#7C3AED";
-const REFUSAL = "Ye maloomat app ke data me mojood nahi — formulary me check karein.";
+const REFUSAL = "This information is not in the app's data — please check the formulary.";
+const GENERAL_LABEL = "General knowledge — not app-verified";
 const QUICK_CHIPS = [
-  "Paracetamol ki dose kya he?",
-  "Adrenaline cardiac arrest me kitni dose?",
-  "Amiodarone ki warnings kya hein?",
-  "Furosemide ki dose aur tayyari?",
+  "What is the dose of paracetamol?",
+  "Adrenaline dose in cardiac arrest?",
+  "What is an ASD?",
+  "Furosemide — dose and preparation?",
 ];
 const DOSE_UNITS = ["mg", "mcg", "g", "units", "mmol", "mEq", "mL"];
+
+/** Questions that ask for a dose/quantity — these never get a general answer. */
+const DOSE_QUESTION_RE = /\b(dose|dosage|kitni|kitna|dose kitni|mg|mcg|per\s*kg|\/kg|infusion rate)\b/i;
+/** Backstop screen for general replies: any per-kg / per-time dose pattern. */
+const DOSE_REPLY_RE = /\d+(?:\.\d+)?\s*(?:mg|mcg|µg|g|units?|iu|mmol|meq)\s*\/\s*(?:kg|hr|hour|min|day)\b/i;
 
 let idCounter = 0;
 const nextId = () => `${Date.now()}-${++idCounter}`;
@@ -56,6 +76,8 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [showKey, setShowKey] = useState(false);
+  const [gaps, setGaps] = useState<GapQuestion[]>([]);
+  const [showGaps, setShowGaps] = useState(false);
   // dose-verify state
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [vDrugQuery, setVDrugQuery] = useState("");
@@ -67,6 +89,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
 
   useEffect(() => {
     loadChatHistory().then(setMessages).catch(() => {});
+    loadGapList().then(setGaps).catch(() => {});
   }, []);
   useEffect(() => {
     if (weight > 0) setVWeight(String(weight));
@@ -77,12 +100,19 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
     saveChatHistory(msgs).catch(() => {});
   };
 
-  const addExchange = (userText: string, reply: string, reference?: string) => {
+  const addExchange = (userText: string, reply: string, reference?: string, general?: boolean) => {
     push([
       ...messages,
       { id: nextId(), role: "user", text: userText, ts: Date.now() },
-      { id: nextId(), role: "assistant", text: reply, ts: Date.now(), reference },
+      { id: nextId(), role: "assistant", text: reply, ts: Date.now(), reference, general },
     ]);
+  };
+
+  const recordGap = (question: string, answeredGenerally: boolean) => {
+    addGapQuestion(question, answeredGenerally)
+      .then(() => loadGapList())
+      .then(setGaps)
+      .catch(() => {});
   };
 
   const sendQuestion = async (raw: string) => {
@@ -91,16 +121,44 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
     busyRef.current = true;
     setBusy(true);
     setInput("");
-    const drugs = matchDrugsForQuestion(question);
-    const entries = drugs.map(drugToEntry);
+    const { entries } = gatherGrounding(question);
     const reference = entries[0]?.reference;
-    const fallback = entries.length
-      ? localEntrySummary(entries)
-      : `${REFUSAL}\n\nFormulary tab me drug ka naam likh kar search karein — wahan mukammal entry milegi.`;
     try {
+      if (entries.length === 0) {
+        // Nothing in the app's data covers this question.
+        if (DOSE_QUESTION_RE.test(question)) {
+          // A dose/quantity question: NEVER answered from AI memory.
+          recordGap(question, false);
+          addExchange(question, `${REFUSAL}\n\nSearch the drug by name in the Formulary tab — the full verified entry is there.`);
+          return;
+        }
+        // General question: a labelled general-knowledge answer is allowed.
+        const r = await callAi("general", { question });
+        if (r.status === "ok" && r.text && !DOSE_REPLY_RE.test(r.text)) {
+          recordGap(question, true);
+          addExchange(question, r.text, undefined, true);
+        } else if (r.status === "ok" && r.text) {
+          // The general reply contained a dose pattern — discard it.
+          recordGap(question, false);
+          addExchange(question, "That needs the app's verified data, which does not cover it yet — it has been noted for review. For doses, always use the drug pages.");
+        } else if (r.status === "quota") {
+          recordGap(question, false);
+          addExchange(question, "Today's free AI answers are finished, and the app's own data does not cover this question yet — it has been noted for review. Add your own Gemini key below to use your own limit.");
+        } else if (r.status === "bad-key") {
+          recordGap(question, false);
+          addExchange(question, "Your Gemini key does not seem to work — check it in the AI key settings below, or remove it to use the default route.");
+        } else {
+          recordGap(question, false);
+          addExchange(question, `${REFUSAL}\n\nThe question has been noted for review.`);
+        }
+        return;
+      }
+      // Grounded path — answer only from the app's data.
+      const fallback = localEntrySummary(entries);
       const r = await callAi("chat", { question, entries });
       if (r.status === "ok" && r.text) {
         if (r.text.trim() === REFUSAL) {
+          recordGap(question, false);
           addExchange(question, REFUSAL);
         } else if (numbersAreGrounded(r.text, [question, JSON.stringify(entries)])) {
           addExchange(question, r.text, reference);
@@ -111,15 +169,15 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
       } else if (r.status === "quota") {
         addExchange(
           question,
-          "Aaj ke muft AI jawab khatam ho gaye hein. Apni Gemini key lagayein (neeche AI key settings) to aap ki apni limit chalegi.\n\n" +
-            (entries.length ? `Tab tak — app ke apne data se:\n\n${fallback}` : "Tab tak formulary search use karein."),
+          "Today's free AI answers are finished. Add your own Gemini key (AI key settings below) to use your own limit.\n\n" +
+            `Meanwhile — from the app's own data:\n\n${fallback}`,
           reference,
         );
       } else if (r.status === "bad-key") {
         addExchange(
           question,
-          "Aap ki lagayi hui Gemini key kaam nahi kar rahi — AI key settings me check karke dobara lagayein, ya key hata dein to default tareeqa chalega.\n\n" +
-            (entries.length ? `App ke apne data se:\n\n${fallback}` : ""),
+          "Your Gemini key does not seem to work — check it in the AI key settings, or remove it to use the default route.\n\n" +
+            `From the app's own data:\n\n${fallback}`,
           reference,
         );
       } else {
@@ -136,7 +194,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
     const wt = parseFloat(vWeight);
     const dose = parseFloat(vDose);
     const verdict = verifyDoseLocal(vDrug, wt, dose, vUnit);
-    const userText = `Dose verify: ${vDrug.name} ${vDose} ${vUnit} — ${vWeight} kg ke liye`;
+    const userText = `Dose verify: ${vDrug.name} ${vDose} ${vUnit} — for ${vWeight} kg`;
     if (verdict.inRange === null) {
       // nothing numeric to phrase — the local verdict IS the answer
       addExchange(userText, verdict.text, vDrug.reference ?? "Harriet Lane 24e");
@@ -175,6 +233,32 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
     await clearChatHistory();
   };
 
+  const clearGaps = async () => {
+    await clearGapList();
+    setGaps([]);
+  };
+
+  const [gapExportNote, setGapExportNote] = useState<string | null>(null);
+  const exportGaps = async () => {
+    const lines = [
+      "PeadsCal — Assistant gap list (verify & add worklist)",
+      "Questions the app data could not answer. Verify each against Harriet Lane 24e / Nelson, then add to the app.",
+      "",
+      ...gaps.map(
+        (g, i) =>
+          `${i + 1}. ${g.question} (${new Date(g.ts).toLocaleDateString()}${g.answeredGenerally ? " — general answer was given" : ""})`,
+      ),
+    ];
+    const outcome = await shareText(lines.join("\n"));
+    setGapExportNote(
+      outcome === "shared"
+        ? "Gap list shared."
+        : outcome === "copied"
+          ? "Gap list copied to the clipboard."
+          : "Export failed — please try again.",
+    );
+  };
+
   const vMatches = vDrugQuery.trim().length >= 3 && !vDrug
     ? DRUGS.filter((d) => matchesDrugQuery([d.name, d.genericName ?? "", ...d.indications], vDrugQuery)).slice(0, 6)
     : [];
@@ -192,8 +276,9 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
           ⚠ Verify before administration
         </Text>
         <Text style={{ fontSize: Math.round(12 * ts), color: p.tp, lineHeight: Math.round(17 * ts) }}>
-          Assistant ke jawab sirf app ke apne verified data (Harriet Lane 24e) se bante hein — dene se pehle hamesha
-          drug page par confirm karein. <Text style={{ fontWeight: "800" }}>Patient ka naam ya MR number kabhi na likhein.</Text>
+          Answers come from the app's own verified data (Harriet Lane 24e) wherever the app covers the question —
+          always confirm on the drug page before giving anything. Answers labelled "{GENERAL_LABEL}" are the AI's
+          general knowledge, not verified app data. <Text style={{ fontWeight: "800" }}>Never type a patient's name or MR number.</Text>
         </Text>
       </View>
 
@@ -204,7 +289,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
       >
         <Feather name="key" size={14} color={ACCENT} />
         <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: ACCENT }}>
-          AI key settings {showKey ? "band karein" : "kholein"} — apni key ho to aap ki apni limit chalti he
+          AI key settings {showKey ? "(close)" : "(open)"} — with your own key, your own limit applies
         </Text>
         <Feather name={showKey ? "chevron-up" : "chevron-down"} size={14} color={ACCENT} />
       </TouchableOpacity>
@@ -215,15 +300,15 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
         {QUICK_CHIPS.map((c) => (
           <CChip key={c} isDark={isDark} label={c} color={ACCENT} selected={false} onPress={() => online && sendQuestion(c)} />
         ))}
-        <CChip isDark={isDark} label="✔ Dose verify karein" color="#059669" selected={verifyOpen} onPress={() => setVerifyOpen((o) => !o)} />
+        <CChip isDark={isDark} label="✔ Verify a dose" color="#059669" selected={verifyOpen} onPress={() => setVerifyOpen((o) => !o)} />
       </View>
 
       {/* Dose verify panel */}
       {verifyOpen ? (
         <CCard isDark={isDark}>
-          <CTitle isDark={isDark} color="#059669">Dose Verify — local hisaab, AI sirf alfaaz</CTitle>
+          <CTitle isDark={isDark} color="#059669">Dose Verify — local calculation, AI only phrases it</CTitle>
           <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, lineHeight: Math.round(17 * ts), marginBottom: 10 }}>
-            Range app ke apne formulary se weight ke hisaab se banti he. AI is faisle ko badal nahi sakta.
+            The range is worked out from the app's own formulary at the patient's weight. The AI cannot change this verdict.
           </Text>
           {vDrug ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
@@ -240,7 +325,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
                 style={inputStyle}
                 value={vDrugQuery}
                 onChangeText={setVDrugQuery}
-                placeholder="Drug ka naam likhein (masalan Paracetamol)"
+                placeholder="Type the drug name (e.g. Paracetamol)"
                 placeholderTextColor={p.tm}
                 autoCapitalize="none"
               />
@@ -283,12 +368,12 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
             style={{ backgroundColor: "#059669", borderRadius: 12, padding: 13, alignItems: "center", marginTop: 12, opacity: !vDrug || busy ? 0.55 : 1 }}
           >
             <Text style={{ fontSize: Math.round(14 * ts), fontWeight: "800", color: "#FFF" }}>
-              {busy ? "Check ho raha he…" : "Verify karein"}
+              {busy ? "Checking…" : "Verify"}
             </Text>
           </TouchableOpacity>
           {!online ? (
             <Text style={{ fontSize: Math.round(11.5 * ts), color: "#D97706", marginTop: 8 }}>
-              Internet nahi — verify ka local faisla chat me wese hi ajayega (AI ke alfaaz ke baghair).
+              No internet — the local verdict will still appear in the chat (without AI phrasing).
             </Text>
           ) : null}
         </CCard>
@@ -299,8 +384,8 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
         <CCard isDark={isDark}>
           <CTitle isDark={isDark} color={ACCENT}>PeadsCal Assistant</CTitle>
           <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, lineHeight: Math.round(18 * ts) }}>
-            Kisi drug ki dose, tayyari ya warning poochein — jawab app ke apne formulary data se ayega. Upar ke
-            sawalon me se koi dabayein, ya neeche apna sawal likhein.
+            Ask about a drug's dose or preparation, a cardiac lesion, an infusion, or a lab range — the answer
+            comes from the app's own verified data. Tap a question above, or type your own below.
           </Text>
         </CCard>
       ) : (
@@ -312,6 +397,11 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
               </View>
             ) : (
               <View key={m.id} style={{ alignSelf: "flex-start", maxWidth: "92%", backgroundColor: p.card, borderColor: p.border, borderWidth: 1, borderRadius: 14, borderBottomLeftRadius: 4, padding: 11 }}>
+                {m.general ? (
+                  <View style={{ alignSelf: "flex-start", backgroundColor: "#D9770618", borderColor: "#D97706", borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, marginBottom: 7 }}>
+                    <Text style={{ fontSize: Math.round(10.5 * ts), fontWeight: "800", color: "#D97706" }}>⚠ {GENERAL_LABEL}</Text>
+                  </View>
+                ) : null}
                 <Text style={{ fontSize: Math.round(13.5 * ts), color: p.tp, lineHeight: Math.round(19 * ts) }}>{m.text}</Text>
                 {m.reference ? (
                   <Text style={{ fontSize: Math.round(11 * ts), color: p.tm, marginTop: 6 }}>Reference: {m.reference}</Text>
@@ -328,7 +418,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
                   >
                     <Feather name="flag" size={12} color={m.reported ? "#059669" : p.tm} />
                     <Text style={{ fontSize: Math.round(11 * ts), fontWeight: "700", color: m.reported ? "#059669" : p.tm }}>
-                      {m.reported ? "Report ho gayi — shukriya" : "Report"}
+                      {m.reported ? "Reported — thank you" : "Report"}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -337,18 +427,61 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
           )}
           {messages.length > 0 ? (
             <TouchableOpacity onPress={clearAll} style={{ alignSelf: "center", padding: 6 }}>
-              <Text style={{ fontSize: Math.round(11.5 * ts), fontWeight: "700", color: p.tm }}>Chat history saaf karein</Text>
+              <Text style={{ fontSize: Math.round(11.5 * ts), fontWeight: "700", color: p.tm }}>Clear chat history</Text>
             </TouchableOpacity>
           ) : null}
         </View>
       )}
 
+      {/* Gap list — questions the app data could not answer */}
+      {gaps.length > 0 ? (
+        <CCard isDark={isDark}>
+          <TouchableOpacity onPress={() => setShowGaps((s) => !s)} activeOpacity={0.8} style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+            <Feather name="list" size={14} color={ACCENT} />
+            <Text style={{ flex: 1, fontSize: Math.round(12.5 * ts), fontWeight: "700", color: ACCENT }}>
+              Not yet in the app ({gaps.length}) — saved for verify &amp; add
+            </Text>
+            <Feather name={showGaps ? "chevron-up" : "chevron-down"} size={14} color={ACCENT} />
+          </TouchableOpacity>
+          {showGaps ? (
+            <View style={{ marginTop: 10, gap: 6 }}>
+              <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, lineHeight: Math.round(16 * ts) }}>
+                These questions found no verified data in the app. They stay on this device and are the list used
+                to verify topics against Harriet Lane 24e / Nelson and add them to the app.
+              </Text>
+              {gaps.slice().reverse().map((g) => (
+                <View key={`${g.ts}-${g.question}`} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+                  <Text style={{ color: p.tm, fontSize: Math.round(12 * ts) }}>•</Text>
+                  <Text style={{ flex: 1, fontSize: Math.round(12.5 * ts), color: p.tp, lineHeight: Math.round(17 * ts) }}>
+                    {g.question}
+                    {g.answeredGenerally ? (
+                      <Text style={{ color: "#D97706", fontWeight: "700" }}>  (general answer given)</Text>
+                    ) : null}
+                  </Text>
+                </View>
+              ))}
+              <View style={{ flexDirection: "row", gap: 16, alignItems: "center" }}>
+                <TouchableOpacity onPress={() => void exportGaps()} style={{ paddingVertical: 6 }}>
+                  <Text style={{ fontSize: Math.round(11.5 * ts), fontWeight: "700", color: ACCENT }}>Export list</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={clearGaps} style={{ paddingVertical: 6 }}>
+                  <Text style={{ fontSize: Math.round(11.5 * ts), fontWeight: "700", color: "#DC2626" }}>Clear this list</Text>
+                </TouchableOpacity>
+              </View>
+              {gapExportNote ? (
+                <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm }}>{gapExportNote}</Text>
+              ) : null}
+            </View>
+          ) : null}
+        </CCard>
+      ) : null}
+
       {/* Input */}
       {!online ? (
         <View style={{ backgroundColor: p.chipBg, borderColor: p.border, borderWidth: 1, borderRadius: 12, padding: 13 }}>
           <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, lineHeight: Math.round(18 * ts) }}>
-            Internet chahiye — Assistant ke liye net lazmi he. Baqi app (doses, formulary, calculators) offline
-            bilkul chalti he; purani chat upar mehfooz he.
+            The Assistant needs the internet. The rest of the app (doses, formulary, calculators) works fully
+            offline, and your earlier chat above is saved.
           </Text>
         </View>
       ) : (
@@ -357,7 +490,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
             style={{ ...inputStyle, maxHeight: 110 }}
             value={input}
             onChangeText={setInput}
-            placeholder="Sawal likhein — masalan: Vancomycin ki dose?"
+            placeholder="Type a question — e.g. Vancomycin dose?"
             placeholderTextColor={p.tm}
             multiline
           />
@@ -376,7 +509,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
       )}
 
       <CRef isDark={isDark}>
-        Jawab app ke verified formulary data se bante hein — AI apni taraf se koi dose ya number nahi bana sakta.
+        Grounded answers are built from the app's verified data — the AI cannot invent a dose or a number.
         Reference: Harriet Lane 24e.
       </CRef>
     </View>

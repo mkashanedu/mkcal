@@ -22,6 +22,34 @@ const DARK_HEADER_BG = "#041B16";
 const DARK_TAB_BAR = "#06231D";
 const DARK_TAB_BORDER = "#14362C";
 
+/**
+ * Semantic colour language (v14 design polish) — one meaning, everywhere:
+ * Home dashboard tiles, section headers and the Tools hub tiles all read
+ * from this single table so the two screens feel like one system.
+ *   red       = Emergency
+ *   teal      = Cardiac / PCICU
+ *   green     = Drugs & doses
+ *   cyan/blue = Ventilation & Labs
+ *   amber     = Warnings / due items / assessments
+ *   purple    = Assistant / Study
+ */
+export const SemanticColors = {
+  emergency: "#DC2626",
+  cardiac: "#0D9488",
+  drugs: "#059669",
+  ventilation: "#2563EB",
+  labs: "#0891B2",
+  warning: "#D97706",
+  assistant: "#7C3AED",
+  study: "#7C3AED",
+  safety: "#059669",
+  personal: "#64748B",
+} as const;
+
+/** Shared shape scale for cards (v14 design polish). */
+export const Radius = { sm: 10, md: 14, lg: 16, xl: 20 } as const;
+export const Spacing = { xs: 8, sm: 12, md: 16, lg: 20 } as const;
+
 export const DarkTheme = {
   bg: DARK_BG,
   card: DARK_CARD,

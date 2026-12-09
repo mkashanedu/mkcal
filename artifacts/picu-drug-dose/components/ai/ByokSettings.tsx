@@ -36,7 +36,7 @@ export function ByokSettings({ isDark }: { isDark: boolean }) {
   const testAndSave = async () => {
     const key = draft.trim();
     if (!key) {
-      setMsg("Pehle key likhein — phir test karein.");
+      setMsg("Type the key first — then test it.");
       return;
     }
     setBusy(true);
@@ -47,18 +47,18 @@ export function ByokSettings({ isDark }: { isDark: boolean }) {
     setBusy(false);
     if (r.status === "ok") {
       setSavedKey(key);
-      setMsg("Key theek he — save ho gayi. Ab aap ke AI kaam aap ki apni key aur apni limit se honge.");
+      setMsg("The key works — saved. AI features will now run on your own key and your own limit.");
     } else if (r.status === "bad-key") {
       await clearUserGeminiKey();
       setSavedKey("");
-      setMsg("Ye key kaam nahi kar rahi — key dobara check karke likhein. Tab tak default tareeqa chalega.");
+      setMsg("This key does not work — check it and type it again. The default route will be used meanwhile.");
     } else if (r.status === "quota") {
       setSavedKey(key);
-      setMsg("Key save ho gayi, lekin is key ki aaj ki muft limit khatam he — kal dobara chalegi.");
+      setMsg("The key is saved, but its free limit for today is finished — it will work again tomorrow.");
     } else {
       // network/server hiccup — keep the key the user typed; it may be fine
       setSavedKey(key);
-      setMsg("Key save ho gayi. Test abhi mukammal nahi ho saka (internet check karein) — AI istemal par khud pata chal jayega.");
+      setMsg("The key is saved. The test could not complete just now (check the internet) — you will know when you use an AI feature.");
     }
   };
 
@@ -66,7 +66,7 @@ export function ByokSettings({ isDark }: { isDark: boolean }) {
     await clearUserGeminiKey();
     setSavedKey("");
     setDraft("");
-    setMsg("Key hata di gayi. Ab default (shared) tareeqa chalega.");
+    setMsg("Key removed. The default (shared) route will be used now.");
   };
 
   const inputStyle = {
@@ -76,21 +76,21 @@ export function ByokSettings({ isDark }: { isDark: boolean }) {
 
   return (
     <CCard isDark={isDark}>
-      <CTitle isDark={isDark} color={ACCENT}>🔑 Apni Gemini Key (AI ke liye)</CTitle>
+      <CTitle isDark={isDark} color={ACCENT}>🔑 Your Own Gemini Key (for AI features)</CTitle>
       <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, lineHeight: Math.round(18 * ts) }}>
-        Apni muft Gemini key lagayein to AI wale kaam (report tashreeh, Assistant, handover) aap ki apni limit se
-        honge — shared limit ka intezar nahi. Key sirf is phone me rehti he, kahin upload nahi hoti.
+        Add your own free Gemini key and the AI features (report explanations, Assistant, handover) run on your own
+        limit — no waiting on the shared limit. The key stays only on this phone and is never uploaded.
       </Text>
       <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, lineHeight: Math.round(18 * ts), marginTop: 8 }}>
-        Key lene ka tareeqa: browser me <Text style={{ fontWeight: "800", color: p.tp }}>aistudio.google.com</Text> kholein
-        → apni Google ID se login → "Get API key" → key copy karke neeche paste kar dein. (2–3 minute lagte hein, bilkul muft.)
+        How to get a key: open <Text style={{ fontWeight: "800", color: p.tp }}>aistudio.google.com</Text> in a browser
+        → sign in with your Google ID → "Get API key" → copy the key and paste it below. (Takes 2–3 minutes, completely free.)
       </Text>
 
       <TextInput
         style={{ ...inputStyle, marginTop: 12 }}
         value={draft}
         onChangeText={(t) => { setDraft(t); setMsg(null); }}
-        placeholder="AIza… apni Gemini key yahan paste karein"
+        placeholder="AIza… paste your Gemini key here"
         placeholderTextColor={p.tm}
         secureTextEntry
         autoCapitalize="none"
@@ -98,11 +98,11 @@ export function ByokSettings({ isDark }: { isDark: boolean }) {
       />
       {savedKey ? (
         <Text style={{ fontSize: Math.round(11.5 * ts), color: ACCENT, fontWeight: "700", marginTop: 7 }}>
-          Is waqt aap ki apni key lagi hui he.
+          Your own key is currently active.
         </Text>
       ) : (
         <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginTop: 7 }}>
-          Is waqt default (shared) key chal rahi he.
+          The default (shared) key is currently in use.
         </Text>
       )}
 
@@ -119,7 +119,7 @@ export function ByokSettings({ isDark }: { isDark: boolean }) {
         >
           <Feather name="check-circle" size={16} color="#FFF" />
           <Text style={{ fontSize: Math.round(13.5 * ts), fontWeight: "800", color: "#FFF" }}>
-            {busy ? "Test ho raha he…" : "Key test karein"}
+            {busy ? "Testing…" : "Test the key"}
           </Text>
         </TouchableOpacity>
         {savedKey ? (
@@ -128,13 +128,13 @@ export function ByokSettings({ isDark }: { isDark: boolean }) {
             activeOpacity={0.8}
             style={{ borderColor: "#DC2626", borderWidth: 1.5, borderRadius: 12, padding: 13, alignItems: "center", paddingHorizontal: 16 }}
           >
-            <Text style={{ fontSize: Math.round(13.5 * ts), fontWeight: "800", color: "#DC2626" }}>Key hatayein</Text>
+            <Text style={{ fontSize: Math.round(13.5 * ts), fontWeight: "800", color: "#DC2626" }}>Remove key</Text>
           </TouchableOpacity>
         ) : null}
       </View>
       {!online ? (
         <Text style={{ fontSize: Math.round(11.5 * ts), color: "#D97706", marginTop: 8 }}>
-          Internet chahiye — key ka test net ke baghair nahi ho sakta.
+          Internet needed — the key cannot be tested without it.
         </Text>
       ) : null}
       {msg ? (

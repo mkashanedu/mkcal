@@ -283,7 +283,7 @@ test("ward summary: age bands + sheet contents", () => {
   const sheet = buildWardSummary(sampleProfiles, new Date(1730000000000));
   assert.ok(sheet.includes("Bed 4"));
   assert.ok(sheet.includes("12.5 kg"));
-  assert.ok(buildWardSummary([], new Date()).includes("Koi saved patient nahi he."));
+  assert.ok(buildWardSummary([], new Date()).includes("No saved patients."));
 });
 
 // ─── Pearls ──────────────────────────────────────────────────────────────────

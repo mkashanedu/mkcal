@@ -24,7 +24,7 @@ export function WardSummaryTool({ isDark }: { isDark: boolean }) {
 
   const doShare = async () => {
     const outcome = await shareText(summary);
-    setFeedback(outcome === "copied" ? "Copy ho gaya ✓" : outcome === "shared" ? "Share ho gaya ✓" : "Share nahi ho saka — dobara try karein.");
+    setFeedback(outcome === "copied" ? "Copied ✓" : outcome === "shared" ? "Shared ✓" : "Sharing failed — please try again.");
   };
 
   return (
@@ -48,12 +48,12 @@ export function WardSummaryTool({ isDark }: { isDark: boolean }) {
             style={{ backgroundColor: ACCENT, borderRadius: 12, paddingVertical: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
           >
             <Feather name="share-2" size={16} color="#FFF" />
-            <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Summary Share karein</Text>
+            <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Share Summary</Text>
           </TouchableOpacity>
           {feedback ? <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, textAlign: "center" }}>{feedback}</Text> : null}
         </>
       )}
-      <CRef isDark={isDark}>Summary sirf saved profiles se banti he — bed label, age band aur weight. Jo maloomat app me save nahi, wo is me nahi aati.</CRef>
+      <CRef isDark={isDark}>The summary is built only from saved profiles — bed label, age band and weight. Information that is not saved in the app does not appear in it.</CRef>
     </View>
   );
 }

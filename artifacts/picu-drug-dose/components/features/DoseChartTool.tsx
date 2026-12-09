@@ -42,13 +42,13 @@ export function DoseChartTool({ isDark }: { isDark: boolean }) {
   const doShare = async () => {
     if (!chart) return;
     const outcome = await shareText(buildDoseChartText(chart, profile?.name));
-    setFeedback(outcome === "copied" ? "Copy ho gaya ✓" : outcome === "shared" ? "Share ho gaya ✓" : "Share nahi ho saka — dobara try karein.");
+    setFeedback(outcome === "copied" ? "Copied ✓" : outcome === "shared" ? "Shared ✓" : "Sharing failed — please try again.");
   };
 
   return (
     <View style={{ gap: 12 }}>
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark} color={ACCENT}>Patient chunein</CTitle>
+        <CTitle isDark={isDark} color={ACCENT}>Choose the patient</CTitle>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {profiles.map((pr) => (
             <CChip
@@ -62,7 +62,7 @@ export function DoseChartTool({ isDark }: { isDark: boolean }) {
           ))}
           <CChip
             isDark={isDark}
-            label="Apna weight likhein"
+            label="Enter the weight"
             color={ACCENT}
             selected={selectedId === null}
             onPress={() => setSelectedId(null)}
@@ -107,14 +107,14 @@ export function DoseChartTool({ isDark }: { isDark: boolean }) {
             style={{ backgroundColor: ACCENT, borderRadius: 12, paddingVertical: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
           >
             <Feather name="share-2" size={16} color="#FFF" />
-            <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Chart Share / Print karein</Text>
+            <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Share / Print Chart</Text>
           </TouchableOpacity>
           {feedback ? <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, textAlign: "center" }}>{feedback}</Text> : null}
           <CRef isDark={isDark}>Har value app ke formulary se isi weight par calculate hui he. Verify against the prescription before administration. · Harriet Lane 24e</CRef>
         </>
       ) : (
         <CCard isDark={isDark}>
-          <Text style={{ fontSize: Math.round(13 * ts), color: p.tm }}>Pehle ek saved patient chunein ya weight likhein — chart khud ban jayega.</Text>
+          <Text style={{ fontSize: Math.round(13 * ts), color: p.tm }}>First choose a saved patient or enter a weight — the chart builds itself.</Text>
         </CCard>
       )}
     </View>

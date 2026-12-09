@@ -342,7 +342,7 @@ function ProtocolSection({ isDark, title, items, color, open, onToggle }: {
   );
 }
 
-export function VentilatorTool() {
+export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
   const { isDark } = useTheme();
   const { weight: ctxWeight } = useWeight();
 
@@ -355,7 +355,7 @@ export function VentilatorTool() {
   const inputBg = isDark ? "#041B16" : "#F8FAFC";
 
   // Tab navigation
-  const [activeTab, setActiveTab] = useState<VentTab>("calculator");
+  const [activeTab, setActiveTab] = useState<VentTab>(initialTab ?? "calculator");
 
   // ── Calculator state ──────────────────────────────────────────────────────
   const [weight, setWeight] = useState(ctxWeight > 0 ? ctxWeight.toString() : "");

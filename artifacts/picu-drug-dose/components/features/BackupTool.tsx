@@ -72,10 +72,10 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
         setMessage("Backup file download ho gayi ✓");
       } else {
         await Share.share({ message: text, title: "PeadsCal Backup" });
-        setMessage("Backup tayyar he — share sheet se jahan chahen save kar lein.");
+        setMessage("Backup is ready — save it wherever you like from the share sheet.");
       }
     } catch {
-      setMessage("Backup nahi ban saka — dobara try karein.");
+      setMessage("The backup could not be created — please try again.");
     } finally {
       setBusy(false);
     }
@@ -93,11 +93,11 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
       await replaceHistory(parsed.labHistory as unknown as LabHistoryEntry[]);
       reloadProfiles();
       setMessage(
-        `Backup restore ho gaya ✓ — ${parsed.profiles.length} patient profiles aur ${parsed.labHistory.length} lab records wapas aa gaye.`,
+        `Backup restored ✓ — ${parsed.profiles.length} patient profiles and ${parsed.labHistory.length} lab records are back.`,
       );
       setPasteText("");
     } catch {
-      setMessage("Restore ke doran masla aaya — dobara try karein.");
+      setMessage("Something went wrong during restore — please try again.");
     } finally {
       setBusy(false);
     }
@@ -114,7 +114,7 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={ACCENT}>Export — backup banayein</CTitle>
         <Text style={{ fontSize: Math.round(13 * ts), color: p.tm, lineHeight: Math.round(19 * ts), marginBottom: 12 }}>
-          Saved patient profiles aur Lab Scan history ek JSON file me ajayegi. File sirf is device par banti he — kahin upload nahi hoti.
+          Saved patient profiles and Lab Scan history are collected into one JSON file. The file is created only on this device — it is not uploaded anywhere.
         </Text>
         <TouchableOpacity
           onPress={doExport}
@@ -123,14 +123,14 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
           style={{ backgroundColor: ACCENT, borderRadius: 12, paddingVertical: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: busy ? 0.6 : 1 }}
         >
           <Feather name="download" size={16} color="#FFF" />
-          <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Backup Export karein</Text>
+          <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Export Backup</Text>
         </TouchableOpacity>
       </CCard>
 
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={ACCENT}>Import — backup wapas layein</CTitle>
         <Text style={{ fontSize: Math.round(13 * ts), color: p.tm, lineHeight: Math.round(19 * ts), marginBottom: 10 }}>
-          Import maujooda profiles aur lab history ko backup wali se badal dega. File pehle mukammal check hoti he — ghalat file se kuch change nahi hota.
+          Import replaces the current profiles and lab history with the backup's. The file is fully validated first — an invalid file changes nothing.
         </Text>
         {Platform.OS === "web" && (
           <TouchableOpacity
@@ -138,13 +138,13 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
             activeOpacity={0.8}
             style={{ borderColor: p.border, borderWidth: 1.5, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginBottom: 10 }}
           >
-            <Text style={{ color: p.tp, fontWeight: "800", fontSize: Math.round(13.5 * ts) }}>Backup file chunein</Text>
+            <Text style={{ color: p.tp, fontWeight: "800", fontSize: Math.round(13.5 * ts) }}>Choose the backup file</Text>
           </TouchableOpacity>
         )}
         <TextInput
           value={pasteText}
           onChangeText={setPasteText}
-          placeholder="Ya backup file ka text yahan paste karein…"
+          placeholder="Or paste the backup file's text here…"
           placeholderTextColor={p.tm}
           multiline
           style={{
@@ -159,7 +159,7 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
           activeOpacity={0.8}
           style={{ backgroundColor: ACCENT, borderRadius: 12, paddingVertical: 13, alignItems: "center", marginTop: 10, opacity: busy || !pasteText.trim() ? 0.5 : 1 }}
         >
-          <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Import karein</Text>
+          <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Import</Text>
         </TouchableOpacity>
       </CCard>
 
@@ -169,7 +169,7 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
         </Text>
       ) : null}
 
-      <CRef isDark={isDark}>Backup sirf is device aur aap ki apni file ke darmiyan hota he — koi server darmiyan me nahi.</CRef>
+      <CRef isDark={isDark}>Backup happens only between this device and your own file — no server is involved.</CRef>
     </View>
   );
 }

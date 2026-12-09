@@ -26,7 +26,7 @@ export function buildWardSummary(profiles: BackupProfile[], now: Date): string {
     "",
   ];
   if (profiles.length === 0) {
-    lines.push("Koi saved patient nahi he.");
+    lines.push("No saved patients.");
     return lines.join("\n");
   }
   profiles.forEach((p, i) => {

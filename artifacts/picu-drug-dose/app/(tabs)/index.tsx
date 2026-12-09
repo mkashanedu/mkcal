@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
-import React, { useMemo, useRef, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   Keyboard,
   Platform,
@@ -15,9 +15,15 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import Colors, { DarkTheme, LightTheme } from "@/constants/colors";
+import Colors, { DarkTheme, LightTheme, Radius, SemanticColors } from "@/constants/colors";
 import { CATEGORIES, DRUGS } from "@/constants/allDrugs";
 import { INFUSION_DRUGS } from "@/constants/infusions";
+import { LAB_PANELS } from "@/constants/labRanges";
+import { PEARLS } from "@/constants/pearls";
+import { CLINICAL_TOPICS, JCI_CHAPTER_TOPICS, JCI_TOPICS, STUDY_TOPICS } from "@/constants/studyTopics";
+import { dueCardIds } from "@/lib/flashcardReview";
+import { loadReviewMap } from "@/lib/studyStore";
+import { ShareAppCard } from "@/components/ShareAppCard";
 import { useDrawer } from "@/context/DrawerContext";
 import { useTheme } from "@/context/ThemeContext";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -38,9 +44,9 @@ const SEARCH_TOOLS = [
   { key: "lab-scan",              title: "Lab Scan — Report Reader",       subtitle: "Report photo scan · values confirm · flags · X-Ray check", icon: "file-text",  color: "#0D9488", kw: "lab scan report photo abg vbg cbc lft rft electrolytes coagulation dic troponin culture csf tdm xray x-ray interpretation values" },
   { key: "gir",                   title: "GIR Calculator",                  subtitle: "Glucose Infusion Rate · mg/kg/min · Neonates",          icon: "droplet",    color: "#14B8A6", kw: "glucose infusion rate dextrose tpn sugar neonatal gir" },
   { key: "fluids",                title: "IV Fluids & Dehydration",         subtitle: "Holliday-Segar · Maintenance · Deficit · DKA",          icon: "droplet",    color: "#14B8A6", kw: "maintenance holliday segar dehydration bolus dka fluid fluids" },
-  { key: "electrolytes",          title: "Electrolyte Correction — K⁺",     subtitle: "K⁺ & Na⁺ correction — Protocols tab me",     icon: "zap",        color: "#0D9488", kw: "potassium sodium correction electrolyte k+ na+" },
+  { key: "electrolytes",          title: "Electrolyte Correction — K⁺",     subtitle: "K⁺ & Na⁺ correction — protocol section",     icon: "zap",        color: "#0D9488", kw: "potassium sodium correction electrolyte k+ na+" },
   { key: "growth",                title: "Growth Charts — WHO Standards",   subtitle: "Weight-for-age · Z-score · Nutritional status",         icon: "bar-chart-2",color: "#0D9488", kw: "who zscore z-score weight age nutrition ftt growth chart" },
-  { key: "dose-check",            title: "Dose Double-Check",               subtitle: "Banayi gayi dose verify karo · sahi range check",       icon: "check-circle",color: "#059669", kw: "double check verify dose check galti cross check confirm" },
+  { key: "dose-check",            title: "Dose Double-Check",               subtitle: "Verify a prepared dose · range check",       icon: "check-circle",color: "#059669", kw: "double check verify dose check galti cross check confirm" },
   { key: "phoenix-sepsis",        title: "Phoenix Sepsis Score 2024",       subtitle: "Respiratory · Cardiovascular · Coagulation · Neuro",    icon: "activity",   color: "#7C3AED", kw: "sepsis septic shock phoenix sofa infection score" },
   { key: "big-score",             title: "BIG Score — Pediatric Trauma",    subtitle: "Base Deficit · INR · GCS · Mortality prediction",       icon: "trending-up",color: "#DC2626", kw: "trauma big mortality base deficit inr score" },
   { key: "streptokinase-empyema", title: "Streptokinase — Empyema Protocol",subtitle: "Intrapleural fibrinolysis · ICU Protocol · 3-day",      icon: "shield",     color: "#0D9488", kw: "empyema fibrinolysis chest drain pleural streptokinase" },
@@ -53,9 +59,9 @@ const SEARCH_TOOLS = [
   { key: "vis",                   title: "VIS / Cardiac & Haemodynamic",    subtitle: "Vasoactive-Inotropic Score · BP Percentile",            icon: "heart",      color: "#E53E3E", kw: "vasoactive inotropic vis bp blood pressure vitals haemodynamic" },
   { key: "renal",                 title: "Renal & Hepatic Adjustments",     subtitle: "Schwartz eGFR · Drug dose adjustments by organ fn",     icon: "shield",     color: "#DC2626", kw: "renal hepatic kidney liver egfr schwartz gfr dose adjustment" },
   { key: "braden-q",              title: "Braden Q — Pressure Injury Risk", subtitle: "7 subscales · Total 7–28 · ≤16 at risk",                 icon: "layers",     color: "#7C3AED", kw: "braden pressure sore ulcer bedsore skin injury risk q" },
-  { key: "humpty-dumpty",         title: "Humpty Dumpty — Falls Risk",      subtitle: "Score 7–23 · ≥12 high risk · JCI IPSG Goal 6",          icon: "alert-triangle", color: "#D97706", kw: "humpty dumpty fall falls girna risk safety" },
+  { key: "humpty-dumpty",         title: "Humpty Dumpty — Falls Risk",      subtitle: "Score 7–23 · ≥12 high risk · falls prevention (AOP.02.00)",          icon: "alert-triangle", color: "#D97706", kw: "humpty dumpty fall falls girna risk safety" },
   { key: "fluid-balance",         title: "Fluid Balance — I/O Chart",       subtitle: "Intake & output chart · Urine mL/kg/hr · Saved on device", icon: "clipboard", color: "#0D9488", kw: "fluid balance intake output io chart urine charting" },
-  { key: "pcicu",                 title: "PCICU · Cardiac Surgery Hub",     subtitle: "Post-op cardiac surgery — saare cardiac tools ek jagah",  icon: "heart",      color: "#E53E3E", kw: "pcicu cardiac surgery postop post-op hub heart operation" },
+  { key: "pcicu",                 title: "PCICU · Cardiac Surgery Hub",     subtitle: "Post-op cardiac surgery — all cardiac tools in one place",  icon: "heart",      color: "#E53E3E", kw: "pcicu cardiac surgery postop post-op hub heart operation" },
   { key: "lesion-pathways",       title: "Lesion Post-Op Pathways",        subtitle: `${LESIONS.length} operations · SpO2 targets · post-op care by lesion`,   icon: "heart",      color: "#E53E3E", kw: "lesion pathway pda bt shunt mbts tof glenn fontan tcpc arterial switch vsd asd cavsd coarctation tapvc truncus ross arch spo2 target" },
   { key: "handover",              title: "STICH Handover",                  subtitle: "Theatre → ICU handover · S.T.I.C.H. protocol",            icon: "repeat",     color: "#0D9488", kw: "stich handover theatre transfer shift report postop arrival" },
   { key: "jet",                   title: "JET Protocol",                    subtitle: "Junctional ectopic tachycardia · post-op arrhythmia",     icon: "activity",   color: "#DC2626", kw: "jet junctional ectopic tachycardia arrhythmia cooling postop" },
@@ -80,7 +86,12 @@ const SEARCH_PROTOCOLS = [
   { key: "burns",          section: "burns",  title: "Burns — Parkland Formula",     subtitle: "Calcs · 4 mL × kg × %TBSA · fluid resuscitation",     icon: "thermometer",color: "#B45309", kw: "burn parkland tbsa jalna fluids resuscitation" },
   { key: "bloods",         section: "bloods", title: "Bloods & Lytes Reference",     subtitle: "Calcs · Normal values · electrolytes reference",      icon: "clipboard",  color: "#B45309", kw: "blood values reference normal ranges labs electrolytes" },
   { key: "elec-calc",      section: "elec",   title: "Electrolyte Correction — Calcs", subtitle: "Calcs · K⁺ deficit · Na⁺ correction calculator",    icon: "zap",        color: "#B45309", kw: "electrolyte correction calculator potassium sodium deficit k+ na+ hypokalemia hyponatremia" },
-  { key: "gir-calc",       section: "gir",    title: "GIR & TPN — Calcs",            subtitle: "Calcs · Glucose infusion rate section",             icon: "bar-chart-2",color: "#B45309", kw: "gir tpn glucose infusion rate calcs parenteral nutrition" },
+];
+
+// Full tab screens (not /tool/[id] routes) that global search must reach —
+// toxin and antidote names land on the Toxicology tab.
+const SEARCH_SCREENS = [
+  { key: "toxicology", title: "Toxicology & Antidotes", subtitle: "35 antidotes · Weight-based dosing · Every entry referenced", icon: "shield", color: "#991B1B", routePath: "/(tabs)/toxicology", kw: "toxicology antidote antidotes poisoning overdose toxin poison paracetamol acetaminophen opioid opioids naloxone narcan benzodiazepine flumazenil anticholinergic physostigmine organophosphate atropine pralidoxime 2-pam calcium channel blocker beta blocker glucagon high-dose insulin hdie tca tricyclic bicarbonate local anesthetic intralipid lipid emulsion cyanide hydroxocobalamin thiosulfate nitrite digoxin digifab fab methanol ethylene glycol fomepizole ethanol leucovorin methotrexate iron deferoxamine lead edta dimercaprol bal succimer dmsa penicillamine isoniazid inh pyridoxine methemoglobinemia methaemoglobinaemia methylene blue sulfonylurea octreotide serotonin syndrome cyproheptadine valproate carnitine malignant hyperthermia dantrolene nms bromocriptine warfarin vitamin k heparin protamine thiamine snakebite snake venom antivenom asv scorpion prazosin botulism botulinum babybig charcoal" },
 ];
 
 const EMERGENCY_TERMS = ["emergency", "resus", "cpr", "code", "cardiac", "arrest", "pals", "acls", "defib", "adrenaline", "epinephrine"];
@@ -124,31 +135,108 @@ interface SearchSection {
 }
 
 // ── Section header — small icon tile + label, one rhythm everywhere ─────────
-function SectionHeader({ icon, label, isDark }: { icon: string; label: string; isDark: boolean }) {
+// The icon tile carries the section's semantic colour (SemanticColors), so
+// a red header always means Emergency, purple always means Study/Assistant…
+function SectionHeader({ icon, label, isDark, color = SemanticColors.drugs }: { icon: string; label: string; isDark: boolean; color?: string }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
       <View
         style={{
           width: 24, height: 24, borderRadius: 8,
-          backgroundColor: isDark ? "#14B8A622" : "#0D948814",
+          backgroundColor: color + "22",
           alignItems: "center", justifyContent: "center",
         }}
       >
-        <Feather name={icon as any} size={13} color={isDark ? "#2DD4BF" : "#0D9488"} />
+        <Feather name={icon as any} size={13} color={color} />
       </View>
       <Text
         style={{
-          fontSize: 12.5,
-          fontFamily: "Inter_600SemiBold",
+          fontSize: 12,
+          fontFamily: "Inter_700Bold",
           color: isDark ? "#83ACA1" : "#4A5568",
-          letterSpacing: 0.4,
+          letterSpacing: 0.8,
         }}
       >
+        {label.toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
+// ── Stat tile — reference-dashboard style: colour icon, big number, label ──
+// Rendered in a 2×2 grid (flexBasis ~48%) so labels keep room to wrap at
+// the large / extra-large font scales instead of truncating.
+function StatTile({ icon, value, label, color, isDark, textScale }: { icon: string; value: number; label: string; color: string; isDark: boolean; textScale: number }) {
+  return (
+    <View
+      style={{
+        flexGrow: 1, flexBasis: "46%", minWidth: 0, alignItems: "center", gap: 4,
+        backgroundColor: isDark ? "#0B352B" : "#FFFFFF",
+        borderWidth: 1, borderColor: isDark ? "#1D5243" : "#E2EFF6",
+        borderRadius: Radius.lg, paddingVertical: 12, paddingHorizontal: 8,
+      }}
+    >
+      <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: color + "1E", alignItems: "center", justifyContent: "center" }}>
+        <Feather name={icon as any} size={17} color={color} />
+      </View>
+      <Text style={{ fontSize: Math.round(19 * textScale), fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#0D1B2A", lineHeight: Math.round(22 * textScale) }}>
+        {value}
+      </Text>
+      <Text style={{ fontSize: Math.round(10.5 * textScale), lineHeight: Math.round(13 * textScale), fontFamily: "Inter_600SemiBold", color: isDark ? "#83ACA1" : "#64748B", textAlign: "center" }} numberOfLines={2}>
         {label}
       </Text>
     </View>
   );
 }
+
+// ── Quick action — big glove-friendly target (min height 76) ───────────────
+function QuickAction({ icon, label, sub, color, isDark, textScale, onPress }: { icon: string; label: string; sub: string; color: string; isDark: boolean; textScale: number; onPress: () => void }) {
+  return (
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={onPress}
+      style={{
+        flex: 1, minWidth: 0, minHeight: 84, flexDirection: "row", alignItems: "center", gap: 10,
+        backgroundColor: isDark ? "#0B352B" : "#FFFFFF",
+        borderWidth: 1.5, borderColor: color + "55",
+        borderRadius: Radius.lg, paddingVertical: 12, paddingHorizontal: 12,
+      }}
+    >
+      <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: color + "1E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <Feather name={icon as any} size={21} color={color} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: Math.round(14.5 * textScale), lineHeight: Math.round(18 * textScale), fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#0D1B2A" }} numberOfLines={2}>
+          {label}
+        </Text>
+        <Text style={{ fontSize: Math.round(10.5 * textScale), lineHeight: Math.round(14 * textScale), color: isDark ? "#83ACA1" : "#64748B", marginTop: 1 }} numberOfLines={2}>
+          {sub}
+        </Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+// ── Flashcard ids — the SAME id scheme StudyHub builds its deck with ───────
+// (components/study/StudyHub.tsx `buildFlashcards`, over the same source
+// arrays). StudyHub does not export its builder, so the ids are rebuilt
+// here from the identical sources and fed to the existing review store
+// (lib/studyStore.loadReviewMap + lib/flashcardReview.dueCardIds) — no new
+// storage, no new pipeline. Verified: 109 ids, all unique.
+const FLASHCARD_IDS: string[] = (() => {
+  const ids: string[] = [];
+  for (const t of STUDY_TOPICS) {
+    ids.push(`lesion:${t.id}:spo2`);
+    if (t.keyPoints.length > 0) ids.push(`lesion:${t.id}:key`);
+  }
+  for (const t of JCI_TOPICS) t.flashcards.forEach((_fc, i) => ids.push(`jci:${t.id}:${i}`));
+  for (const t of JCI_CHAPTER_TOPICS) t.flashcards.forEach((_fc, i) => ids.push(`chapter:${t.id}:${i}`));
+  for (const t of CLINICAL_TOPICS) {
+    if (t.keyPoints.length > 0) ids.push(`clinical:${t.id}:key`);
+  }
+  PEARLS.forEach((_pearl, i) => ids.push(`pearl:${i}`));
+  return ids;
+})();
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -179,6 +267,25 @@ export default function HomeScreen() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const inputRef = useRef<TextInput>(null);
+
+  // ── Flashcards due today — read-only from the existing review store ──
+  // Reloaded on every focus so the number stays true after the user rates
+  // cards in the Study hub and comes back.
+  const [dueCount, setDueCount] = useState<number | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      void loadReviewMap().then((map) => {
+        if (alive) setDueCount(dueCardIds(FLASHCARD_IDS, map, Date.now()).length);
+      });
+      return () => { alive = false; };
+    }, [])
+  );
+  // At the large / extra-large font scales the two-across dashboard rows
+  // stack full-width so no label can clip.
+  const stackRows = textScale > 1.2;
+  const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? null;
+  const latestProfile = profiles.length > 0 ? profiles[profiles.length - 1] : null;
 
   const bg         = isDark ? "#06231D" : "#F0F9FF";
   const card       = isDark ? "#0B352B" : "#FFFFFF";
@@ -284,8 +391,9 @@ export default function HomeScreen() {
     })));
 
     // Tools — every /tool/[id] route (SEARCH_TOOLS mirrors TOOL_META,
-    // including all 11 PCICU cardiac tools)
-    pushGroup("Tools", SEARCH_TOOLS.filter(
+    // including all 11 PCICU cardiac tools), plus full tab screens
+    // (SEARCH_SCREENS, e.g. Toxicology) in the same group.
+    const toolHits: SearchResult[] = SEARCH_TOOLS.filter(
       (t) => t.title.toLowerCase().includes(q) || t.subtitle.toLowerCase().includes(q) || (t.kw ?? "").includes(q)
     )
       .slice(0, 6)
@@ -299,7 +407,20 @@ export default function HomeScreen() {
         moduleColor: "#16A34A",
         routePath: "/tool/[id]",
         routeParams: { id: t.key },
-      })));
+      }));
+    const screenHits: SearchResult[] = SEARCH_SCREENS.filter(
+      (t) => t.title.toLowerCase().includes(q) || t.subtitle.toLowerCase().includes(q) || (t.kw ?? "").includes(q)
+    ).map((t) => ({
+      id: "screen-" + t.key,
+      label: t.title,
+      sublabel: t.subtitle,
+      color: t.color,
+      icon: t.icon,
+      module: "Tools",
+      moduleColor: "#16A34A",
+      routePath: t.routePath,
+    }));
+    pushGroup("Tools", [...screenHits, ...toolHits]);
 
     // Pathways — the 18 lesion post-op pathways by name; tapping opens the
     // Lesion Pathways tool deep-linked to that operation.
@@ -605,7 +726,7 @@ export default function HomeScreen() {
           {/* ── PATIENTS — saved weights, one-tap switch (Point 1) ── */}
           {profiles.length > 0 && (
             <>
-              <SectionHeader icon="users" label="MAREEZ — WAZAN BADLO" isDark={isDark} />
+              <SectionHeader icon="users" label="Patients — tap to switch" isDark={isDark} color={SemanticColors.personal} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
                 {profiles.map((p) => (
                   <TouchableOpacity
@@ -666,6 +787,28 @@ export default function HomeScreen() {
             <Feather name="chevron-right" size={22} color="#FFFFFF" />
           </TouchableOpacity>
 
+          {/* ── QUICK ACTIONS — big glove-friendly targets ── */}
+          <SectionHeader icon="zap" label="Quick actions" isDark={isDark} color={SemanticColors.warning} />
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: stackRows ? "column" : "row", gap: 10 }}>
+              <QuickAction icon="alert-triangle" label="Emergency" sub="Code Blue · PALS" color={SemanticColors.emergency} isDark={isDark} textScale={textScale} onPress={() => router.push("/(tabs)/emergency" as any)} />
+              <QuickAction icon="message-circle" label="Assistant" sub="Ask · dose verify" color={SemanticColors.assistant} isDark={isDark} textScale={textScale} onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "ai-assistant" } } as any)} />
+            </View>
+            <View style={{ flexDirection: stackRows ? "column" : "row", gap: 10 }}>
+              <QuickAction icon="file-text" label="Lab Scan" sub="Report reader" color={SemanticColors.labs} isDark={isDark} textScale={textScale} onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "lab-scan" } } as any)} />
+              <QuickAction icon="clipboard" label="Dose Chart" sub="One patient's sheet" color={SemanticColors.drugs} isDark={isDark} textScale={textScale} onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "dose-chart" } } as any)} />
+            </View>
+          </View>
+
+          {/* ── AT A GLANCE — counts read live from the data arrays ── */}
+          <SectionHeader icon="grid" label="At a glance" isDark={isDark} color={SemanticColors.labs} />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            <StatTile icon="book-open" value={DRUGS.length} label="Drugs" color={SemanticColors.drugs} isDark={isDark} textScale={textScale} />
+            <StatTile icon="activity" value={INFUSION_DRUGS.length} label="Infusions" color={SemanticColors.drugs} isDark={isDark} textScale={textScale} />
+            <StatTile icon="heart" value={LESIONS.length} label="Cardiac pathways" color={SemanticColors.cardiac} isDark={isDark} textScale={textScale} />
+            <StatTile icon="file-text" value={LAB_PANELS.length} label="Lab panels" color={SemanticColors.labs} isDark={isDark} textScale={textScale} />
+          </View>
+
           {/* ── APP UPDATE — only inside the Android wrapper when a newer
               wrapper exists; renders nothing in browsers ── */}
           <UpdateChecker isDark={isDark} textScale={textScale} />
@@ -673,6 +816,56 @@ export default function HomeScreen() {
           {/* ── WHAT'S NEW — one-time per release, dismissible ── */}
           <WhatsNewCard isDark={isDark} textScale={textScale} />
           <PearlCard isDark={isDark} textScale={textScale} />
+
+          {/* ── TODAY — personal cards, read-only from on-device data ── */}
+          <View style={{ marginTop: 18 }}>
+            <SectionHeader icon="calendar" label="Today on this device" isDark={isDark} color={SemanticColors.study} />
+            <View style={{ flexDirection: stackRows ? "column" : "row", gap: 10 }}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "study" } } as any)}
+                style={{
+                  flex: 1, minWidth: 0, minHeight: 76,
+                  backgroundColor: card, borderWidth: 1.5,
+                  borderColor: (dueCount !== null && dueCount > 0 ? SemanticColors.warning : SemanticColors.study) + "55",
+                  borderRadius: Radius.lg, padding: 12, gap: 4,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                  <Feather name="layers" size={15} color={dueCount !== null && dueCount > 0 ? SemanticColors.warning : SemanticColors.study} />
+                  <Text style={{ fontSize: Math.round(12 * textScale), fontFamily: "Inter_700Bold", color: tp }}>Flashcards due</Text>
+                </View>
+                <Text style={{ fontSize: Math.round(22 * textScale), fontFamily: "Inter_700Bold", color: tp, lineHeight: Math.round(26 * textScale) }}>
+                  {dueCount === null ? "—" : dueCount}
+                </Text>
+                <Text style={{ fontSize: Math.round(10.5 * textScale), lineHeight: Math.round(14 * textScale), color: tm }}>
+                  {dueCount === null ? "Loading…" : dueCount > 0 ? "Tap to review in Study hub" : "Nothing due — all scheduled ahead"}
+                </Text>
+              </TouchableOpacity>
+              <View
+                style={{
+                  flex: 1, minWidth: 0, minHeight: 76,
+                  backgroundColor: card, borderWidth: 1.5, borderColor: border,
+                  borderRadius: Radius.lg, padding: 12, gap: 4,
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                  <Feather name="users" size={15} color={SemanticColors.personal} />
+                  <Text style={{ fontSize: Math.round(12 * textScale), fontFamily: "Inter_700Bold", color: tp }}>Saved patients</Text>
+                </View>
+                <Text style={{ fontSize: Math.round(22 * textScale), fontFamily: "Inter_700Bold", color: tp, lineHeight: Math.round(26 * textScale) }}>
+                  {profiles.length}
+                </Text>
+                <Text style={{ fontSize: Math.round(10.5 * textScale), lineHeight: Math.round(14 * textScale), color: tm }}>
+                  {activeProfile
+                    ? `Active: ${activeProfile.name} · ${activeProfile.weightKg} kg`
+                    : latestProfile
+                      ? `Latest: ${latestProfile.name} · ${latestProfile.weightKg} kg`
+                      : "No profiles saved yet"}
+                </Text>
+              </View>
+            </View>
+          </View>
 
           {/* ── LAB SCAN — quick access straight into the report reader ── */}
           <TouchableOpacity
@@ -683,7 +876,7 @@ export default function HomeScreen() {
               alignItems: "center",
               gap: 12,
               backgroundColor: card,
-              borderColor: "#0D9488",
+              borderColor: SemanticColors.labs,
               borderWidth: 1.5,
               borderRadius: 16,
               paddingVertical: 14,
@@ -699,8 +892,8 @@ export default function HomeScreen() {
               style={StyleSheet.absoluteFill}
               pointerEvents="none"
             />
-            <View style={{ width: 46, height: 46, borderRadius: 13, backgroundColor: "#0D948818", alignItems: "center", justifyContent: "center" }}>
-              <Feather name="file-text" size={24} color="#0D9488" />
+            <View style={{ width: 46, height: 46, borderRadius: 13, backgroundColor: "#0891B218", alignItems: "center", justifyContent: "center" }}>
+              <Feather name="file-text" size={24} color={SemanticColors.labs} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: Math.round(16 * textScale), fontWeight: "800", color: tp }}>
@@ -710,13 +903,13 @@ export default function HomeScreen() {
                 Report photo / PDF scan · values confirm · flags, history &amp; trends
               </Text>
             </View>
-            <Feather name="chevron-right" size={22} color="#0D9488" />
+            <Feather name="chevron-right" size={22} color={SemanticColors.labs} />
           </TouchableOpacity>
 
           {/* ── CONDITIONS — tap a disease, get its medicines (no typing) ── */}
-          <SectionHeader icon="heart" label="CONDITIONS — TAP A DISEASE" isDark={isDark} />
+          <SectionHeader icon="heart" label="Conditions — tap a disease" isDark={isDark} color={SemanticColors.assistant} />
           <Text style={{ fontSize: 11.5, color: tm, marginBottom: 8 }}>
-            Bimari par tap karo — us ki dawaiyan upar search me khul jayengi.
+            Tap a condition — its medicines appear in the search above.
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 18 }}>
             {CONDITION_GROUPS.map((g) => (
@@ -750,7 +943,7 @@ export default function HomeScreen() {
           </View>
 
           {/* Quick strip — daily PICU drugs (P11) */}
-          <SectionHeader icon="zap" label="QUICK ACCESS — DAILY PICU DRUGS" isDark={isDark} />
+          <SectionHeader icon="zap" label="Quick access — daily PICU drugs" isDark={isDark} color={SemanticColors.drugs} />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -796,7 +989,7 @@ export default function HomeScreen() {
           {/* Recently used — from calculation history (extra batch) */}
           {recentDrugs.length > 0 && (
             <>
-              <SectionHeader icon="clock" label="RECENTLY USED" isDark={isDark} />
+              <SectionHeader icon="clock" label="Recently used" isDark={isDark} color={SemanticColors.personal} />
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -866,7 +1059,7 @@ export default function HomeScreen() {
             <View style={styles.mainButtonText}>
               <Text style={[styles.mainButtonTitle, { color: tp, fontSize: Math.round(20 * textScale) }]}>Dose Calculator</Text>
               <Text style={[styles.mainButtonDesc, { color: tm, fontSize: Math.round(13 * textScale), lineHeight: Math.round(18 * textScale) }]}>
-                Weight-based drug doses · 548 medications
+                {`Weight-based drug doses · ${DRUGS.length} medications`}
               </Text>
             </View>
             <Feather name="chevron-right" size={22} color={colors.tint} />
@@ -879,14 +1072,14 @@ export default function HomeScreen() {
             style={[
               styles.mainButton,
               {
-                backgroundColor: isDark ? "#0A2318" : "#FFFFFF",
-                borderColor: "#16A34A",
-                shadowColor: "#16A34A",
+                backgroundColor: card,
+                borderColor: SemanticColors.drugs,
+                shadowColor: SemanticColors.drugs,
               },
             ]}
           >
             <LinearGradient
-              colors={["#22C55E", "#15803D"]}
+              colors={["#14B8A6", "#0F766E"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.mainButtonIcon}
@@ -901,8 +1094,21 @@ export default function HomeScreen() {
                 GIR · BIG Score · Phoenix Sepsis · ICU Protocols
               </Text>
             </View>
-            <Feather name="chevron-right" size={22} color="#16A34A" />
+            <Feather name="chevron-right" size={22} color={SemanticColors.drugs} />
           </TouchableOpacity>
+
+          {/* ── SHARE — QR card (same ShareAppCard as the drawer) ── */}
+          <View>
+            <SectionHeader icon="share-2" label="Share PeadsCal" isDark={isDark} color={SemanticColors.labs} />
+            <View
+              style={{
+                backgroundColor: card, borderWidth: 1, borderColor: border,
+                borderRadius: Radius.lg, padding: 14,
+              }}
+            >
+              <ShareAppCard isDark={isDark} />
+            </View>
+          </View>
 
           <Text style={[styles.hint, { color: isDark ? "#3A5070" : "#B0C4D8" }]}>
             All other modules accessible via the menu ☰
@@ -1078,7 +1284,7 @@ const styles = StyleSheet.create({
   // Dashboard content
   content: {
     paddingHorizontal: 20,
-    paddingTop: 28,
+    paddingTop: 20,
     gap: 16,
   },
   mainButton: {

@@ -42,7 +42,7 @@ export const IE_RATIO = "1:2";
 export const VENT_REFERENCE = "Harriet Lane 24e · PALICC 2023 — as cited in the Ventilator & ABG module";
 export const VENT_DISCLAIMER = "Starting point only — clinician adjusts per blood gas.";
 export const VENT_DEAD_SPACE_NOTE =
-  "Dead space: circuit aur HME ka dead space har breath ka hissa ban jata he — chhote bachon me is ka asar sab se zyada hota he. Sab se chhota suitable HME istemal karein, aur settings ke baad blood gas dobara check karein.";
+  "Dead space: the circuit and HME dead space becomes part of every breath — its effect is greatest in small children. Use the smallest suitable HME, and re-check a blood gas after changing settings.";
 
 export interface VentStarterResult {
   band: VentBand;

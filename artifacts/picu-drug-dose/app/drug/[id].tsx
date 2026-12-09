@@ -423,7 +423,7 @@ export default function DrugDetailScreen() {
           >
             <Feather name="alert-triangle" size={15} color="#D97706" />
             <Text style={{ flex: 1, fontSize: 12.5, fontFamily: "Inter_600SemiBold", color: isDark ? "#FCD34D" : "#92400E", lineHeight: 17 }}>
-              Milta-julta naam (LASA): {lasaOther.name} — ghalti se wo na de dein. Us ki page dekhne ke liye tap karein.
+              Look-alike name (LASA): {lasaOther.name} — do not give that one by mistake. Tap to open its page.
             </Text>
           </Pressable>
         )}
@@ -431,13 +431,13 @@ export default function DrugDetailScreen() {
           <View style={[styles.card, { backgroundColor: isDark ? "#0B352B" : "#FFFFFF", borderWidth: 1.5, borderColor: "#DC2626", alignItems: "center", padding: 18 }]}>
             <Feather name="lock" size={22} color="#DC2626" />
             <Text style={{ fontFamily: "Inter_700Bold", fontSize: 15, color: isDark ? "#FFFFFF" : "#0D1B2A", marginTop: 8, textAlign: "center" }}>
-              HIGH ALERT — dose chhupi hui he
+              HIGH ALERT — dose hidden
             </Text>
             <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: isDark ? "#A8B8DC" : "#4A5568", marginTop: 6, textAlign: "center", lineHeight: 18 }}>
-              Pehle mareez aur wazan dobara confirm karein — abhi ka wazan: {weight} kg
+              First re-confirm the patient and the weight — current weight: {weight} kg
             </Text>
             <Pressable onPress={() => setDoseRevealed(true)} style={{ backgroundColor: "#DC2626", borderRadius: 10, paddingHorizontal: 18, paddingVertical: 11, marginTop: 12 }}>
-              <Text style={{ color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: 13.5 }}>Wazan confirm he — dose dikhao</Text>
+              <Text style={{ color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: 13.5 }}>Weight confirmed — show the dose</Text>
             </Pressable>
           </View>
         ) : (

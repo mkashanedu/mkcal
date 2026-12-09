@@ -25,14 +25,23 @@
  *         ONLY from `entries` / `localVerdict`; the prompt requires the
  *         fixed refusal sentence when the data does not cover the
  *         question, and forbids inventing any dose or number.
+ *   { task: "general", question: string }
+ *       → { ok: true, text, model } — v14 general-knowledge answer for
+ *         a question the app's data does not cover. The prompt forbids
+ *         doses and per-kg quantities outright (doses only ever come
+ *         from the app's verified data); the client labels the answer
+ *         as general knowledge and screens it for dose patterns.
  *   { task: "handover", notes: string }
  *       → { ok: true, fields: { <stich key>: string }, model } — the raw
  *         notes re-arranged into the app's STICH handover fields. Values
  *         are copied from the notes only; absent fields come back "".
- *   { task: "vial", image: string (data URL) }
- *       → { ok: true, drugName, concentrationText, model } — the drug
- *         name and concentration read off a vial / ampoule / syringe
- *         label photo. The image is used for this one call only and is
+ *   { task: "vial", image: string (data URL), focus?: "name" }
+ *       → { ok: true, drugName, concentrationText, allText, model } —
+ *         the drug name and concentration read off a vial / ampoule /
+ *         syringe label photo, plus every legible word on the label
+ *         (allText, prompt v2) so the app can locally match a name the
+ *         reader missed. focus:"name" asks for a name-focused re-read.
+ *         The image is used for this one call only and is
  *         never stored; the app compares the reading against its own
  *         formulary and the nurse confirms it before anything is
  *         accepted. Shares the same daily free quota as Lab Scan.
@@ -79,7 +88,7 @@ const MAX_TEXT_CHARS = 12_000; // one reply / one field, sanitised cap
 const MAX_ITEMS = 40; // explain items
 const MAX_ENTRIES = 5; // chat grounding entries
 
-const REFUSAL = "Ye maloomat app ke data me mojood nahi — formulary me check karein.";
+const REFUSAL = "This information is not in the app's data — please check the formulary.";
 
 const STICH_KEYS = [
   "patient",
@@ -169,7 +178,7 @@ function buildPrompt(body) {
       indications: (Array.isArray(e && e.indications) ? e.indications : []).slice(0, 8).map((s) => str(s, 160)).filter(Boolean),
       doses: (Array.isArray(e && e.doses) ? e.doses : []).slice(0, 8).map((s) => str(s, 400)).filter(Boolean),
       warnings: (Array.isArray(e && e.warnings) ? e.warnings : []).slice(0, 6).map((s) => str(s, 240)).filter(Boolean),
-      notes: str(e && e.notes, 600),
+      notes: str(e && e.notes, 2000),
       reference: str(e && e.reference, 120),
     }));
     const localVerdict = str(body.localVerdict, 1200).trim();
@@ -205,6 +214,30 @@ function buildPrompt(body) {
     return { prompt, jsonMode: false };
   }
 
+  if (task === "general") {
+    // v14: general-knowledge answers for questions the app's own data
+    // does not cover. The client labels these answers clearly as
+    // "general knowledge — not app-verified" and records the question
+    // in the on-device gap list for the verify-and-add pipeline.
+    // DOSES ARE STILL FORBIDDEN here: any dose must come from the
+    // app's verified data, never from the model's memory. The client
+    // additionally screens the reply for dose patterns and discards
+    // the answer if one appears.
+    const question = str(body.question, 1000).trim();
+    if (!question) return null;
+    const prompt = [
+      "You are the PeadsCal Assistant inside a paediatric ICU reference app. The app's own verified data does NOT cover this question, so you answer from general medical and nursing knowledge.",
+      `Question: ${question}`,
+      "Rules — follow them exactly:",
+      "- Answer the question briefly and clearly, in simple language, matching the question's language (English or Roman Urdu). A few lines at most.",
+      "- NEVER state a drug dose, dose range, infusion rate or any per-kg quantity. If the question asks for a dose or a dosing number, reply that doses must be checked in the app's formulary and drug pages — do not provide the number yourself.",
+      "- General physiology, definitions, concepts, procedures and exam knowledge are fine. No patient-specific advice; speak in general terms.",
+      "- Do not invent references or quote guideline numbers you are unsure of; keep to well-established knowledge.",
+      "- Do not add disclaimers; the app labels this answer itself.",
+    ].join("\n");
+    return { prompt, jsonMode: false };
+  }
+
   if (task === "handover") {
     const notes = str(body.notes, 6000).trim();
     if (!notes) return null;
@@ -235,11 +268,28 @@ function buildPrompt(body) {
   if (task === "vial") {
     const img = splitDataUrl(body.image);
     if (!img || !img.data) return null;
+    // Prompt v2 (v14): also returns "allText" — every legible word on the
+    // label — so when the name field itself comes back empty (small or
+    // curved print, while the big concentration digits read fine), the
+    // app can match the label text against its own drug list locally and
+    // SUGGEST a name for the nurse to confirm. The no-guess rule is
+    // unchanged: the model still returns "" rather than completing a
+    // name from memory, and a human always confirms before comparison.
+    // A second pass may arrive with focus:"name" — the first pass read
+    // the concentration but not the name; the prompt then asks the model
+    // to look specifically for the medicine name (generic or brand).
+    const focusName = body.focus === "name";
     const prompt = [
       "You read a photograph of a medicine vial, ampoule or syringe label.",
-      'Return ONLY a JSON object with exactly these keys: "drugName", "concentrationText".',
-      "- drugName: the medicine name printed on the label, exactly as printed.",
+      'Return ONLY a JSON object with exactly these keys: "drugName", "concentrationText", "allText".',
+      "- drugName: the medicine name printed on the label, exactly as printed (generic name if shown, otherwise the brand name as printed).",
       '- concentrationText: the concentration or strength exactly as printed on the label (for example "1 mg/mL", "10 mg/2 mL", "100 units/mL").',
+      "- allText: every word and number you can read anywhere on the label, in reading order, separated by spaces. Include small print if legible.",
+      ...(focusName
+        ? [
+            "- A previous reading found the concentration but NOT the medicine name. Look specifically for the medicine name — check the whole label, including smaller print, text curved around the vial, and any brand name.",
+          ]
+        : []),
       '- If a field is not clearly legible in the photo, return "" for it. Never guess, never complete a name from memory.',
       "No extra keys, no commentary, JSON only.",
     ].join("\n");
@@ -363,7 +413,7 @@ exports.handler = async (event) => {
     } catch {
       return json(502, { error: "AI service returned unreadable output." });
     }
-    // Sanitise: the two known keys only, strings only, length-capped.
+    // Sanitise: the known keys only, strings only, length-capped.
     // An illegible label comes back as empty strings — the app then
     // lands on manual entry, never on a guessed value.
     return json(200, {
@@ -372,6 +422,7 @@ exports.handler = async (event) => {
       drugName: parsed && typeof parsed.drugName === "string" ? parsed.drugName.slice(0, 80) : "",
       concentrationText:
         parsed && typeof parsed.concentrationText === "string" ? parsed.concentrationText.slice(0, 60) : "",
+      allText: parsed && typeof parsed.allText === "string" ? parsed.allText.slice(0, 800) : "",
       model: servedModel || undefined,
     });
   }

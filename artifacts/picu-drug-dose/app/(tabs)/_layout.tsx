@@ -8,6 +8,7 @@ import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 
 import Colors from "@/constants/colors";
+import { AssistantFab } from "@/components/ai/AssistantFab";
 
 const C = Colors.light;
 
@@ -29,10 +30,6 @@ function NativeTabLayout() {
       <NativeTabs.Trigger name="tools">
         <Icon sf={{ default: "stethoscope", selected: "stethoscope" }} />
         <Label>Tools</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="calcs">
-        <Icon sf={{ default: "flask", selected: "flask.fill" }} />
-        <Label>Protocols</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="formulary">
         <Icon sf={{ default: "cross.vial", selected: "cross.vial.fill" }} />
@@ -145,6 +142,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="calcs"
         options={{
+          href: null,
           title: "Protocols",
           tabBarIcon: ({ color }) =>
             isIOS ? (
@@ -209,8 +207,10 @@ function ClassicTabLayout() {
 }
 
 export default function TabLayout() {
-  if (isLiquidGlassAvailable()) {
-    return <NativeTabLayout />;
-  }
-  return <ClassicTabLayout />;
+  return (
+    <View style={{ flex: 1 }}>
+      {isLiquidGlassAvailable() ? <NativeTabLayout /> : <ClassicTabLayout />}
+      <AssistantFab />
+    </View>
+  );
 }

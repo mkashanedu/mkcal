@@ -61,7 +61,7 @@ const NAV_GROUPS: { title: string; icon: string; items: NavItem[] }[] = [
     items: [
       { label: "Drug Calculator", icon: "sliders", route: "/calculator", color: "#0D9488", description: "548 drugs — Harriet Lane & Nelson's" },
       { label: "Drug Infusions", icon: "activity", route: "/infusion", color: "#7C3AED", description: "IV drip & infusion calculator" },
-      { label: "Electrolytes & Protocols", icon: "zap", route: "/calcs", color: "#14B8A6", description: "K⁺ / Na⁺ correction, ABG & more" },
+      { label: "Study & Learning", icon: "book-open", route: "/tool/study", color: "#7C3AED", description: "Illustrated topics · flashcards · MCQs" },
     ],
   },
   {
@@ -69,9 +69,10 @@ const NAV_GROUPS: { title: string; icon: string; items: NavItem[] }[] = [
     icon: "book-open",
     items: [
       { label: "Formulary", icon: "book-open", route: "/formulary", color: "#0D9488", description: "Tablets, syrups, nebulisers & IV" },
-      { label: "Toxicology & Antidotes", icon: "shield", route: "/toxicology", color: "#991B1B", description: "16 antidotes with weight-based dosing" },
-      { label: "Tools & Protocols", icon: "tool", route: "/tools", color: "#16A34A", description: "Ventilator · BIG · Phoenix Sepsis · GCS" },
+      { label: "Toxicology & Antidotes", icon: "shield", route: "/toxicology", color: "#991B1B", description: "35 antidotes with weight-based dosing" },
+      { label: "Tools & Hubs", icon: "tool", route: "/tools", color: "#16A34A", description: "Every tool in its own hub · Ventilator · Scores · Safety" },
       { label: "Y-Site Compatibility", icon: "git-merge", route: "/ysite", color: "#0F7668", description: "Can 2 IV drugs share one line?" },
+      { label: "Patient Safety — JCI IPSG", icon: "shield", route: "/tool/patient-safety", color: "#059669", description: "IPSG 8th edition · 5 goals · falls (AOP.02.00)" },
     ],
   },
   {
@@ -96,8 +97,8 @@ function DrawerSectionLabel({ icon, label, color }: { icon: string; label: strin
 
 const TEXT_SIZE_OPTIONS: { key: TextSize; label: string }[] = [
   { key: "medium", label: "Normal" },
-  { key: "large",  label: "Bara" },
-  { key: "xlarge", label: "Bohat Bara" },
+  { key: "large",  label: "Large" },
+  { key: "xlarge", label: "Extra Large" },
 ];
 
 // ── Drawer Row helpers ────────────────────────────────────────────────────────
@@ -448,9 +449,9 @@ export function AppDrawer() {
 
               {/* ── Patient profiles (Point 1) ── */}
               <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
-                <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: isDark ? "#FFFFFF" : "#0D1B2A" }}>Mareez (Patients)</Text>
+                <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: isDark ? "#FFFFFF" : "#0D1B2A" }}>Patients</Text>
                 <Text style={{ fontSize: 11.5, color: textMuted, fontFamily: "Inter_400Regular", marginTop: 2 }}>
-                  Har bed ka wazan save karein — ek tap par mareez badal jata he. Abhi: {weight} kg
+                  Save the weight for each bed — one tap switches the patient. Current: {weight} kg
                 </Text>
                 {profiles.map((p) => (
                   <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 }}>
@@ -466,7 +467,7 @@ export function AppDrawer() {
                   <TextInput
                     value={profileName}
                     onChangeText={setProfileName}
-                    placeholder="Bed / naam likho (Bed 4)"
+                    placeholder="Bed / name (e.g. Bed 4)"
                     placeholderTextColor={textMuted}
                     style={{ flex: 1, borderWidth: 1, borderColor: border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13, color: isDark ? "#FFFFFF" : "#0D1B2A", fontFamily: "Inter_400Regular" }}
                   />
@@ -630,7 +631,7 @@ export function AppDrawer() {
             </View>
             <View style={styles.navText}>
               <Text style={[styles.navLabel, { color: textPrimary }]}>Share PeadsCal</Text>
-              <Text style={[styles.navDesc, { color: textMuted }]}>QR code · colleagues ke liye app ka link</Text>
+              <Text style={[styles.navDesc, { color: textMuted }]}>QR code · the app link for colleagues</Text>
             </View>
             <Feather name={shareOpen ? "chevron-up" : "chevron-down"} size={15} color={isDark ? "#52796D" : "#CBD5E0"} />
           </TouchableOpacity>

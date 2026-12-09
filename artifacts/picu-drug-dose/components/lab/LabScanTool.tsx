@@ -14,7 +14,7 @@
  * be entered/displayed in either unit system; photos pass a client-side
  * blur/brightness check before upload; the lab can override ranges
  * (settings, marked "Custom lab range"); and the tool's own UI labels
- * switch between English and Roman Urdu. Manual mode is fully
+ * are in English only. Manual mode is fully
  * self-contained and works offline.
  *
  * Privacy: before any photo is sent, the clinician must pass a "hide
@@ -45,7 +45,7 @@ import { lt } from "@/lib/labI18n";
 import {
   CustomRanges, LabHistoryEntry, LabLang, PanelNotes, clearHistory, deleteHistoryEntry, getCustomRange,
   loadCustomRanges, loadHistory, loadLabLang, loadPanelNotes, saveCustomRanges, saveHistoryEntry,
-  saveLabLang, savePanelNotes,
+  savePanelNotes,
 } from "@/lib/labStore";
 import { useWeight } from "@/context/WeightContext";
 import { drugHints } from "@/lib/labDrugHints";
@@ -273,8 +273,8 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
   const [reminders, setReminders] = useState<LabReminder[]>([]);
   const [reminderMsg, setReminderMsg] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
-  // AI tashreeh (plain-language explanation) state — results screen only
-  const [aiLang, setAiLang] = useState<"en" | "ur">("en");
+  // AI explanation (plain-language explanation) state — results screen only
+  const [aiLang, setAiLang] = useState<"en">("en");
   const [aiText, setAiText] = useState<string | null>(null);
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
@@ -286,7 +286,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
   useEffect(() => {
     loadHistory().then(setHistory).catch(() => {});
     loadCustomRanges().then(setCustoms).catch(() => {});
-    loadLabLang().then(setLang).catch(() => {});
+    loadLabLang().then(() => setLang("en")).catch(() => {}); // English only — any saved language preference is ignored
     loadQueue().then(setPending).catch(() => {});
     loadPanelNotes().then(setUnitNotes).catch(() => {});
     loadReminders().then(setReminders).catch(() => {});
@@ -309,11 +309,6 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     }
   }, [screen.kind, speaking]);
   useEffect(() => () => stopSpeaking(), []);
-
-  const changeLang = (l: LabLang) => {
-    setLang(l);
-    saveLabLang(l).catch(() => {});
-  };
 
   const flagLabel = (f: Flag): string => {
     if (lang === "en") return f === "none" ? "NO REF" : FLAG_LABEL[f];
@@ -861,10 +856,6 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
             <View style={{ flex: 1 }}>
               <CTitle isDark={isDark} color={ACCENT}>{lt(lang, "toolTitle")}</CTitle>
             </View>
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              <CChip isDark={isDark} label="EN" color={ACCENT} selected={lang === "en"} onPress={() => changeLang("en")} />
-              <CChip isDark={isDark} label="Roman Urdu" color={ACCENT} selected={lang === "ur"} onPress={() => changeLang("ur")} />
-            </View>
           </View>
           <Text style={{ fontSize: Math.round(12.5 * ts), lineHeight: Math.round(18 * ts), color: p.tm }}>
             {lt(lang, "toolIntro")}
@@ -1382,7 +1373,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
   const actions = criticalActions(panel.id, flags, notes, numericVals);
   const hints = drugHints(panel.id, flags);
 
-  // ── AI tashreeh: plain-language explanation of THIS result ──────────────
+  // ── AI explanation: plain-language explanation of THIS result ──────────
   // Only the confirmed values, their flags and the app's own ranges/notes
   // are sent. The reply must pass the numeric guard — every number in it
   // has to exist in the data sent — or it is discarded and the built-in
@@ -1409,13 +1400,13 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
       setAiText(r.text);
     } else if (r.status === "quota") {
       setAiText(null);
-      setAiNote("Aaj ke muft AI jawab khatam ho gaye hein — upar di gayi app ki interpretation hi dekhein. Lab settings me apni Gemini key lagayein to aap ki apni limit chalegi.");
+      setAiNote("Today's free AI answers are finished — please read the app's interpretation above. Add your own Gemini key in Lab settings to use your own limit.");
     } else if (r.status === "bad-key") {
       setAiText(null);
-      setAiNote("Aap ki lagayi hui Gemini key kaam nahi kar rahi — Lab settings me check karein. Upar wali interpretation hi final he.");
+      setAiNote("Your Gemini key is not working — check it in Lab settings. The interpretation above is final.");
     } else {
       setAiText(null);
-      setAiNote("AI tashreeh abhi nahi mil saki — upar di gayi app ki interpretation hi final he.");
+      setAiNote("The AI explanation could not be obtained just now — the app's interpretation above is final.");
     }
   };
   const hasCritical = Object.values(flags).some((f) => f === "critical-low" || f === "critical-high");
@@ -1579,14 +1570,13 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
       )}
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark} color="#7C3AED">🗣 Asaan alfaaz me samjhao — AI tashreeh</CTitle>
+        <CTitle isDark={isDark} color="#7C3AED">🗣 Explain in simple words — AI explanation</CTitle>
         <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, lineHeight: Math.round(17 * ts), marginBottom: 10 }}>
-          AI inhi results ko asaan alfaaz me samjhata he — koi naya number nahi bana sakta; jo number data me nahi,
-          wo jawab reject ho jata he aur app ki apni interpretation hi rehti he.
+          The AI explains these results in simple words — it cannot invent a new number; any reply containing a
+          number that is not in the data is rejected, and the app's own interpretation above remains.
         </Text>
         <View style={{ flexDirection: "row", gap: 6, marginBottom: 10 }}>
           <CChip isDark={isDark} label="English" color="#7C3AED" selected={aiLang === "en"} onPress={() => { setAiLang("en"); setAiText(null); }} />
-          <CChip isDark={isDark} label="Roman Urdu" color="#7C3AED" selected={aiLang === "ur"} onPress={() => { setAiLang("ur"); setAiText(null); }} />
         </View>
         <TouchableOpacity
           onPress={runExplain}
@@ -1600,12 +1590,12 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
         >
           <Feather name="message-square" size={16} color="#FFF" />
           <Text style={{ fontSize: Math.round(13.5 * ts), fontWeight: "800", color: "#FFF" }}>
-            {aiBusy ? "Samjha raha he…" : "Asaan alfaaz me samjhao"}
+            {aiBusy ? "Explaining…" : "Explain in simple words"}
           </Text>
         </TouchableOpacity>
         {!online ? (
           <Text style={{ fontSize: Math.round(11.5 * ts), color: "#D97706", marginTop: 8 }}>
-            Internet chahiye — AI tashreeh ke liye net lazmi he. Upar wali interpretation offline bhi mukammal he.
+            Internet is required — the AI explanation needs a connection. The interpretation above is complete offline as well.
           </Text>
         ) : null}
         {aiText ? (

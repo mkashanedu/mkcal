@@ -69,7 +69,7 @@ export const PEWS_O2_OPTIONS: { score: number; label: string }[] = [
   { score: 0, label: "Room air — no oxygen" },
   { score: 1, label: "FiO₂ 30% — ya ~3 L/min oxygen" },
   { score: 2, label: "FiO₂ 40% — ya ~6 L/min oxygen" },
-  { score: 3, label: "FiO₂ 50% ya zyada — ya ~8 L/min oxygen" },
+  { score: 3, label: "FiO₂ 50% or more — or ~8 L/min oxygen" },
 ];
 
 /** Cardiovascular contribution of the heart rate alone (Brighton chart). */
@@ -145,20 +145,20 @@ export function scorePews(input: PewsInput): PewsResult {
     band = "red";
     actions = [
       "Urgent medical review — doctor ko foran batayein / rapid response team ko bulayein.",
-      "Continuous monitoring rakhein; higher level of care par transfer ki tayyari karein.",
+      "Keep continuous monitoring; prepare for transfer to a higher level of care.",
     ];
     if (anyCategory3 && total < 5) {
-      actions.unshift("Kisi ek category me 3 — ye akela hi urgent review ka sabab he.");
+      actions.unshift("A score of 3 in any single category — this alone warrants urgent review.");
     }
   } else if (total >= 3) {
     band = "amber";
     actions =
       total >= 4
-        ? ["Doctor ko inform karein.", "Monitoring barhayein aur bar bar reassess karein."]
-        : ["Nurse in charge ko inform karein.", "Bachay ko review karein aur observations ki frequency barhayein."];
+        ? ["Inform the doctor.", "Increase monitoring and reassess frequently."]
+        : ["Inform the nurse in charge.", "Review the child and increase the frequency of observations."];
   } else {
     band = "green";
-    actions = ["Routine observations jari rakhein."];
+    actions = ["Continue routine observations."];
   }
 
   return { behaviour, cardiovascular, respiratory, extras, total, anyCategory3, band, actions };

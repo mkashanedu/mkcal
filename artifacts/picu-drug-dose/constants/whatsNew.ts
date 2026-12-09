@@ -5,22 +5,30 @@
  * version key. The Home card (components/WhatsNewCard.tsx) shows the top
  * entry once per version: the seen version is persisted on-device and the
  * card stays dismissed until the version key changes. Keep points short —
- * five lines maximum, plain words.
+ * five lines maximum, plain words. English only (v14 UI rule).
  */
 export interface WhatsNewEntry {
   /** version key — must match the release (service-worker cache name suffix) */
   version: string;
   title: string;
-  titleUr: string;
   points: string[];
-  pointsUr: string[];
 }
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "v14",
+    title: "What's New in PeadsCal",
+    points: [
+      "Reorganised: every tool now lives in its own hub — Drugs & Doses, Ventilation & ABG, Scores, Study & Learning, Patient Safety — nothing mixed, at most 2 taps away.",
+      "Assistant v2: answers from ALL app data (drugs, infusions, lesion pathways, lab ranges), a floating Assistant button on every main screen, and a gap list that saves unanswered questions for verify-and-add.",
+      "New Study & Learning hub (illustrated ASD / VSD / TOF topics, flashcards, practice MCQs) and a Patient Safety hub — JCI IPSG 8th edition, 5 goals, plus falls prevention (AOP.02.00).",
+      "Fluid Balance improved: NG aspirate output, live urine mL/kg/hr, edit any entry, shareable shift summary. Vial Photo Check reads labels more reliably.",
+      "The whole app is now in English; keyboard types are fixed throughout (text fields open the normal keyboard).",
+    ],
+  },
+  {
     version: "v13",
     title: "What's New in PeadsCal",
-    titleUr: "PeadsCal me naya kya he",
     points: [
       "NEW — PeadsCal Assistant (Tools): grounded AI chat + Dose Verify, an AI explanation on Lab Scan results and AI tidying in STICH Handover — answers only from the app's verified data.",
       "New tools: Patient Dose Chart, Syringe Timer, Vent Starter Card, Brighton PEWS and Quiz Mode — all built on the app's own data, all working offline.",
@@ -28,31 +36,16 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       "Data Backup in Settings: patient profiles + lab history in one export/import file, plus My Notes and a Ward Handover Summary.",
       "A daily Roz ka Pearl on Home, Share on every drug page, your own Gemini key option — and in-app app updates. Everything is still completely free.",
     ],
-    pointsUr: [
-      "NAYA — PeadsCal Assistant (Tools): grounded AI chat + Dose Verify, Lab Scan results par AI tashreeh aur STICH Handover me AI tartib — jawab sirf app ke verified data se.",
-      "Naye tools: Patient Dose Chart, Syringe Timer, Vent Starter Card, Brighton PEWS aur Quiz Mode — sab app ke apne data se, offline bhi chalte hein.",
-      "Vial Photo Check: vial ki photo se naam + concentration parh kar formulary se muqabla — confirm aap khud karte hein, bina confirm kuch qabool nahi hota.",
-      "Data Backup (Settings): patient profiles + lab history ek file me export/import; sath me My Notes aur Ward Handover Summary.",
-      "Home par Roz ka Pearl, har drug page par Share, apni Gemini key ki option — aur APK ke andar hi app update. Sab kuch abhi bhi bilkul muft he.",
-    ],
   },
   {
     version: "v10",
     title: "What's New in PeadsCal",
-    titleUr: "PeadsCal me naya kya he",
     points: [
       "NEW — Lab Scan: photograph or PDF-scan any lab report, check every value, and get age-band flags with interpretation (newborn to adult).",
       "Lab history with trends, plus derived calculations — corrected calcium & sodium, osmolar gap, A–a gradient, eGFR.",
       "X-Ray and ECG guided checks — structured support for your own reading.",
-      "Scans queue offline and send when you reconnect; your lab's own ranges and a Roman Urdu toggle are in Lab settings.",
+      "Scans queue offline and send when you reconnect; your lab's own ranges are in Lab settings.",
       "Design polish across Home, Tools and calculators.",
-    ],
-    pointsUr: [
-      "NAYA — Lab Scan: kisi bhi lab report ki photo ya PDF scan karein, har value check karein, age band ke hisab se flags aur interpretation payein (newborn se adult tak).",
-      "Lab history trends ke sath, aur derived calculations — corrected calcium aur sodium, osmolar gap, A–a gradient, eGFR.",
-      "X-Ray aur ECG guided checks — aap ki apni reading ke liye structured support.",
-      "Offline hon to scans queue ho jate hain aur reconnect par khud chale jate hain; apni lab ki ranges aur Roman Urdu toggle Lab settings me he.",
-      "Home, Tools aur calculators me design polish.",
     ],
   },
 ];

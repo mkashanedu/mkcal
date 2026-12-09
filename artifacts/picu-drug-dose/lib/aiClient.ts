@@ -46,7 +46,7 @@ export async function clearUserGeminiKey(): Promise<void> {
 }
 
 // ─── AI calls ────────────────────────────────────────────────────────────────
-export type AiTask = "ping" | "explain" | "chat" | "handover" | "vial";
+export type AiTask = "ping" | "explain" | "chat" | "handover" | "vial" | "general";
 
 export type AiResult =
   | {
@@ -55,6 +55,7 @@ export type AiResult =
       fields?: Record<string, string>;
       drugName?: string;
       concentrationText?: string;
+      allText?: string;
       model?: string;
     }
   | { status: "quota" }
@@ -67,6 +68,7 @@ interface AiResponseBody {
   fields?: Record<string, string>;
   drugName?: string;
   concentrationText?: string;
+  allText?: string;
   model?: string;
   error?: string;
   code?: string;
@@ -99,6 +101,7 @@ async function postOnce(
       fields: body.fields,
       drugName: body.drugName,
       concentrationText: body.concentrationText,
+      allText: body.allText,
       model: body.model,
     };
   } catch {
@@ -128,10 +131,10 @@ export async function callAi(task: AiTask, payload: Record<string, unknown>): Pr
  * ward connection would double the wait and the quota use; the screen
  * offers a manual "try again" instead.
  */
-export async function callAiVial(imageDataUrl: string): Promise<AiResult> {
+export async function callAiVial(imageDataUrl: string, focus?: "name"): Promise<AiResult> {
   if (browserOffline()) return { status: "failed" };
   const userKey = await loadUserGeminiKey().catch(() => "");
-  return postOnce("vial", { image: imageDataUrl }, userKey, 120_000);
+  return postOnce("vial", focus ? { image: imageDataUrl, focus } : { image: imageDataUrl }, userKey, 120_000);
 }
 
 // ─── Numeric guard ───────────────────────────────────────────────────────────
@@ -179,6 +182,9 @@ export interface ChatMessage {
   ts: number;
   /** reference line shown under a grounded answer, when any */
   reference?: string;
+  /** v14: answer came from the AI's general knowledge, NOT app data —
+   * the UI must label it as such */
+  general?: boolean;
   /** the user tapped Report on this AI message (Play policy affordance) */
   reported?: boolean;
 }

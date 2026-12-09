@@ -495,6 +495,10 @@ export const SYMPTOM_HINTS: Record<string, string[]> = {
   dehydration: ["ringer", "saline"],
   bleeding: ["tranexamic", "vitamin k", "octreotide"],
   khoon: ["tranexamic", "vitamin k"],
+  poisoning: ["naloxone", "acetylcysteine", "flumazenil", "atropine", "methylene blue", "pyridoxine", "hydroxocobalamin", "thiosulfate", "protamine"],
+  overdose: ["naloxone", "acetylcysteine", "flumazenil", "atropine", "methylene blue", "pyridoxine", "hydroxocobalamin", "thiosulfate", "protamine"],
+  antidote: ["naloxone", "acetylcysteine", "flumazenil", "atropine", "methylene blue", "pyridoxine", "hydroxocobalamin", "thiosulfate", "protamine"],
+  toxin: ["naloxone", "acetylcysteine", "flumazenil", "atropine", "methylene blue"],
 };
 
 /** All hint targets a query expands to (whole query + each token). */

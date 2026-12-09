@@ -5,7 +5,7 @@
  * was read), this compares the drug + concentration against what the
  * app itself knows: the formulary entry's formulations and the
  * infusion data's vial label / standard concentrations. It never
- * accepts anything on its own — it only reports "match" or "farq he"
+ * accepts anything on its own — it only reports "match" or a mismatch
  * so the nurse makes the final call.
  */
 import type { Drug } from "../constants/drugs";
@@ -70,14 +70,14 @@ export type VialVerdict =
  */
 export function compareVial(readConcentration: string, known: VialKnownInfo | null): VialVerdict {
   if (!known) {
-    return { kind: "mismatch", known: null, reason: "Ye drug app ke formulary me nahi mila — label dobara dekhein." };
+    return { kind: "mismatch", known: null, reason: "This drug was not found in the app's formulary — check the label again." };
   }
   const readTokens = concentrationTokens(readConcentration);
   if (readTokens.length === 0) {
     return {
       kind: "mismatch",
       known,
-      reason: "Parhi gayi concentration samajh nahi aayi — label dobara dekhein aur concentration khud likh kar check karein.",
+      reason: "The concentration could not be understood — check the label again and type the concentration yourself to check it.",
     };
   }
   const hayTokens = new Set(known.haystack.flatMap((h) => concentrationTokens(h)));
@@ -86,6 +86,6 @@ export function compareVial(readConcentration: string, known: VialKnownInfo | nu
   return {
     kind: "mismatch",
     known,
-    reason: "Farq he — label dobara dekhein. App ko is drug ki ye concentration maloom nahi.",
+    reason: "Mismatch — check the label again. The app does not know this concentration for this drug.",
   };
 }

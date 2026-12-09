@@ -167,6 +167,7 @@ export function DrainTracker({ isDark }: { isDark: boolean }) {
           }}
           value={timeInput}
           onChangeText={setTimeInput}
+          keyboardType="numbers-and-punctuation"
           placeholder="e.g. 14:30"
           placeholderTextColor={p.tm}
           autoCapitalize="none"

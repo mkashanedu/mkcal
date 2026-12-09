@@ -194,9 +194,16 @@ export function CScreenHead({ isDark, color, kicker, children }: {
   );
 }
 
-/** Numeric text input in the app's inline input style. */
-export function CInput({ isDark, value, onChange, placeholder }: {
+/**
+ * Text input in the app's inline input style.
+ * `keyboard` defaults to "decimal-pad" (most CInput fields are numeric —
+ * weights, doses, volumes). TEXT fields (names, titles, searches) MUST
+ * pass keyboard="default" — before v14 every field inherited the number
+ * pad, which is the bug Kashan reported.
+ */
+export function CInput({ isDark, value, onChange, placeholder, keyboard = "decimal-pad" }: {
   isDark: boolean; value: string; onChange: (t: string) => void; placeholder?: string;
+  keyboard?: "default" | "decimal-pad" | "number-pad" | "numbers-and-punctuation";
 }) {
   const ts = useTs();
   const p = palette(isDark);
@@ -209,7 +216,7 @@ export function CInput({ isDark, value, onChange, placeholder }: {
       }}
       value={value}
       onChangeText={onChange}
-      keyboardType="decimal-pad"
+      keyboardType={keyboard}
       placeholder={placeholder}
       placeholderTextColor={p.tm}
     />

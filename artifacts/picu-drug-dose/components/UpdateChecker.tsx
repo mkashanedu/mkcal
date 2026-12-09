@@ -14,7 +14,7 @@
  * The check runs at most once per app session, fetches /app-version.json
  * with cache:"no-store" (the service worker also bypasses that path), and
  * stays completely silent on any failure — no error text, ever. Tapping
- * "Update karein" activates a plain anchor to the APK URL; the wrapper's
+ * "Update now" activates a plain anchor to the APK URL; the wrapper's
  * native DownloadListener turns that into a system download, and the user
  * installs from the completed-download notification.
  */
@@ -136,7 +136,7 @@ export function UpdateChecker({
     }
   };
 
-  const card = isDark ? "#0E2A45" : "#FFFFFF";
+  const card = isDark ? "#0B352B" : "#FFFFFF";
   const tp = isDark ? "#FFFFFF" : "#0D1B2A";
   const tm = isDark ? "#83ACA1" : "#64748B";
 
@@ -146,7 +146,7 @@ export function UpdateChecker({
         backgroundColor: card,
         borderColor: ACCENT,
         borderWidth: 1.5,
-        borderRadius: 14,
+        borderRadius: 16,
         padding: 14,
         marginBottom: 18,
         gap: 8,
@@ -173,7 +173,7 @@ export function UpdateChecker({
             color: tp,
           }}
         >
-          {`Naya version tayyar he — v${update.versionName}`}
+          {`A new version is ready — v${update.versionName}`}
         </Text>
         <TouchableOpacity
           onPress={() => setDismissed(true)}
@@ -201,7 +201,7 @@ export function UpdateChecker({
           color: tm,
         }}
       >
-        Download ke baad notification par tap karke install karein — purana
+        After downloading, tap the notification to install — the old version
         data mehfooz rahega.
       </Text>
       <TouchableOpacity
@@ -227,7 +227,7 @@ export function UpdateChecker({
             color: "#FFF",
           }}
         >
-          Update karein
+          Update now
         </Text>
       </TouchableOpacity>
     </View>

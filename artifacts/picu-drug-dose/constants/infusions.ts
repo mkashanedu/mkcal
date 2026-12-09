@@ -817,7 +817,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
         totalDrug_mg: 500, totalVolume_mL: 250, concentration_per_mL: 2, unit: "mg",
       },
     ],
-    notes: "Loading: 5 mg/kg IV over 20–60 min; Maintenance: 5–15 mg/kg/day infusion (= 0.2–0.6 mg/kg/hr — is calculator ki rate isi me he).",
+    notes: "Loading: 5 mg/kg IV over 20–60 min; Maintenance: 5–15 mg/kg/day infusion (= 0.2–0.6 mg/kg/hr — this calculator's rate is within this range).",
     warnings: [
       "MUST use D5W only — precipitates in NS",
       "QTc prolongation — continuous ECG monitoring",

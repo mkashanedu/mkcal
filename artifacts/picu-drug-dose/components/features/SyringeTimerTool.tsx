@@ -60,8 +60,8 @@ export function SyringeTimerTool({ isDark }: { isDark: boolean }) {
   return (
     <View style={{ gap: 12 }}>
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark} color={ACCENT}>Drug chunein</CTitle>
-        <CInput isDark={isDark} value={query} onChange={setQuery} placeholder="Drug ka naam likhein…" />
+        <CTitle isDark={isDark} color={ACCENT}>Choose the drug</CTitle>
+        <CInput isDark={isDark} value={query} onChange={setQuery} placeholder="Type the drug name…" keyboard="default" />
         <View style={{ marginTop: 10, gap: 6 }}>
           {matches.map((d) => (
             <TouchableOpacity
@@ -115,7 +115,7 @@ export function SyringeTimerTool({ isDark }: { isDark: boolean }) {
             ))}
           </View>
           <View style={{ marginTop: 12 }}>
-            <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, marginBottom: 5 }}>Ab tak kitne mL chal chuke hein?</Text>
+            <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, marginBottom: 5 }}>How many mL have already run?</Text>
             <CInput isDark={isDark} value={infusedText} onChange={setInfusedText} placeholder="0" />
           </View>
           {status ? (
@@ -131,7 +131,7 @@ export function SyringeTimerTool({ isDark }: { isDark: boolean }) {
               </Text>
               {status.overRun && (
                 <Text style={{ fontSize: Math.round(12.5 * ts), color: "#DC2626", fontWeight: "700" }}>
-                  Chalay hue mL syringe ke size se zyada hein — numbers dobara check karein.
+                  The mL already run exceed the syringe size — please re-check the numbers.
                 </Text>
               )}
             </View>
@@ -144,7 +144,7 @@ export function SyringeTimerTool({ isDark }: { isDark: boolean }) {
       )}
 
       <CRef isDark={isDark}>
-        Ye sirf in-app andaza he — app band hone par koi alarm nahi bajega. Pump par asal rate aur syringe hamesha dobara check karein.
+        This is only an in-app estimate — no alarm will sound when the app is closed. Always re-check the actual rate and the syringe on the pump.
       </CRef>
     </View>
   );

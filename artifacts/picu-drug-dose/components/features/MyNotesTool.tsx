@@ -36,7 +36,7 @@ export function MyNotesTool({ isDark }: { isDark: boolean }) {
   const save = async () => {
     if (!editing) return;
     if (!draftTitle.trim() && !draftBody.trim()) {
-      setFeedback("Khaali note save nahi hota — kuch likhein.");
+      setFeedback("An empty note is not saved — write something first.");
       return;
     }
     await saveNote({ ...editing, title: draftTitle.trim() || "Note", body: draftBody, updatedAt: Date.now() });
@@ -53,7 +53,7 @@ export function MyNotesTool({ isDark }: { isDark: boolean }) {
 
   const share = async (note: MyNote) => {
     const outcome = await shareText(`${note.title}\n\n${note.body}`);
-    setFeedback(outcome === "copied" ? "Copy ho gaya ✓" : outcome === "shared" ? "Share ho gaya ✓" : "Share nahi ho saka.");
+    setFeedback(outcome === "copied" ? "Copied ✓" : outcome === "shared" ? "Shared ✓" : "Sharing failed.");
   };
 
   if (editing) {
@@ -61,11 +61,11 @@ export function MyNotesTool({ isDark }: { isDark: boolean }) {
       <View style={{ gap: 12 }}>
         <CCard isDark={isDark}>
           <CTitle isDark={isDark} color={ACCENT}>{notes.some((n) => n.id === editing.id) ? "Note badlein" : "Naya note"}</CTitle>
-          <CInput isDark={isDark} value={draftTitle} onChange={setDraftTitle} placeholder="Title" />
+          <CInput isDark={isDark} value={draftTitle} onChange={setDraftTitle} placeholder="Title" keyboard="default" />
           <TextInput
             value={draftBody}
             onChangeText={setDraftBody}
-            placeholder="Note yahan likhein…"
+            placeholder="Write the note here…"
             placeholderTextColor={p.tm}
             multiline
             style={{
@@ -76,7 +76,7 @@ export function MyNotesTool({ isDark }: { isDark: boolean }) {
           />
           <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
             <TouchableOpacity onPress={save} activeOpacity={0.8} style={{ flex: 1, backgroundColor: ACCENT, borderRadius: 12, paddingVertical: 12, alignItems: "center" }}>
-              <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Save karein</Text>
+              <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Save</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => void share({ ...editing, title: draftTitle, body: draftBody })} activeOpacity={0.8} style={{ borderColor: p.border, borderWidth: 1.5, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center" }}>
               <Text style={{ color: p.tp, fontWeight: "800", fontSize: Math.round(14 * ts) }}>Share</Text>
@@ -101,7 +101,7 @@ export function MyNotesTool({ isDark }: { isDark: boolean }) {
   return (
     <View style={{ gap: 12 }}>
       <CCard isDark={isDark}>
-        <CInput isDark={isDark} value={query} onChange={setQuery} placeholder="Notes me dhundhein…" />
+        <CInput isDark={isDark} value={query} onChange={setQuery} placeholder="Search notes…" keyboard="default" />
         <TouchableOpacity
           onPress={() => openEditor(null)}
           activeOpacity={0.8}
@@ -115,7 +115,7 @@ export function MyNotesTool({ isDark }: { isDark: boolean }) {
       {visible.length === 0 ? (
         <CCard isDark={isDark}>
           <Text style={{ fontSize: Math.round(13 * ts), color: p.tm }}>
-            {notes.length === 0 ? "Abhi koi note nahi he — pehla note banayein." : "Is search se koi note nahi mila."}
+            {notes.length === 0 ? "No notes yet — create your first note." : "No note matched this search."}
           </Text>
         </CCard>
       ) : (
@@ -136,7 +136,7 @@ export function MyNotesTool({ isDark }: { isDark: boolean }) {
         ))
       )}
       {feedback ? <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, textAlign: "center" }}>{feedback}</Text> : null}
-      <CRef isDark={isDark}>Notes sirf is device par rehte hein — kahin upload nahi hote.</CRef>
+      <CRef isDark={isDark}>Notes stay only on this device — they are not uploaded anywhere.</CRef>
     </View>
   );
 }

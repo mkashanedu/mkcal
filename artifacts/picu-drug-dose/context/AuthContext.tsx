@@ -160,6 +160,69 @@ function isMobileBrowser(): boolean {
   return /Android|webOS|iPhone|iPad|iPod|Mobile/i.test(ua) || window.innerWidth <= 820;
 }
 
+/** True when the web build is running inside an embedded environment —
+ *  the Android APK's WebView, another app's in-app browser, or an
+ *  installed standalone (home-screen) web app. Firebase refuses BOTH
+ *  Google sign-in flows there (popup and redirect fail with
+ *  auth/operation-not-supported-in-this-environment / auth/argument-error),
+ *  so the login screen must not offer Google as if it works; email and
+ *  password remain fully available.
+ *
+ *  The markers are the same ones UpdateChecker uses to recognise the
+ *  installed wrapper: the injected window.PeadsCalNative bridge, the
+ *  "PeadsCalApp/<version>" user-agent suffix, and the generic Android
+ *  WebView "; wv)" user-agent marker. */
+export function isEmbeddedBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const w = window as unknown as { PeadsCalNative?: unknown };
+    if (w.PeadsCalNative) return true;
+  } catch {
+    // Bridge lookup threw — fall through to the UA checks.
+  }
+  let ua = "";
+  try {
+    ua = window.navigator?.userAgent ?? "";
+  } catch {
+    ua = "";
+  }
+  if (ua.includes("; wv)") || ua.includes("PeadsCalApp/")) return true;
+  try {
+    if (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(display-mode: standalone)").matches
+    ) {
+      return true;
+    }
+    const nav = window.navigator as Navigator & { standalone?: boolean };
+    if (nav?.standalone === true) return true; // iOS home-screen web app
+  } catch {
+    // matchMedia unavailable — the UA/bridge checks above already ran.
+  }
+  return false;
+}
+
+const AUTH_ERROR_STORAGE_KEY = "peadscal_auth_error";
+
+/** Remember a friendly auth error (e.g. from a failed redirect return)
+ *  so the login screen can show it once instead of failing silently. */
+function stashAuthError(message: string): void {
+  try {
+    sessionStorage.setItem(AUTH_ERROR_STORAGE_KEY, message);
+  } catch {}
+}
+
+/** Read-and-clear a stashed auth error. Returns null when none is waiting. */
+export function consumeStashedAuthError(): string | null {
+  try {
+    const message = sessionStorage.getItem(AUTH_ERROR_STORAGE_KEY);
+    if (message) sessionStorage.removeItem(AUTH_ERROR_STORAGE_KEY);
+    return message;
+  } catch {
+    return null;
+  }
+}
+
 const REDIRECT_FALLBACK_CODES = new Set([
   "auth/argument-error",
   "auth/popup-blocked",
@@ -286,6 +349,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           error: "Apple sign-in is not available yet. Use Google or email and password.",
         };
       }
+      // Embedded environments (the APK's WebView, in-app browsers,
+      // installed standalone web apps): Firebase refuses both Google
+      // flows there, so fail fast with the way out instead of sending
+      // the user into a flow that can only break. The login screen
+      // hides the Google button in these environments; this guard is
+      // the backstop for any other caller.
+      if (isEmbeddedBrowser()) {
+        return {
+          success: false,
+          error:
+            "Google sign-in can't run inside the app. Use email & password — or open peadscal.netlify.app in your phone's Chrome browser to sign in with Google.",
+        };
+      }
       const googleProvider = new GoogleAuthProvider();
       googleProvider.setCustomParameters({ prompt: "select_account" });
       // Mobile browsers: redirect flow (popups fail there with
@@ -381,7 +457,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         setUser(await toAuthUser(result.user));
       })
-      .catch(() => {});
+      .catch((error) => {
+        // A redirect sign-in can fail AFTER Google sends the user back
+        // (e.g. auth/unauthorized-domain). Never fail silently: stash
+        // the friendly message so the login screen can show it once.
+        // Only Firebase-coded errors are stashed — anything else is
+        // environment noise, not a sign-in failure the user caused.
+        const code =
+          typeof error === "object" && error && "code" in error
+            ? String((error as { code?: string }).code)
+            : "";
+        if (code) stashAuthError(getErrorMessage(error));
+      });
   }, []);
 
   return (

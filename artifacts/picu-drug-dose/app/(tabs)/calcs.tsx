@@ -119,7 +119,7 @@ function Chip({ label, selected, color, onPress }: { label: string; selected: bo
 // inside CalcsScreen; a component defined inside another component gets a
 // new identity on every render, so every TextInput inside every section
 // remounted on each keystroke and the keyboard dismissed after one press.
-const CALC_SECTION_KEYS = ["elec", "abg", "osmo", "airway", "tran", "seiz", "card", "gir", "burns", "bloods", "pcicu"];
+const CALC_SECTION_KEYS = ["elec", "abg", "osmo", "airway", "tran", "seiz", "card", "burns", "bloods"];
 
 function Body({ children, isDark }: { children: React.ReactNode; isDark: boolean }) {
   const cardBg = isDark ? "#0B352B" : "#FFF";
@@ -551,7 +551,7 @@ export default function CalcsScreen() {
   const propranololTet = +(0.015 * cardWtN).toFixed(2);
   const phenylephrineTet = +(0.02 * cardWtN).toFixed(2);
 
-  // ── 9. GIR & TPN — calculator ka single home ab Tools tab he (yahan sirf pointer he) ──
+  // ── 9. GIR & TPN — removed in v14: the GIR tool is the single home (hub: Calculators & Protocols) ──
 
   // ── 10. Burns state ───────────────────────────────────────────────────────
   const [burnWt, setBurnWt] = useState(ctxWeight > 0 ? ctxWeight.toString() : "");
@@ -1025,21 +1025,6 @@ export default function CalcsScreen() {
           )}
         </View>
 
-        {/* ══ 9. GIR & TPN ════════════════════════════════════════════════ */}
-        <View style={sh.sWrap}>
-          <SectionHeader title="GIR & TPN Calculator" icon="bar-chart-2" color="#059669"
-            open={openSection === "gir"} onToggle={() => toggle("gir")} isDark={isDark} />
-          {openSection === "gir" && (
-            <Body isDark={isDark}>
-              <Text style={[sh.infoText, { color: textPrimary, lineHeight: 20 }]}>GIR calculator ab Tools tab me he — rate se GIR aur target GIR se rate, dono wahan milte hein.</Text>
-              <TouchableOpacity onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "gir" } })}
-                style={{ marginTop: 10, paddingVertical: 12, borderRadius: 10, alignItems: "center", backgroundColor: "#059669" }}>
-                <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFFFF" }}>GIR Calculator kholo (Tools)</Text>
-              </TouchableOpacity>
-            </Body>
-          )}
-        </View>
-
         {/* ══ 10. PEDIATRIC BURNS ═════════════════════════════════════════ */}
         <View style={sh.sWrap}>
           <SectionHeader title="Pediatric Burns · Parkland Formula" icon="thermometer" color="#B45309"
@@ -1100,45 +1085,7 @@ export default function CalcsScreen() {
           )}
         </View>
 
-        {/* ══ 12. CARDIAC SURGERY · PCICU ═════════════════════════════════ */}
-        <View style={sh.sWrap}>
-          <SectionHeader title="Cardiac Surgery · PCICU" icon="heart" color="#E53E3E"
-            open={openSection === "pcicu"} onToggle={() => toggle("pcicu")} isDark={isDark} />
-          {openSection === "pcicu" && (
-            <Body isDark={isDark}>
-              <Text style={[sh.refText, { color: textMuted }]}>Post-op cardiac surgery tools — ICU Cardiac Information Folder · Harriet Lane 24e</Text>
-              {[
-                { id: "pcicu", label: "PCICU · Cardiac Surgery Hub", sub: "All cardiac tools in one place" },
-                { id: "lesion-pathways", label: "Lesion Post-Op Pathways", sub: "18 operations · SpO2 targets by lesion" },
-                { id: "handover", label: "STICH Handover", sub: "Theatre → ICU handover checklist" },
-                { id: "jet", label: "JET Protocol", sub: "Junctional ectopic tachycardia" },
-                { id: "lcos", label: "Low Cardiac Output (LCOS)", sub: "Recognise & first steps" },
-                { id: "postop-htn", label: "Post-Op Hypertension", sub: "BP limits · esmolol & SNP titration" },
-                { id: "pht-crisis", label: "Pulmonary Hypertension Crisis", sub: "Crisis signs & actions" },
-                { id: "pacing", label: "Epicardial Pacing Helper", sub: "Modes · hourly record · thresholds" },
-                { id: "drain-tracker", label: "Chest Drain Tracker", sub: "Losses mL/kg · removal analgesia" },
-                { id: "open-chest", label: "Open Chest & Closure", sub: "Open-chest care · closure checklist" },
-                { id: "blood-products", label: "Post-Bypass Blood Products", sub: "PRBC · FFP · platelets · cryo by weight" },
-              ].map((row) => (
-                <TouchableOpacity
-                  key={row.id}
-                  onPress={() => router.push({ pathname: "/tool/[id]", params: { id: row.id } })}
-                  activeOpacity={0.75}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: border, backgroundColor: isDark ? "#041B16" : "#F8FAFC" }}
-                >
-                  <Feather name="heart" size={15} color="#E53E3E" />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: "700", color: textPrimary }}>{row.label}</Text>
-                    <Text style={{ fontSize: 11.5, color: textMuted, marginTop: 1 }}>{row.sub}</Text>
-                  </View>
-                  <Feather name="chevron-right" size={16} color="#E53E3E" />
-                </TouchableOpacity>
-              ))}
-            </Body>
-          )}
-        </View>
-
-        <ProfessionalFooter />
+                <ProfessionalFooter />
       </ScrollView>
     </View>
   );

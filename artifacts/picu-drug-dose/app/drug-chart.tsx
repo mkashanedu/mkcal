@@ -120,10 +120,10 @@ export default function DrugChartScreen() {
             {`  ·  ${today}`}
           </Text>
           {!weightValid ? (
-            <Text style={styles.warn}>Pehle kisi drug page par sahi wazan darj karein.</Text>
+            <Text style={styles.warn}>First enter the correct weight on a drug page.</Text>
           ) : chartDrugs.length === 0 ? (
             <Text style={styles.warn}>
-              Chart ke liye koi dawa nahi mili — pehle apni roz ki dawaiyon ko ★ (star) karke Favorites me shamil karein, phir ye chart unhi se ban jayega.
+              No drug found for the chart — first add your everyday drugs to Favorites with the ★ (star), and the chart will be built from them.
             </Text>
           ) : (
             chartDrugs.map((d) => (

@@ -112,7 +112,7 @@ export function PewsTool({ isDark }: { isDark: boolean }) {
           ))}
         </View>
         <View style={{ marginTop: 10 }}>
-          <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, marginBottom: 5 }}>Heart rate (bpm) — likhein to rate ke points khud jud jayenge</Text>
+          <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, marginBottom: 5 }}>Heart rate (bpm) — type it and the rate points are added automatically</Text>
           <CInput isDark={isDark} value={hrText} onChange={setHrText} placeholder={`Normal ${band.hrLow}–${band.hrHigh}`} />
         </View>
 
@@ -126,7 +126,7 @@ export function PewsTool({ isDark }: { isDark: boolean }) {
           {PEWS_EFFORT_OPTIONS.map((o) => (
             <OptionRow key={o.key} isDark={isDark} label={o.label} selected={effort === o.key} onPress={() => setEffort(o.key)} />
           ))}
-          <OptionRow isDark={isDark} label={grunting ? "Grunting — he" : "Grunting — nahi"} selected={grunting} onPress={() => setGrunting((g) => !g)} />
+          <OptionRow isDark={isDark} label={grunting ? "Grunting — yes" : "Grunting — no"} selected={grunting} onPress={() => setGrunting((g) => !g)} />
         </View>
         <SectionLabel isDark={isDark}>OXYGEN</SectionLabel>
         <View style={{ gap: 6 }}>
@@ -156,7 +156,7 @@ export function PewsTool({ isDark }: { isDark: boolean }) {
         ))}
       </View>
 
-      <CRef isDark={isDark}>{PEWS_REFERENCE} — apni unit ki policy hamesha pehle rakhein.</CRef>
+      <CRef isDark={isDark}>{PEWS_REFERENCE} — your own unit's policy always takes precedence.</CRef>
     </View>
   );
 }

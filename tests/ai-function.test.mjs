@@ -131,7 +131,7 @@ await test("chat success returns text", async () => {
   assert.equal(JSON.parse(r.body).text, "Paracetamol dose is in the entry.");
   // the refusal sentence must be inside the prompt sent to the model
   const sent = JSON.parse(fetchCalls[0].opts.body);
-  assert.ok(sent.contents[0].parts[0].text.includes("Ye maloomat app ke data me mojood nahi"));
+  assert.ok(sent.contents[0].parts[0].text.includes("This information is not in the app's data"));
 });
 
 await test("handover returns sanitised fields only", async () => {

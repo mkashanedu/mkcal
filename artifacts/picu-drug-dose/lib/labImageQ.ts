@@ -65,9 +65,9 @@ export function checkPhotoQuality(dataUrl: string): Promise<PhotoQuality> {
           const variance = lapSqSum / count - lapMean * lapMean;
           const reasons: string[] = [];
           if (variance < BLUR_VARIANCE_MIN)
-            reasons.push("Photo dhundla (blurry) lag raha he — values ghalat parhi ja sakti hain.");
-          if (mean < TOO_DARK) reasons.push("Photo bohat andhera he — roshni behtar karke dobara lein.");
-          if (mean > TOO_BRIGHT) reasons.push("Photo bohat zyada roshan / chamak raha he — baghair flash ke dobara lein.");
+            reasons.push("The photo looks blurry — values may be misread.");
+          if (mean < TOO_DARK) reasons.push("The photo is too dark — take it again in better light.");
+          if (mean > TOO_BRIGHT) reasons.push("The photo is too bright / glary — take it again without flash.");
           resolve({
             status: reasons.length ? "warn" : "ok",
             reasons,

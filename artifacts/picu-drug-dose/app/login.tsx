@@ -6,7 +6,7 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { goBack } from "@/lib/nav";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -22,9 +22,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   useAuth,
+  consumeStashedAuthError,
+  isEmbeddedBrowser,
   ClinicalRole,
   CLINICAL_ROLE_LABELS,
 } from "@/context/AuthContext";
+import { PEADSCAL_URL } from "@/components/ShareAppCard";
 import { useTheme } from "@/context/ThemeContext";
 
 type Tab = "login" | "register";
@@ -201,6 +204,51 @@ export default function LoginScreen() {
 
   // Social scaffold state
   const [socialLoading, setSocialLoading] = useState<"google" | "apple" | null>(null);
+
+  // Embedded environments (APK WebView, in-app browsers, installed
+  // standalone web apps): Google sign-in cannot run there, so the
+  // social buttons are replaced with an explanatory notice below and
+  // email/password becomes the primary path.
+  const embedded = isEmbeddedBrowser();
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+
+  // Surface a stashed auth error once (e.g. a Google redirect sign-in
+  // that failed after returning). The AuthProvider's redirect check
+  // settles asynchronously, so if nothing is stashed yet on mount, one
+  // delayed re-check catches a stash that lands just after.
+  const stashedErrorShown = useRef(false);
+  useEffect(() => {
+    const showStashed = (): boolean => {
+      const message = consumeStashedAuthError();
+      if (message && !stashedErrorShown.current) {
+        stashedErrorShown.current = true;
+        setTab("login");
+        setLError(message);
+        return true;
+      }
+      return false;
+    };
+    if (showStashed()) return;
+    const timer = setTimeout(showStashed, 800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  async function handleCopySiteLink() {
+    setCopyFailed(false);
+    try {
+      const nav = (globalThis as any).navigator;
+      if (nav?.clipboard?.writeText) {
+        await nav.clipboard.writeText(PEADSCAL_URL);
+        setLinkCopied(true);
+        setTimeout(() => setLinkCopied(false), 2000);
+        return;
+      }
+      throw new Error("clipboard unavailable");
+    } catch {
+      setCopyFailed(true);
+    }
+  }
 
   const teal    = "#0D9488";
   const bg      = isDark ? "#06231D" : "#F0F9FF";
@@ -400,42 +448,75 @@ export default function LoginScreen() {
             </Text>
           </View>
 
-          {/* ── Social Buttons ── */}
-          <View style={[styles.socialGroup, { paddingHorizontal: 20 }]}>
-            <SocialButton
-              provider="google"
-              onPress={() => handleSocial("google")}
-              isDark={isDark} border={border} card={card} tp={tp}
-            />
-            {socialLoading === "google" && (
-              <View style={styles.socialLoader}>
-                <ActivityIndicator size="small" color={teal} />
-                <Text style={{ fontSize: 12, color: tm, fontFamily: "Inter_500Medium" }}>Connecting to Google…</Text>
+          {/* ── Social Buttons / embedded notice ── */}
+          {embedded ? (
+            <View style={[styles.socialGroup, { paddingHorizontal: 20 }]}>
+              <View style={[styles.embeddedNotice, { backgroundColor: inputBg, borderColor: border }]}>
+                <Feather name="info" size={16} color={teal} style={{ marginTop: 1 }} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={{ fontSize: 13.5, color: tp, fontFamily: "Inter_600SemiBold", lineHeight: 18 }}>
+                    Google sign-in can't run inside the app
+                  </Text>
+                  <Text style={{ fontSize: 12.5, color: tm, fontFamily: "Inter_400Regular", lineHeight: 17 }}>
+                    Use email &amp; password below — or open peadscal.netlify.app in your phone's Chrome browser to sign in with Google.
+                  </Text>
+                </View>
               </View>
-            )}
+              <TouchableOpacity
+                onPress={handleCopySiteLink}
+                activeOpacity={0.8}
+                style={[styles.copyLinkBtn, { borderColor: teal }]}
+              >
+                <Feather name={linkCopied ? "check" : "link"} size={14} color={teal} />
+                <Text style={{ fontSize: 13.5, color: teal, fontFamily: "Inter_600SemiBold" }}>
+                  {linkCopied ? "Link copied" : "Copy site link"}
+                </Text>
+              </TouchableOpacity>
+              {copyFailed && (
+                <Text style={{ fontSize: 12, color: tm, fontFamily: "Inter_500Medium", textAlign: "center" }}>
+                  Copy didn't work — type peadscal.netlify.app into Chrome instead.
+                </Text>
+              )}
+            </View>
+          ) : (
+            <>
+              <View style={[styles.socialGroup, { paddingHorizontal: 20 }]}>
+                <SocialButton
+                  provider="google"
+                  onPress={() => handleSocial("google")}
+                  isDark={isDark} border={border} card={card} tp={tp}
+                />
+                {socialLoading === "google" && (
+                  <View style={styles.socialLoader}>
+                    <ActivityIndicator size="small" color={teal} />
+                    <Text style={{ fontSize: 12, color: tm, fontFamily: "Inter_500Medium" }}>Connecting to Google…</Text>
+                  </View>
+                )}
 
-            {/* Apple — shown only on iOS/macOS for policy compliance; on web show grayed out */}
-            {(Platform.OS === "ios" || Platform.OS === "web") && (
-              <SocialButton
-                provider="apple"
-                onPress={() => handleSocial("apple")}
-                isDark={isDark} border={border} card={card} tp={tp}
-              />
-            )}
-            {socialLoading === "apple" && (
-              <View style={styles.socialLoader}>
-                <ActivityIndicator size="small" color={teal} />
-                <Text style={{ fontSize: 12, color: tm, fontFamily: "Inter_500Medium" }}>Connecting to Apple…</Text>
+                {/* Apple — shown only on iOS/macOS for policy compliance; on web show grayed out */}
+                {(Platform.OS === "ios" || Platform.OS === "web") && (
+                  <SocialButton
+                    provider="apple"
+                    onPress={() => handleSocial("apple")}
+                    isDark={isDark} border={border} card={card} tp={tp}
+                  />
+                )}
+                {socialLoading === "apple" && (
+                  <View style={styles.socialLoader}>
+                    <ActivityIndicator size="small" color={teal} />
+                    <Text style={{ fontSize: 12, color: tm, fontFamily: "Inter_500Medium" }}>Connecting to Apple…</Text>
+                  </View>
+                )}
               </View>
-            )}
-          </View>
 
-          {/* Divider */}
-          <View style={[styles.dividerRow, { paddingHorizontal: 20 }]}>
-            <View style={[styles.dividerLine, { backgroundColor: border }]} />
-            <Text style={[styles.dividerText, { color: tm }]}>or continue with email</Text>
-            <View style={[styles.dividerLine, { backgroundColor: border }]} />
-          </View>
+              {/* Divider */}
+              <View style={[styles.dividerRow, { paddingHorizontal: 20 }]}>
+                <View style={[styles.dividerLine, { backgroundColor: border }]} />
+                <Text style={[styles.dividerText, { color: tm }]}>or continue with email</Text>
+                <View style={[styles.dividerLine, { backgroundColor: border }]} />
+              </View>
+            </>
+          )}
 
           {/* Tab switcher */}
           <View style={[styles.tabs, { backgroundColor: isDark ? "#08362B" : "#EFF6FF", borderColor: border }]}>
@@ -649,6 +730,14 @@ const styles = StyleSheet.create({
     paddingVertical: 13, borderRadius: 13, borderWidth: 1.5, gap: 4,
   },
   socialLoader: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 4 },
+  embeddedNotice: {
+    flexDirection: "row", alignItems: "flex-start", gap: 9,
+    borderWidth: 1.5, borderRadius: 13, paddingHorizontal: 14, paddingVertical: 13,
+  },
+  copyLinkBtn: {
+    flexDirection: "row", alignItems: "center", justifyContent: "center",
+    gap: 7, paddingVertical: 12, borderRadius: 13, borderWidth: 1.5,
+  },
 
   dividerRow: { flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 12 },
   dividerLine: { flex: 1, height: 1 },

@@ -38,7 +38,7 @@ export interface BackupFile {
 }
 
 export const BACKUP_WARNING =
-  "Ye file apne pas mehfooz rakhein — is me mareez ki clinical maloomat he.";
+  "Keep this file safe — it contains patient clinical information.";
 
 const LAB_BANDS = ["neonate", "infant", "child", "adolescent", "adult"];
 
@@ -99,22 +99,22 @@ export function parseBackup(text: string): ParseBackupResult {
   try {
     raw = JSON.parse(text);
   } catch {
-    return { ok: false, error: "Ye file parhi nahi gayi — file kharab he ya backup file nahi he." };
+    return { ok: false, error: "This file could not be read — it is corrupt or is not a backup file." };
   }
   if (!isRecord(raw)) {
-    return { ok: false, error: "Ye PeadsCal backup file nahi he — kuch change nahi hua." };
+    return { ok: false, error: "This is not a PeadsCal backup file — nothing was changed." };
   }
   if (raw.format !== "peadscal-backup" || raw.version !== 1) {
-    return { ok: false, error: "Ye PeadsCal backup file nahi he — kuch change nahi hua." };
+    return { ok: false, error: "This is not a PeadsCal backup file — nothing was changed." };
   }
   if (!Array.isArray(raw.profiles) || !Array.isArray(raw.labHistory)) {
-    return { ok: false, error: "Backup file adhuri he — kuch change nahi hua." };
+    return { ok: false, error: "The backup file is incomplete — nothing was changed." };
   }
   if (!raw.profiles.every(validProfile)) {
-    return { ok: false, error: "Backup file ke profiles theek nahi hein — kuch change nahi hua." };
+    return { ok: false, error: "The backup file's profiles are invalid — nothing was changed." };
   }
   if (!raw.labHistory.every(validLabEntry)) {
-    return { ok: false, error: "Backup file ki lab history theek nahi he — kuch change nahi hua." };
+    return { ok: false, error: "The backup file's lab history is invalid — nothing was changed." };
   }
   return {
     ok: true,
