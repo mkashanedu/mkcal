@@ -114,6 +114,29 @@ function json(statusCode, obj) {
 const str = (v, cap) => (typeof v === "string" ? v.slice(0, cap) : "");
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
+/**
+ * Cut a model reply back to its last complete sentence. Used when the
+ * model hit the output-token cap (finishReason MAX_TOKENS) — a reply
+ * must never reach the nurse cut off mid-sentence or mid-word. If no
+ * sentence boundary exists, the text is returned unchanged and the
+ * client's own truncation guard decides (it can substitute the
+ * complete locally-grounded text).
+ */
+function finishAtSentence(text) {
+  const t = text.trim();
+  const cut = Math.max(
+    t.lastIndexOf(". "),
+    t.lastIndexOf("! "),
+    t.lastIndexOf("? "),
+    t.lastIndexOf(".\n"),
+    t.lastIndexOf("!\n"),
+    t.lastIndexOf("?\n"),
+  );
+  if (cut > 0) return t.slice(0, cut + 1).trim();
+  if (/[.!?…]["'”']?$/.test(t)) return t;
+  return t;
+}
+
 /** Split a "data:<mime>;base64,<data>" URL — same helper as lab-scan.js. */
 function splitDataUrl(u) {
   if (typeof u !== "string") return null;
@@ -178,7 +201,7 @@ function buildPrompt(body) {
       indications: (Array.isArray(e && e.indications) ? e.indications : []).slice(0, 8).map((s) => str(s, 160)).filter(Boolean),
       doses: (Array.isArray(e && e.doses) ? e.doses : []).slice(0, 8).map((s) => str(s, 400)).filter(Boolean),
       warnings: (Array.isArray(e && e.warnings) ? e.warnings : []).slice(0, 6).map((s) => str(s, 240)).filter(Boolean),
-      notes: str(e && e.notes, 2000),
+      notes: str(e && e.notes, 6000),
       reference: str(e && e.reference, 120),
     }));
     const localVerdict = str(body.localVerdict, 1200).trim();
@@ -208,6 +231,8 @@ function buildPrompt(body) {
       "- If a LOCAL VERDICT is provided, your whole job is to repeat that verdict in simple, friendly words. Do not change, add or remove any number in it.",
       "- NEVER write any number or digit that does not appear in the data above. If you need a count, write it as a word (two, three), never as a digit.",
       "- Keep the answer short: a few lines at most. Simple English or Roman Urdu matching the question's language.",
+      "- For a 'what is' question, give the entry's complete explanation (its Notes intro) in full — do not stop halfway through it; summarise the later sections briefly AFTER the complete explanation if space is short.",
+      "- ALWAYS finish your final sentence. Never stop mid-sentence or mid-word.",
       "- When the answer uses an ENTRY, end with its Reference line exactly as given.",
       "- Do not add disclaimers; the app shows its own.",
     ].join("\n");
@@ -344,7 +369,7 @@ exports.handler = async (event) => {
     }],
     generationConfig: built.jsonMode
       ? { responseMimeType: "application/json", temperature: 0 }
-      : { temperature: 0.2, maxOutputTokens: 1024 },
+      : { temperature: 0.2, maxOutputTokens: 2048 },
   });
 
   // Try each model in order; rotate on HTTP 429 (quota / rate limit),
@@ -398,13 +423,13 @@ exports.handler = async (event) => {
   if (!resp.ok) return json(502, { error: `AI service error (HTTP ${resp.status}).` });
 
   const j = await resp.json().catch(() => null);
+  const candidate = (j && j.candidates && j.candidates[0]) || null;
   const text =
-    (j &&
-      j.candidates &&
-      j.candidates[0] &&
-      j.candidates[0].content &&
-      (j.candidates[0].content.parts || []).map((p) => p.text || "").join("")) ||
+    (candidate &&
+      candidate.content &&
+      (candidate.content.parts || []).map((p) => p.text || "").join("")) ||
     "";
+  const finishReason = candidate ? candidate.finishReason : undefined;
 
   if (body.task === "vial") {
     let parsed;
@@ -443,7 +468,10 @@ exports.handler = async (event) => {
     return json(200, { ok: true, task: "handover", fields, model: servedModel || undefined });
   }
 
-  const clean = text.trim().slice(0, MAX_TEXT_CHARS);
+  let clean = text.trim().slice(0, MAX_TEXT_CHARS);
+  // A token-capped reply is cut back to its last complete sentence —
+  // never served to the user mid-sentence or mid-word.
+  if (finishReason === "MAX_TOKENS") clean = finishAtSentence(clean);
   if (!clean) return json(502, { error: "AI service returned an empty reply." });
   return json(200, { ok: true, task: body.task, text: clean, model: servedModel || undefined });
 };

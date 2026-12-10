@@ -296,6 +296,69 @@ test("pearls: 30 in-app pearls, daily rotation stays in range", () => {
   assert.ok(PEARLS.includes(picked));
 });
 
+// ─── Emergency audit fixes (2026-12-10, dataset level) ──────────────────────
+const drugById = (id) => DRUGS.find((d) => d.id === id);
+
+test("emergency P1: atropine cap is 0.5 mg single dose at every age/weight", () => {
+  const dose0 = drugById("atropine").doses[0];
+  assert.equal(dose0.ageSpecificMaxDose, undefined);
+  assert.equal(dose0.maxDose, "0.5 mg (single dose)");
+  // infant, 30 kg × 8 mo: raw 0.6 mg — the old 1 mg infant cap must NOT apply
+  const infant = calculateDose(dose0, 30, 8);
+  assert.equal(infant.doseCap, 0.5);
+  assert.equal(infant.dose, "0.5 mg");
+  assert.equal(infant.exceedsAdultMax, true);
+  // adolescent, 40 kg × 15 yr: raw 0.8 mg — the old 3 mg cap must NOT apply
+  const teen = calculateDose(dose0, 40, 180);
+  assert.equal(teen.doseCap, 0.5);
+  assert.equal(teen.dose, "0.5 mg");
+  // no age on record: fallback cap is still 0.5, not the old 1 mg
+  const noAge = calculateDose(dose0, 30);
+  assert.equal(noAge.doseCap, 0.5);
+  assert.equal(noAge.dose, "0.5 mg");
+  // under the cap: 10 kg → 0.2 mg, uncapped
+  const small = calculateDose(dose0, 10, 60);
+  assert.equal(small.dose, "0.2 mg");
+  assert.equal(small.exceedsAdultMax, false);
+});
+
+test("emergency P3: naloxone headline dose is full reversal 0.1 mg/kg, cap 2 mg", () => {
+  const n = drugById("naloxone");
+  assert.equal(n.doses[0].label, "Full reversal — opioid overdose");
+  assert.ok(n.doses[1].label.startsWith("Titration"));
+  assert.equal(n.doses[2].label, "Continuous infusion");
+  assert.equal(calculateDose(n.doses[0], 10).dose, "1 mg");
+  const big = calculateDose(n.doses[0], 30);
+  assert.equal(big.doseCap, 2);
+  assert.equal(big.dose, "2 mg");
+  assert.equal(big.exceedsAdultMax, true);
+  // the 0.01 mg/kg dose survives ONLY as the labelled titration entry
+  assert.equal(calculateDose(n.doses[1], 10).dose, "0.1 mg");
+});
+
+test("emergency P2: dextrose bands are 0.5–1 g/kg with no universal 25 mL cap", () => {
+  const dex = drugById("dextrose");
+  assert.ok(!/max 25 mL/i.test(dex.doses.map((d) => d.notes ?? "").join(" ")));
+  // dataset D25 range at 20 kg runs to 80 mL — no cap truncates it
+  const d25 = calculateDose(dex.doses[1], 20);
+  assert.equal(d25.doseCap, undefined);
+  assert.equal(d25.dose, "40 – 80 mL of D25");
+  // band maths the Emergency cards now display (grams = mL/kg × concentration)
+  const gPerKg = (mlPerKg, gPerMl) => +(mlPerKg * gPerMl).toFixed(2);
+  assert.equal(gPerKg(5, 0.1), 0.5);   // D10 low end
+  assert.equal(gPerKg(10, 0.1), 1);    // D10 high end
+  assert.equal(gPerKg(2, 0.25), 0.5);  // D25 low end
+  assert.equal(gPerKg(4, 0.25), 1);    // D25 high end
+  assert.equal(gPerKg(2, 0.1), 0.2);   // neonate D10 (NRP)
+});
+
+test("emergency P6: amiodarone carries no 150 mg clause or D5W-only arrest wording", () => {
+  const am = drugById("amiodarone");
+  assert.ok(!/150 mg/.test(JSON.stringify(am)));
+  assert.ok(!/D5W only, NOT NS/.test(am.doses[0].notes));
+  assert.ok(!/D5W ONLY/.test(am.warnings.join(" ")));
+});
+
 console.log(results.join("\n"));
 const failed = results.filter((r) => r.startsWith("FAIL"));
 console.log(`\n${results.length - failed.length}/${results.length} passed`);

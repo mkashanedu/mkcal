@@ -240,13 +240,14 @@ export default function ToxicologyScreen() {
           <>
             <ResultBox color="#16A34A">
               <Text style={[sh.resultLabel, { color: "#16A34A" + "BB" }]}>Naloxone — Opioid Reversal</Text>
-              <ResultRow label="Dose (0.01 mg/kg IV, max 2 mg)" value={`${d.bolus} mg`} color="#16A34A" large />
+              <ResultRow label="Full reversal — overdose (0.1 mg/kg IV, max 2 mg)" value={`${d.bolus} mg`} color="#16A34A" large />
               <ResultRow label="Repeat" value="Every 2–3 min if needed" color="#16A34A" />
+              <ResultRow label="Titration ONLY — therapeutic opioid respiratory depression (0.01 mg/kg)" value={`${d.titrationBolus} mg`} color="#16A34A" />
               <ResultRow label="Infusion if required (0.005–0.02 mg/kg/hr)" value={`${d.infusionLowMgHr}–${d.infusionHighMgHr} mg/hr total`} color="#16A34A" />
-              <MaxDoseRow value="2 mg per dose IV (formulary)" color="#16A34A" />
+              <MaxDoseRow value="2 mg per dose IV (full reversal)" color="#16A34A" />
             </ResultBox>
             <InfoBox color="#16A34A" title="Preparation & Admin — Naloxone" isDark={isDark}
-              text={"Half-life shorter than most opioids — resedation may occur\nMonitor closely for 4–6 hours after last dose\nIn neonates: 0.01 mg/kg every 2–3 min IV/IM/SC\nAvoid large bolus in opioid-dependent patients (precipitates withdrawal)"} />
+              text={"Half-life shorter than most opioids — resedation may occur\nMonitor closely for 4–6 hours after last dose\nNeonatal resuscitation: naloxone is NOT recommended — ventilation is the treatment (NRP)\nAvoid large bolus in opioid-dependent patients (precipitates withdrawal) — use the titration dose there"} />
           </>
         );
       }

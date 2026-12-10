@@ -24,12 +24,20 @@ export function nacRegimen(wt: number) {
   };
 }
 
-/** Naloxone — drugs.ts "naloxone" (Harriet Lane 24e): 0.01 mg/kg, max 2 mg/dose;
- *  infusion 0.005–0.02 mg/kg/hr. The infusion is returned as a TOTAL mg/hr
- *  range (the per-kg range is shown as text — never mix the two). */
+/** Naloxone — verified 2026-12-10 against PALS (2020 + 2025 Part 10),
+ *  the Harriet Lane resuscitation-medications table, and Nelson-aligned
+ *  paediatric monographs (see EMERGENCY-FIX-REPORT.md addendum):
+ *  FULL reversal (opioid overdose) = 0.1 mg/kg, max 2 mg/dose — the headline
+ *  `bolus`. The old headline 0.01 mg/kg is only the TITRATION dose for
+ *  respiratory depression from THERAPEUTIC opioids — returned separately as
+ *  `titrationBolus`, clearly labelled, matching the formulary dataset.
+ *  Infusion 0.005–0.02 mg/kg/hr retained from the formulary dataset (inside
+ *  the PALS maintenance range 0.002–0.16 mg/kg/hr), returned as a TOTAL
+ *  mg/hr range (the per-kg range is shown as text — never mix the two). */
 export function naloxoneDose(wt: number) {
   return {
-    bolus: Math.min(r2(0.01 * wt), 2),
+    bolus: Math.min(r2(0.1 * wt), 2),
+    titrationBolus: Math.min(r2(0.01 * wt), 2),
     infusionLowMgHr: r3(0.005 * wt),
     infusionHighMgHr: r3(0.02 * wt),
   };

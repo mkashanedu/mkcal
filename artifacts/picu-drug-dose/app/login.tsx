@@ -28,6 +28,7 @@ import {
   CLINICAL_ROLE_LABELS,
 } from "@/context/AuthContext";
 import { PEADSCAL_URL } from "@/components/ShareAppCard";
+import { APP_VERSION } from "@/lib/appInfo";
 import { useTheme } from "@/context/ThemeContext";
 
 type Tab = "login" | "register";
@@ -205,6 +206,12 @@ export default function LoginScreen() {
   // Social scaffold state
   const [socialLoading, setSocialLoading] = useState<"google" | "apple" | null>(null);
 
+  // Profile-view state — declared unconditionally with the rest of the
+  // hooks (it was previously inside the logged-in branch, which breaks
+  // React's hook order if the auth state flips without a remount).
+  const [editingRole, setEditingRole] = useState(false);
+  const [profileRole, setProfileRole] = useState<ClinicalRole>(user?.role ?? "rn");
+
   // Embedded environments (APK WebView, in-app browsers, installed
   // standalone web apps): Google sign-in cannot run there, so the
   // social buttons are replaced with an explanatory notice below and
@@ -294,9 +301,6 @@ export default function LoginScreen() {
       user.provider === "apple"  ? "Apple Account" :
       "Local Account";
 
-    const [editingRole, setEditingRole] = useState(false);
-    const [profileRole, setProfileRole] = useState<ClinicalRole>(user.role ?? "rn");
-
     return (
       <View style={[styles.container, { backgroundColor: bg }]}>
         {/* Header */}
@@ -371,7 +375,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
 
           <Text style={[styles.disclaimer, { color: isDark ? "#3A5070" : "#CBD5E1" }]}>
-            PeadsCal v1.0 · For clinical professionals only{"\n"}
+            {`PeadsCal v${APP_VERSION} · For clinical professionals only`}{"\n"}
             Developed by M. Kashan, RN
           </Text>
         </ScrollView>

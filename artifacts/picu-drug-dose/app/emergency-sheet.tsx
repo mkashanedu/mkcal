@@ -42,8 +42,9 @@ function calcDefib(weightKg: number) {
     unsync1st: Math.min(+(2 * weightKg).toFixed(0), 200),
     unsyncSub: Math.min(+(4 * weightKg).toFixed(0), 360),
     unsyncMax: Math.min(+(10 * weightKg).toFixed(0), 360),
-    sync1st: Math.min(+(0.5 * weightKg).toFixed(0), 50),
-    syncSub: Math.min(+(2 * weightKg).toFixed(0), 100),
+    // Synchronised cardioversion: purely J/kg — PALS sets no absolute caps.
+    sync1st: +(0.5 * weightKg).toFixed(0),
+    syncSub: +(2 * weightKg).toFixed(0),
   };
 }
 function calcBlade(ageYears: number) {
@@ -53,13 +54,15 @@ function calcBlade(ageYears: number) {
   if (ageYears < 12) return "Miller 2 / Mac 2";
   return "Mac 3";
 }
-function calcLMA(ageYears: number) {
-  if (ageYears < 1) return "1";
-  if (ageYears < 5) return "1.5";
-  if (ageYears < 10) return "2";
-  if (ageYears < 15) return "2.5";
-  if (ageYears < 20) return "3";
-  return "4";
+// LMA size by WEIGHT — the same table as the Emergency tab (audit P7).
+function calcLMA(weightKg: number) {
+  if (weightKg < 5) return "1";
+  if (weightKg < 10) return "1.5";
+  if (weightKg < 20) return "2";
+  if (weightKg < 30) return "2.5";
+  if (weightKg < 50) return "3";
+  if (weightKg < 70) return "4";
+  return "5";
 }
 
 export default function EmergencySheetScreen() {
@@ -112,7 +115,7 @@ export default function EmergencySheetScreen() {
       ...rows.map((r) => `• ${r.label}: ${r.value}`),
     ];
     if (ett && ageYears !== undefined) {
-      lines.push(`• ETT cuffed ${ett.cuffed} mm (uncuffed ${ett.uncuffed}), depth ${ett.depth}, blade ${calcBlade(ageYears)}, LMA ${calcLMA(ageYears)}, suction ${Math.round(ett.cuffedNum * 2)} Fr`);
+      lines.push(`• ETT cuffed ${ett.cuffed} mm (uncuffed ${ett.uncuffed}), depth ${ett.depth}, blade ${calcBlade(ageYears)}, LMA ${calcLMA(weight)}, suction ${Math.round(ett.cuffedNum * 2)} Fr`);
     }
     lines.push("Verify every dose before administration. PeadsCal · PALS 2025.");
     return lines.join("\n");
@@ -178,7 +181,7 @@ export default function EmergencySheetScreen() {
                 </View>
                 <View style={styles.row}>
                   <Text style={[styles.rowLabel, { fontFamily: "Inter_500Medium" }]}>Blade · LMA · Suction</Text>
-                  <Text style={[styles.rowValue, { fontFamily: "Inter_700Bold" }]}>{calcBlade(ageYears)} · LMA {calcLMA(ageYears)} · {Math.round(ett.cuffedNum * 2)} Fr</Text>
+                  <Text style={[styles.rowValue, { fontFamily: "Inter_700Bold" }]}>{calcBlade(ageYears)} · LMA {calcLMA(weight)} · {Math.round(ett.cuffedNum * 2)} Fr</Text>
                 </View>
               </>
             ) : (
@@ -194,7 +197,7 @@ export default function EmergencySheetScreen() {
               Bradycardia: HR &lt; 60 + poor perfusion → CPR → Epinephrine first (atropine only for vagal / AV block, max single 0.5 mg)
             </Text>
             <Text style={[styles.footer, { fontFamily: "Inter_600SemiBold", color: "#0D1B2A" }]}>
-              After ROSC: SpO2 94–98% · BP above age floor · temp ≤ 37.5°C · PaCO2 35–45 · check glucose
+              After ROSC: SpO2 94–98% · SBP/MAP above the 10th percentile for age · temp ≤ 37.5°C · PaCO2 35–45 · check glucose
             </Text>
             <Text style={[styles.footer, { fontFamily: "Inter_400Regular" }]}>
               Doses calculated by PeadsCal from its verified dataset (PALS 2025). Verify every dose before administration.

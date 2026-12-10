@@ -14,6 +14,7 @@ import {
   CRef,
   CScreenHead,
   palette,
+  useTs,
 } from "@/components/cardiac/CardiacUI";
 import { LESIONS } from "@/constants/lesionPathways";
 
@@ -106,6 +107,7 @@ const TILES: PcicuTile[] = [
 ];
 
 function PcicuTileCard({ isDark, tile }: { isDark: boolean; tile: PcicuTile }) {
+  const ts = useTs();
   const p = palette(isDark);
   return (
     <TouchableOpacity
@@ -149,10 +151,10 @@ function PcicuTileCard({ isDark, tile }: { isDark: boolean; tile: PcicuTile }) {
         <Feather name={tile.icon as any} size={22} color={tile.color} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 15, fontWeight: "700", color: p.tp, marginBottom: 3 }} numberOfLines={1}>
+        <Text style={{ fontSize: Math.round(15 * ts), fontWeight: "700", color: p.tp, marginBottom: 3 }} numberOfLines={2}>
           {tile.title}
         </Text>
-        <Text style={{ fontSize: 12, lineHeight: 17, color: p.tm }} numberOfLines={2}>
+        <Text style={{ fontSize: Math.round(12 * ts), lineHeight: Math.round(17 * ts), color: p.tm }} numberOfLines={2}>
           {tile.subtitle}
         </Text>
       </View>

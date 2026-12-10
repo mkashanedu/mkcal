@@ -5,6 +5,24 @@ import { CBody, CBox, CBullets, CCard, CRef, CRow, CScreenHead, CTitle, palette,
 import { LESIONS, SPO2_TARGETS } from "@/constants/lesionPathways";
 import type { LesionPathway } from "@/constants/lesionPathways";
 
+/**
+ * Compact pill label for list rows: the full SpO2 string can be a whole
+ * sentence ("~80% (depends on band tightness) — acceptable 75–85%"),
+ * which crushed the row into a vertical letter column (the PA Banding
+ * bug). The pill shows only the numeric range / target; the full string
+ * stays in the detail header and the Quick SpO2 targets table.
+ * Display-only — the data itself is unchanged.
+ */
+function shortSpo2(spo2: string): string {
+  const range = spo2.match(/\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\s*%/);
+  if (range) return range[0].replace(/\s+/g, "");
+  const single = spo2.match(/~?\s*\d+(?:\.\d+)?\s*%/);
+  if (single) return single[0].replace(/\s+/g, "");
+  const gt = spo2.match(/>\s*\d+(?:\.\d+)?\s*%/);
+  if (gt) return gt[0].replace(/\s+/g, "");
+  return spo2.length > 14 ? "See detail" : spo2;
+}
+
 function LesionRow({ isDark, lesion, onPress }: { isDark: boolean; lesion: LesionPathway; onPress: () => void }) {
   const ts = useTs();
   const p = palette(isDark);
@@ -25,12 +43,12 @@ function LesionRow({ isDark, lesion, onPress }: { isDark: boolean; lesion: Lesio
       }}
     >
       <View style={{ width: 5, alignSelf: "stretch", borderRadius: 3, backgroundColor: lesion.accent }} />
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text style={{ fontSize: Math.round(14 * ts), fontWeight: "800", color: p.tp }}>{lesion.name}</Text>
         <Text style={{ fontSize: Math.round(12 * ts), color: p.tm }}>{lesion.short}</Text>
       </View>
-      <View style={{ backgroundColor: lesion.accent + "20", borderColor: lesion.accent + "55", borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 }}>
-        <Text style={{ fontSize: Math.round(11.5 * ts), fontWeight: "800", color: lesion.accent }}>{lesion.spo2}</Text>
+      <View style={{ flexShrink: 0, maxWidth: "52%", backgroundColor: lesion.accent + "20", borderColor: lesion.accent + "55", borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 }}>
+        <Text style={{ fontSize: Math.round(11.5 * ts), fontWeight: "800", color: lesion.accent }}>{shortSpo2(lesion.spo2)}</Text>
       </View>
       <Feather name="chevron-right" size={18} color={p.tm} />
     </TouchableOpacity>
@@ -54,7 +72,7 @@ function LesionDetail({ isDark, lesion, onBack }: { isDark: boolean; lesion: Les
 
       <View style={{ backgroundColor: lesion.accent + "18", borderColor: lesion.accent + "55", borderWidth: 1.5, borderRadius: 12, padding: 14, gap: 2 }}>
         <Text style={{ fontSize: Math.round(12 * ts), fontWeight: "700", color: lesion.accent }}>SpO2 TARGET</Text>
-        <Text style={{ fontSize: Math.round(17 * ts), fontWeight: "800", color: p.tp }}>{"SpO2 target: " + lesion.spo2}</Text>
+        <Text style={{ fontSize: Math.round(17 * ts), fontWeight: "800", color: p.tp }}>{lesion.spo2}</Text>
       </View>
 
       {lesion.sections.map((section) => (

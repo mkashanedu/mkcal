@@ -17,7 +17,9 @@ export function ProfessionalFooter() {
           borderColor: D ? "#1D5243" : "#E4EDF4",
           borderLeftWidth: D ? 4 : 0,
           borderLeftColor: D ? "#0D9488" : "transparent",
-          borderWidth: D ? 1 : 0,
+          // Light mode needs the border too — without it the card has
+          // the same background as the page and reads as loose text.
+          borderWidth: 1,
         },
       ]}
     >

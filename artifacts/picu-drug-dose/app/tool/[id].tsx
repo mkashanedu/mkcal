@@ -454,8 +454,8 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   // ── New: ICU Protocols ─────────────────────────────────────────────────────
   "streptokinase-empyema":{title:"Streptokinase — Empyema",icon:"shield",color:"#0D9488",subtitle:"Intrapleural Fibrinolysis Protocol"},
   // ── Ventilator & ABG Management ────────────────────────────────────────────
-  "ventilator":{title:"Ventilator & ABG Management",icon:"wind",color:"#0D9488",subtitle:"PALICC 2023 · Harriet Lane · Hamilton C3"},
-  "lab-scan":{title:"Lab Scan — Report Reader",icon:"file-text",color:"#0D9488",subtitle:"Photo or typed values · confirm → flags · history · calcs · X-Ray + ECG"},
+  "ventilator":{title:"Ventilator & ABG Management",icon:"wind",color:"#2563EB",subtitle:"PALICC 2023 · Harriet Lane · Hamilton C3"},
+  "lab-scan":{title:"Lab Scan — Report Reader",icon:"file-text",color:"#0891B2",subtitle:"Photo or typed values · confirm → flags · history · calcs · X-Ray + ECG"},
   "ai-assistant":{title:"PeadsCal Assistant — AI Chat",icon:"message-circle",color:"#7C3AED",subtitle:"Grounded answers · all app data · dose verify · gap list"},
   "dose-chart":{title:"Patient Dose Chart",icon:"file-text",color:"#0D9488",subtitle:"One patient · emergency drugs + infusions · share/print"},
   "quiz":{title:"Quiz Mode",icon:"help-circle",color:"#7C3AED",subtitle:"MCQs built from the formulary · offline practice"},
@@ -2566,7 +2566,10 @@ export default function ToolDetailScreen() {
 
       <ScrollView contentContainerStyle={{padding:16,paddingBottom:60}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {renderContent()}
-        <ProfessionalFooter/>
+        {/* The Assistant screen is chat + input only (user's order,
+            9 Dec 2026) — the branding footer card is omitted there.
+            Branding/attribution stays on every other tool screen. */}
+        {id !== "ai-assistant" ? <ProfessionalFooter/> : null}
       </ScrollView>
     </SafeAreaView>
   );

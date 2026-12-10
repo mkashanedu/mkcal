@@ -23,9 +23,21 @@
  *  - Drain: loss of 10 mL/kg/hour in the first hour = call the
  *    surgeon; tamponade signs (Drain Tracker).
  *  - Oliguria flag < 1 mL/kg/hr: Fluid Balance chart (KDIGO).
+ *  - Blood gases (Round 4): pH by Henderson–Hasselbalch from the
+ *    state's HCO₃/PaCO₂ — the same relation the ventilator sim and
+ *    the ABG Analyzer use; PaO₂ derived from SpO₂ on the standard
+ *    dissociation curve (P50 26.6, Hill n 2.7, as in the vent sim);
+ *    each case's starting HCO₃/PaCO₂ is anchored to its picture
+ *    (LCOS/CHB metabolic acidosis matching their lactate, PHT crisis
+ *    hypercapnia + hypoxaemia, JET near-normal, tamponade mild).
+ *    Responses: HCO₃ tracks the lactate load, PaCO₂ follows Winter's
+ *    expected compensation scaled by the learner's minute
+ *    ventilation, and the PHT card's hand-ventilation step blows
+ *    CO₂ off — so the card's pH 7.4–7.45 target is displayable.
  * Modelling simplifications (labelled, NOT sourced): the per-case
  * response coefficients, capture-threshold mA values, target heart
- * rates for pacing, and the per-step drift rates.
+ * rates for pacing, the per-step drift rates, and the gas-response
+ * coefficients above.
  */
 
 export type InfId = "epinephrine" | "milrinone" | "norepinephrine" | "dopamine" | "dobutamine" | "vasopressin";
@@ -84,8 +96,11 @@ export interface CardiacCase {
   weightKg: number;
   story: string;
   kind: "lcos" | "jet" | "pht" | "chb" | "tamponade";
-  /** starting physiology (simplified model state) */
-  start: { hr: number; map: number; cvp: number; spo2: number; lactate: number; uop: number; drainMlKgHr: number };
+  /** scenario goal line, drawn from the case's own card/scoring rules */
+  goal: string;
+  /** starting physiology (simplified model state); paco2/hco3 anchor
+   *  the case's starting blood gas to its picture (see header) */
+  start: { hr: number; map: number; cvp: number; spo2: number; lactate: number; uop: number; drainMlKgHr: number; paco2: number; hco3: number };
   captureThresholdMa: number; // pacing capture threshold (simplification)
   paceTargetRate: number; // case target when pacing (simplification)
   hintCard: string;
@@ -101,7 +116,8 @@ export const CARDIAC_CASES: CardiacCase[] = [
     story:
       "Six hours after an arterial switch operation. Cool peripheries, capillary refill 4 s, urine output falling, lactate rising. The LCOS picture: the heart is not delivering — tissues are under-supplied (lactate should be < 2).",
     kind: "lcos",
-    start: { hr: 168, map: 38, cvp: 7, spo2: 97, lactate: 4.2, uop: 0.3, drainMlKgHr: 1 },
+    goal: "Goals: lactate < 2 · urine output ≥ 1 mL/kg/hr · MAP ≥ 40 — with inotropic support started (the LCOS card).",
+    start: { hr: 168, map: 38, cvp: 7, spo2: 97, lactate: 4.2, uop: 0.3, drainMlKgHr: 1, paco2: 32, hco3: 15 },
     captureThresholdMa: 5, paceTargetRate: 110,
     hintCard: "the LCOS card",
     initial: { infusions: { dopamine: 5 } },
@@ -114,7 +130,8 @@ export const CARDIAC_CASES: CardiacCase[] = [
     story:
       "Day 1 after VSD closure. Narrow-complex tachycardia at 185 with loss of AV synchrony; BP drifting down. JET is catecholamine-sensitive and commonest after VSD, TOF, CAVSD and truncus repairs.",
     kind: "jet",
-    start: { hr: 185, map: 42, cvp: 11, spo2: 96, lactate: 2.8, uop: 0.5, drainMlKgHr: 0.5 },
+    goal: "Goals: JET rate < 160, or AV synchrony restored by AV-sequential pacing · lactate < 2 (the JET card).",
+    start: { hr: 185, map: 42, cvp: 11, spo2: 96, lactate: 2.8, uop: 0.5, drainMlKgHr: 0.5, paco2: 34, hco3: 17 },
     captureThresholdMa: 5, paceTargetRate: 150,
     hintCard: "the JET card",
     initial: { infusions: { epinephrine: 0.1 } },
@@ -127,7 +144,8 @@ export const CARDIAC_CASES: CardiacCase[] = [
     story:
       "After suctioning, saturations fall, CVP rises and BP starts to fall — a pulmonary hypertensive crisis: pulmonary pressure at or above systemic pressure. Suction is a common trigger.",
     kind: "pht",
-    start: { hr: 172, map: 40, cvp: 16, spo2: 82, lactate: 3.1, uop: 0.4, drainMlKgHr: 0.5 },
+    goal: "Goals: SpO₂ back in the high 90s · CVP falling · pH 7.4–7.45 (the PHT crisis card).",
+    start: { hr: 172, map: 40, cvp: 16, spo2: 82, lactate: 3.1, uop: 0.4, drainMlKgHr: 0.5, paco2: 58, hco3: 26 },
     captureThresholdMa: 5, paceTargetRate: 110,
     hintCard: "the PHT crisis card",
     initial: { fio2: 0.6 },
@@ -140,7 +158,8 @@ export const CARDIAC_CASES: CardiacCase[] = [
     story:
       "Epicardial wires are in place. The rhythm is complete heart block at 45/min with a falling BP and poor perfusion. The ventricle is not following the atrium at all.",
     kind: "chb",
-    start: { hr: 45, map: 34, cvp: 10, spo2: 95, lactate: 3.4, uop: 0.3, drainMlKgHr: 0.5 },
+    goal: "Goals: ventricular pacing capturing above the threshold at ≥ 90/min · lactate < 2 (the Pacing Helper).",
+    start: { hr: 45, map: 34, cvp: 10, spo2: 95, lactate: 3.4, uop: 0.3, drainMlKgHr: 0.5, paco2: 33, hco3: 17 },
     captureThresholdMa: 5, paceTargetRate: 110,
     hintCard: "the Pacing Helper",
     initial: {},
@@ -153,7 +172,8 @@ export const CARDIAC_CASES: CardiacCase[] = [
     story:
       "Two hours post-op the drain is losing heavily. Then the drain output suddenly stops — while CVP climbs and BP falls. A blocked drain with impending tamponade is a surgical emergency: a loss of 10 mL/kg/hour in the first hour is the absolute indication to call the surgeon.",
     kind: "tamponade",
-    start: { hr: 160, map: 44, cvp: 9, spo2: 96, lactate: 2.6, uop: 0.6, drainMlKgHr: 9 },
+    goal: "Goals: the surgeon called — recognition and escalation is the treatment-critical step · lactate < 2 (the Drain Tracker).",
+    start: { hr: 160, map: 44, cvp: 9, spo2: 96, lactate: 2.6, uop: 0.6, drainMlKgHr: 9, paco2: 34, hco3: 18 },
     captureThresholdMa: 5, paceTargetRate: 110,
     hintCard: "the Drain Tracker (tamponade signs)",
     initial: {},
@@ -169,6 +189,9 @@ export interface CardiacState {
   lactate: number;
   uop: number;
   drainMlKgHr: number;
+  /** blood-gas state (Round 4): pH and PaO₂ are derived in compute */
+  paco2: number;
+  hco3: number;
   settings: CardiacSettings;
 }
 
@@ -193,6 +216,11 @@ export interface CardiacResult {
   lactate: number;
   uop: number;
   drainMlKgHr: number;
+  /** blood gas (Round 4): pH via Henderson–Hasselbalch, PaO₂ from SpO₂ */
+  ph: number;
+  paco2: number;
+  pao2: number;
+  hco3: number;
   vis: number;
   paced: boolean;
   avSynchrony: boolean;
@@ -200,6 +228,16 @@ export interface CardiacResult {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * PaO₂ from SpO₂ — inverse of the standard Hill-type dissociation
+ * curve the ventilator sim uses (P50 26.6 mmHg, n 2.7; labelled
+ * simplification, so the gas always agrees with the monitor's SpO₂).
+ */
+export function pao2FromSpo2(spo2: number): number {
+  const s = clamp(spo2, 40, 99.5) / 100;
+  return Math.round(26.6 * Math.pow(s / (1 - s), 1 / 2.7));
+}
 
 /** Pure display computation from state + settings. */
 export function computeCardiac(c: CardiacCase, s: CardiacState): CardiacResult {
@@ -232,6 +270,12 @@ export function computeCardiac(c: CardiacCase, s: CardiacState): CardiacResult {
       }
     }
   }
+  // Blood gas — pH from HCO₃/PaCO₂ (Henderson–Hasselbalch, the same
+  // relation as the ABG Analyzer), PaO₂ from the SpO₂ above.
+  const ph = 6.1 + Math.log10(s.hco3 / (0.03 * s.paco2));
+  const pao2 = pao2FromSpo2(s.spo2);
+  if (ph < 7.2) warnings.push(`ABG pH ${ph.toFixed(2)} — severe acidosis.`);
+  if (c.kind === "pht" && ph < 7.4) warnings.push(`ABG pH ${ph.toFixed(2)} — the PHT card targets pH 7.4–7.45: hand-ventilate with 100% oxygen at a fast rate to bring PaCO₂ down.`);
   if (s.lactate >= 2) warnings.push(`Lactate ${s.lactate.toFixed(1)} — the LCOS card: lactate should be < 2; tissues are under-supplied.`);
   if (s.uop < 1) warnings.push(`Urine output ${s.uop.toFixed(1)} mL/kg/hr — oliguria range (< 1, KDIGO flag in the Fluid Balance chart).`);
   if (c.kind === "tamponade" && s.cvp >= 14 && s.drainMlKgHr < 2) {
@@ -242,6 +286,8 @@ export function computeCardiac(c: CardiacCase, s: CardiacState): CardiacResult {
     hr: Math.round(s.hr), rhythm, map: Math.round(s.map), cvp: Math.round(s.cvp),
     spo2: Math.round(s.spo2), lactate: Math.round(s.lactate * 10) / 10,
     uop: Math.round(s.uop * 10) / 10, drainMlKgHr: Math.round(s.drainMlKgHr * 10) / 10,
+    ph: Math.round(ph * 100) / 100, paco2: Math.round(s.paco2), pao2,
+    hco3: Math.round(s.hco3 * 10) / 10,
     vis, paced, avSynchrony, warnings,
   };
 }
@@ -360,6 +406,25 @@ export function advanceCardiac(c: CardiacCase, s: CardiacState): CardiacState {
   if (c.kind !== "pht") {
     n.spo2 = clamp(n.spo2 + (st.fio2 - 0.4) * 4 + (st.peep - 5) * 0.3, 70, 100);
   }
+
+  // Blood gases (Round 4, simplified model — see header): HCO₃
+  // tracks the lactate load (clearing lactate rebuilds buffer; in
+  // the PHT case the raised HCO₃ of compensation also drifts back
+  // toward normal as CO₂ normalises). PaCO₂ follows Winter's
+  // expected compensation for the current HCO₃, scaled by the
+  // learner's minute ventilation against the default settings; the
+  // PHT card's fast-rate hand ventilation with 100% O₂ blows CO₂
+  // off, while an untreated crisis lets it climb.
+  n.hco3 = clamp(s.hco3 - (n.lactate - s.lactate) * 2, 8, 30);
+  if (c.kind === "pht") n.hco3 = clamp(n.hco3 + (24 - n.hco3) * 0.35, 8, 30);
+  const mvScale = (25 * 7) / Math.max(30, st.ventRate * st.vtMlKg);
+  let targetPaco2 = clamp((n.hco3 < 20 ? 1.5 * n.hco3 + 8 : 40) * mvScale, 22, 80);
+  if (c.kind === "pht") {
+    if (st.handVentilating && st.fio2 >= 0.95) targetPaco2 *= 0.85;
+    else if (!st.handVentilating && st.fio2 < 0.8) targetPaco2 = Math.max(targetPaco2, s.paco2 + 4);
+  }
+  n.paco2 = clamp(s.paco2 + (targetPaco2 - s.paco2) * 0.55, 20, 95);
+
   n.settings = { ...st, fluidBolus: false, sedated: false, handVentilating: false };
   return n;
 }

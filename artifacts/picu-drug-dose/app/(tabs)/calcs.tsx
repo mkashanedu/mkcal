@@ -935,6 +935,8 @@ export default function CalcsScreen() {
                       lines: [
                         `Lorazepam 0.1 mg/kg IV → ${Math.min(lorzDose, lorzMax).toFixed(2)} mg (max 4 mg)`,
                         `OR Diazepam 0.3 mg/kg PR → ${+(0.3 * seWtN).toFixed(2)} mg (max 10 mg)`,
+                        `NO IV ACCESS → Midazolam 0.2 mg/kg IM → ${Math.min(+(0.2 * seWtN).toFixed(2), 10)} mg (max 10 mg)`,
+                        "OR Buccal midazolam (age-banded): 6 mo–1 yr 2.5 mg · 1–4 yr 5 mg · 5–9 yr 7.5 mg · 10–17 yr 10 mg",
                         "Can repeat BZD once after 5 min if no response",
                       ],
                     },
@@ -943,7 +945,7 @@ export default function CalcsScreen() {
                       lines: [
                         `Phenytoin 20 mg/kg IV → ${phenytoinDose} mg at ≤${phenytoinRate} mg/min (ECG monitor)`,
                         `OR Phenobarbitone 20 mg/kg IV → ${phenobarb} mg at ≤30 mg/min`,
-                        `OR Levetiracetam 40–60 mg/kg IV → ${+(40 * seWtN).toFixed(0)}–${+(60 * seWtN).toFixed(0)} mg`,
+                        `OR Levetiracetam 40–60 mg/kg IV → ${+(40 * seWtN).toFixed(0)}–${Math.min(+(60 * seWtN).toFixed(0), 4500)} mg (max 4500 mg)`,
                       ],
                     },
                     {

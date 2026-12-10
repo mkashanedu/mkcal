@@ -1570,7 +1570,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
       )}
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark} color="#7C3AED">🗣 Explain in simple words — AI explanation</CTitle>
+        <CTitle isDark={isDark} color="#7C3AED">Explain in simple words — AI explanation</CTitle>
         <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, lineHeight: Math.round(17 * ts), marginBottom: 10 }}>
           The AI explains these results in simple words — it cannot invent a new number; any reply containing a
           number that is not in the data is rejected, and the app's own interpretation above remains.
@@ -1608,7 +1608,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
 
       {hints.length > 0 ? (
         <CCard isDark={isDark}>
-          <CTitle isDark={isDark} color="#D97706">💊 {lt(lang, "drugHintTitle")}</CTitle>
+          <CTitle isDark={isDark} color="#D97706">{lt(lang, "drugHintTitle")}</CTitle>
           <View style={{ gap: 12 }}>
             {hints.map((h) => (
               <View key={h.id} style={{ gap: 6 }}>
@@ -1713,7 +1713,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
 
       {hasCritical ? (
         <CCard isDark={isDark}>
-          <CTitle isDark={isDark} color="#DC2626">⏰ {lt(lang, "reminderTitle")}</CTitle>
+          <CTitle isDark={isDark} color="#DC2626">{lt(lang, "reminderTitle")}</CTitle>
           <View style={{ flexDirection: "row", gap: 8 }}>
             {[1, 2, 4].map((h) => (
               <TouchableOpacity

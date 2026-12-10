@@ -20,6 +20,17 @@
  *    approximation, P50 26.6 mmHg), the HR response to hypoxaemia, and
  *    case SpO₂ targets where no sourced band exists (bronchiolitis,
  *    neonatal RDS).
+ *  - Round 4 (Hamilton C3 parameter completion): pressure support in
+ *    SIMV delivers a spontaneous tidal volume of PS × the case's own
+ *    compliance (the same compliance every other breath uses — no new
+ *    physiology); spontaneous breaths add their own Vt × rate to
+ *    minute and alveolar ventilation. P ramp only shapes the drawn
+ *    pressure rise; ETS only sets where the drawn PS breath cycles
+ *    off (flow decay time constant 0.35 s). The apnea watch monitors
+ *    SPONTANEOUS breaths in SIMV: a case declares its longest
+ *    spontaneous pause (bronchiolitis — its story is apnoeas); a
+ *    longer set apnea time stays silent, a shorter one alarms while
+ *    the mandatory backup breaths continue at the set rate.
  */
 
 export type VentMode = "volume" | "pressure" | "simv";
@@ -33,6 +44,11 @@ export interface VentSettings {
   rate: number; // set rate (f) /min
   tiSec: number; // inspiratory time
   triggerLMin: number; // flow trigger (display convention, C3-style)
+  ps: number; // pressure support ABOVE PEEP for SIMV spontaneous breaths, cmH2O
+  rampMs: number; // P ramp / rise time, ms — shapes the pressure rise in PC + PS breaths
+  etsPct: number; // expiratory trigger sensitivity, % of peak flow — cycles PS breaths off
+  plimit: number; // high-pressure alarm limit (P limit), cmH2O
+  apneaSec: number; // apnea backup time, s — SIMV spontaneous-breath watch
 }
 
 export interface VentCase {
@@ -41,7 +57,8 @@ export interface VentCase {
   ageLabel: string;
   weightKg: number;
   story: string;
-  /** chest X-ray schematic kind (original labelled SVG in the UI) */
+  /** chest X-ray kind — selects the case's real film in the UI (the
+   *  post-op case keeps a labelled schematic: no open-licence film) */
   cxr: "hyperinflation" | "ards" | "consolidation" | "postop" | "rds";
   cxrCaption: string;
   // physiology parameters (simplified model — see header)
@@ -57,6 +74,10 @@ export interface VentCase {
   hrBase: number;
   /** spontaneous breaths/min added in SIMV (simplification) */
   spontRate: number;
+  /** longest spontaneous pause (s) the case's patient makes — the
+   *  SIMV apnea watch compares the set apnea time against it
+   *  (simplification; bronchiolitis only — its story is apnoeas) */
+  apneaPauseSec: number;
   // starting point (the "wrong-ish" initial settings the learner inherits)
   initial: VentSettings;
   initialNote: string;
@@ -91,7 +112,8 @@ export const VENT_CASES: VentCase[] = [
     pao2Anchor: 65,
     hrBase: 150,
     spontRate: 6,
-    initial: { mode: "volume", fio2: 0.5, peep: 5, vtMlKg: 7, pinsp: 19, rate: 40, tiSec: 0.8, triggerLMin: 1 },
+    apneaPauseSec: 18,
+    initial: { mode: "volume", fio2: 0.5, peep: 5, vtMlKg: 7, pinsp: 19, rate: 40, tiSec: 0.8, triggerLMin: 1, ps: 10, rampMs: 100, etsPct: 25, plimit: 40, apneaSec: 15 },
     initialNote: "Rate 40 with Ti 0.8 s leaves a very short expiratory time for obstructed lungs.",
     spo2Low: 90,
     spo2High: 96,
@@ -121,7 +143,8 @@ export const VENT_CASES: VentCase[] = [
     pao2Anchor: 58,
     hrBase: 130,
     spontRate: 2,
-    initial: { mode: "volume", fio2: 0.8, peep: 5, vtMlKg: 9, pinsp: 25, rate: 22, tiSec: 0.9, triggerLMin: 1 },
+    apneaPauseSec: 0,
+    initial: { mode: "volume", fio2: 0.8, peep: 5, vtMlKg: 9, pinsp: 25, rate: 22, tiSec: 0.9, triggerLMin: 1, ps: 10, rampMs: 100, etsPct: 25, plimit: 40, apneaSec: 15 },
     initialNote: "Vt 9 mL/kg with PEEP 5 — too big and too little PEEP for this lung.",
     spo2Low: 88,
     spo2High: 92,
@@ -151,7 +174,8 @@ export const VENT_CASES: VentCase[] = [
     pao2Anchor: 62,
     hrBase: 135,
     spontRate: 4,
-    initial: { mode: "volume", fio2: 0.6, peep: 5, vtMlKg: 8, pinsp: 21, rate: 24, tiSec: 0.8, triggerLMin: 1 },
+    apneaPauseSec: 0,
+    initial: { mode: "volume", fio2: 0.6, peep: 5, vtMlKg: 8, pinsp: 21, rate: 24, tiSec: 0.8, triggerLMin: 1, ps: 10, rampMs: 100, etsPct: 25, plimit: 40, apneaSec: 15 },
     initialNote: "PEEP 5 is below what the consolidated, recruitable lung needs.",
     spo2Low: 92,
     spo2High: 98,
@@ -181,7 +205,8 @@ export const VENT_CASES: VentCase[] = [
     pao2Anchor: 70,
     hrBase: 145,
     spontRate: 3,
-    initial: { mode: "volume", fio2: 0.5, peep: 4, vtMlKg: 8, pinsp: 22, rate: 28, tiSec: 0.7, triggerLMin: 1 },
+    apneaPauseSec: 0,
+    initial: { mode: "volume", fio2: 0.5, peep: 4, vtMlKg: 8, pinsp: 22, rate: 28, tiSec: 0.7, triggerLMin: 1, ps: 10, rampMs: 100, etsPct: 25, plimit: 40, apneaSec: 15 },
     initialNote: "PEEP 4 is below the module minimum of 5 for a stiff post-bypass lung.",
     spo2Low: 95,
     spo2High: 100,
@@ -211,7 +236,8 @@ export const VENT_CASES: VentCase[] = [
     pao2Anchor: 55,
     hrBase: 155,
     spontRate: 0,
-    initial: { mode: "pressure", fio2: 0.6, peep: 5, vtMlKg: 6, pinsp: 19, rate: 50, tiSec: 0.35, triggerLMin: 1 },
+    apneaPauseSec: 0,
+    initial: { mode: "pressure", fio2: 0.6, peep: 5, vtMlKg: 6, pinsp: 19, rate: 50, tiSec: 0.35, triggerLMin: 1, ps: 10, rampMs: 100, etsPct: 25, plimit: 40, apneaSec: 15 },
     initialNote: "Pressure mode at PIP 24 — watch what Vt that delivers as compliance changes.",
     spo2Low: 88,
     spo2High: 95,
@@ -263,6 +289,15 @@ export interface VentResult {
   paco2: number;
   ph: number;
   hr: number;
+  /** spontaneous-breath tidal volume in SIMV (PS × case compliance); 0 otherwise */
+  spontVtMl: number;
+  /** the case's spontaneous rate counted in SIMV; 0 in other modes */
+  spontRate: number;
+  /** highest pressure any breath reaches: max(mandatory Ppeak, PEEP + PS) */
+  peakPressure: number;
+  /** SIMV apnea watch fired: the case's longest spontaneous pause
+   *  exceeds the set apnea time (backup breaths continue) */
+  apnea: boolean;
   warnings: string[];
   alarms: string[];
 }
@@ -314,6 +349,18 @@ export function computeVent(c: VentCase, s: VentState): VentResult {
   }
   const vtMlKg = vtMl / c.weightKg;
   const driving = pplat - st.peep;
+
+  // Round 4 — pressure support (SIMV only): each spontaneous breath
+  // takes PS × the case's own compliance (the same compliance every
+  // other breath uses), and those breaths ventilate too — they add
+  // their own Vt × rate to minute and alveolar ventilation below.
+  const spontRate = st.mode === "simv" ? c.spontRate : 0;
+  const spontVtMl = st.mode === "simv" ? Math.max(0, st.ps) * comp : 0;
+  /** Highest pressure any breath reaches: mandatory peak vs PEEP + PS. */
+  const peakPressure = Math.max(pip, st.mode === "simv" ? st.peep + Math.max(0, st.ps) : pip);
+  /** Apnea watch: the case's longest spontaneous pause vs the set time. */
+  const apnea = st.mode === "simv" && c.apneaPauseSec > 0 && c.apneaPauseSec > st.apneaSec;
+
   const ie = ieFromRateTi(totalRate, st.tiSec);
   const teSec = Math.max(0.05, ie.teSec);
   const map = meanAirwayPressure(pip, st.peep, st.tiSec, teSec);
@@ -326,7 +373,11 @@ export function computeVent(c: VentCase, s: VentState): VentResult {
 
   // Ventilation → PaCO₂ (inverse to alveolar ventilation; case baseline
   // is defined so the initial state is self-consistent — simplification).
-  const alveolarVentMl = Math.max(50, totalRate * Math.max(0, vtMl - c.deadSpaceMl));
+  const alveolarVentMl = Math.max(
+    50,
+    st.rate * Math.max(0, vtMl - c.deadSpaceMl) +
+      spontRate * Math.max(0, spontVtMl - c.deadSpaceMl),
+  );
   const refAlveolar = c.initial.rate * Math.max(1, (c.initial.mode === "pressure"
     ? Math.max(0, c.initial.pinsp) * comp
     : c.initial.vtMlKg * c.weightKg) - c.deadSpaceMl);
@@ -377,15 +428,19 @@ export function computeVent(c: VentCase, s: VentState): VentResult {
   if (ph < 7.15) alarms.push(`pH ${ph.toFixed(2)} — severe acidosis, below even the severe-PARDS permissive floor of 7.15.`);
   else if (ph < 7.2) warnings.push(`pH ${ph.toFixed(2)} — below the permissive-hypercapnia floor of 7.20. Improve ventilation.`);
   if (paco2 > 70) warnings.push(`PaCO₂ ${paco2.toFixed(0)} mmHg is high — check minute ventilation and dead space.`);
+  if (peakPressure > st.plimit) alarms.push(`Peak pressure ${peakPressure.toFixed(0)} cmH₂O exceeds the set P limit (${st.plimit} cmH₂O) — reduce Vt / pressure, or raise the limit deliberately.`);
+  if (apnea) alarms.push(`Apnea watch: this patient pauses spontaneous breathing for up to ${c.apneaPauseSec} s — longer than the set apnea time (${st.apneaSec} s). Mandatory backup breaths continue at the set rate.`);
+  if (st.mode === "simv" && st.ps <= 0 && c.spontRate > 0) warnings.push("Pressure support is 0 — the spontaneous breaths are unassisted. Set PS above PEEP to support them.");
 
   const flowLs = inspiratoryFlowLs(vtMl, st.tiSec);
   return {
     vtMl, vtMlKg, pip, pplat, driving, map, teSec, autoPeep,
-    minuteVentMl: totalRate * vtMl, alveolarVentMl, pao2, spo2, paco2,
+    minuteVentMl: st.rate * vtMl + spontRate * spontVtMl, alveolarVentMl, pao2, spo2, paco2,
     ph: Math.round(ph * 100) / 100, hr, warnings, alarms,
     totalRate,
-    mvL: minuteVentL(totalRate, vtMl),
-    vaL: alveolarVentL(totalRate, vtMl, c.deadSpaceMl),
+    spontVtMl, spontRate, peakPressure, apnea,
+    mvL: minuteVentL(st.rate, vtMl) + minuteVentL(spontRate, spontVtMl),
+    vaL: alveolarVentL(st.rate, vtMl, c.deadSpaceMl) + alveolarVentL(spontRate, spontVtMl, c.deadSpaceMl),
     vdMl: c.deadSpaceMl,
     anatomicVdMl: anatomicDeadSpaceMl(c.weightKg),
     vdVt: vdVtRatio(c.deadSpaceMl, vtMl),
@@ -447,33 +502,142 @@ export function scoreVent(c: VentCase, s: VentState): VentScore {
 }
 
 /**
- * Waveform sample points (0–100 x, value arrays) for the UI's original
- * SVG traces. Pressure: rise → hold → fall to PEEP. Flow: inspiratory
- * square-ish, expiratory decay that fails to reach zero when trapping.
+ * Waveform sample points for the UI's monitor traces — a tile of
+ * THREE consecutive breaths per array (the UI's time-based sweep
+ * shows ~2.4 of them), drawn with physiologically exact geometry per
+ * mode (presentation only; every value comes from the engine
+ * result `r`):
+ *
+ *  Pressure control — pressure: near-vertical rise, rounded corner,
+ *  flat plateau at Ppeak, near-vertical fall to PEEP. Flow: sharp
+ *  upstroke, then a smooth decelerating (convex) downslope to ~zero.
+ *  Volume control / SIMV — flow: a rectangle (vertical rise, flat top,
+ *  vertical drop). Pressure: a concave-down ascending ramp ("shark
+ *  fin") peaking at end-inspiration, then a drop to the PEEP baseline.
+ *  Expiration (both modes): a sharp negative flow spike, then a
+ *  concave exponential decay that returns to the zero line. With
+ *  auto-PEEP the expiratory flow is cut off at 22% of its peak, and
+ *  each breath leaves 16% of Vt behind — the volume baseline visibly
+ *  STEPS UP from breath to breath across the tile.
+ *  Volume: concave rise to Vt in pressure control, a linear ramp in
+ *  volume control, exponential emptying in expiration.
+ *  Round 4: the pressure-control rise is shaped by the set P ramp
+ *  (rise time), and in SIMV each mandatory breath's expiratory phase
+ *  carries ONE pressure-supported spontaneous breath (a teaching
+ *  tile — real SIMV timing interleaves them at the case's spont
+ *  rate): pressure ramps up to PEEP + PS over the P ramp, flow
+ *  decelerates with the model's 0.35 s time constant and the breath
+ *  cycles off when flow decays to the set ETS % of peak, then the
+ *  supported volume (r.spontVtMl) empties.
+ *
+ * Flow is drawn in normalised display units (as before); pressure is
+ * cmH₂O and volume is mL — both straight from the engine.
  */
 export function waveformPoints(
   c: VentCase,
   s: VentState,
   r: VentResult,
-): { pressure: number[]; flow: number[] } {
+): { pressure: number[]; flow: number[]; volume: number[] } {
   const st = s.settings;
   const tTotal = 60 / st.rate;
   const inspFrac = clamp(st.tiSec / tTotal, 0.05, 0.9);
+  const peep = st.peep;
+  const dp = Math.max(0, r.pip - peep); // pressure swing above PEEP
+  const vt = Math.max(1, r.vtMl);
+  const pc = st.mode === "pressure";
+
+  const PEAK_IN = 78; // inspiratory flow peak (display units)
+  const PEAK_OUT = 72; // expiratory flow peak (display units)
+  // Trapped fractions when auto-PEEP is present: expiratory flow is
+  // still running at this share of its peak when the next breath hits,
+  // and a matching share of the tidal volume never leaves the lung.
+  const trapFlow = r.autoPeep ? 0.22 : 0;
+  const trapVol = r.autoPeep ? 0.16 : 0;
+
+  const smooth = (x: number) => x * x * (3 - 2 * x); // smoothstep 0→1
+
+  // Round 4 trace parameters: P ramp (rise time, s) shapes the
+  // pressure-control upstroke and the PS breath's rise; ETS sets the
+  // PS cycle-off point on the flow decay (time constant 0.35 s).
+  const rampSec = Math.max(0.02, st.rampMs / 1000);
+  const pcRiseFrac = clamp(rampSec / st.tiSec, 0.03, 0.9);
+  const simv = st.mode === "simv";
+  const psAmp = simv ? Math.max(0, st.ps) : 0;
+  const spontVt = simv ? Math.max(0, r.spontVtMl) : 0;
+  const teSecW = tTotal * (1 - inspFrac); // expiratory seconds per mandatory cycle
+  const psStartSec = 0.25 * teSecW;
+  const psCycleSec = rampSec + 0.35 * Math.log(100 / clamp(st.etsPct, 1, 99));
+
   const pressure: number[] = [];
   const flow: number[] = [];
-  const N = 50;
-  for (let i = 0; i < N; i++) {
-    const t = i / (N - 1);
-    if (t < inspFrac * 0.25) pressure.push(st.peep + (r.pip - st.peep) * (t / (inspFrac * 0.25)));
-    else if (t < inspFrac) pressure.push(r.pip);
-    else if (t < inspFrac + 0.08) pressure.push(r.pip - (r.pip - st.peep) * ((t - inspFrac) / 0.08));
-    else pressure.push(st.peep);
-    if (t < inspFrac) flow.push(60 + 20 * Math.sin((t / inspFrac) * Math.PI * 0.5));
-    else {
-      const et = (t - inspFrac) / (1 - inspFrac);
-      const base = -70 * Math.exp(-3 * et);
-      flow.push(r.autoPeep ? base - 12 * (1 - et) : base);
+  const volume: number[] = [];
+  const BREATHS = 3;
+  const M = 160; // samples per breath
+  for (let b = 0; b < BREATHS; b++) {
+    // End-expiratory volume this breath starts from — with trapping
+    // it climbs by trapVol × Vt every breath (the visible step-up).
+    const base = b * trapVol * vt;
+    for (let j = 0; j < M; j++) {
+      const t = j / (M - 1); // 0..1 across this breath
+      if (t < inspFrac) {
+        const u = t / inspFrac; // 0..1 across inspiration
+        if (pc) {
+          // Rise shaped by the set P ramp (rounded by smoothstep),
+          // then a flat plateau at Ppeak.
+          pressure.push(peep + dp * smooth(Math.min(1, u / pcRiseFrac)));
+          // Sharp upstroke, then a decelerating convex downslope to ~0.
+          flow.push(PEAK_IN * Math.pow(1 - u, 0.62) * (u < 0.03 ? u / 0.03 : 1));
+          // Concave rise: fast early filling that slows toward Vt.
+          volume.push(base + (vt * (1 - Math.exp(-3.2 * u))) / (1 - Math.exp(-3.2)));
+        } else {
+          // Concave-down ascending ramp ("shark fin") peaking at Ppeak.
+          pressure.push(peep + dp * Math.pow(u, 0.62));
+          // Rectangle: vertical rise, flat top, vertical drop at Ti end.
+          flow.push(u < 0.05 ? PEAK_IN * (u / 0.05) : PEAK_IN);
+          // Constant flow → volume ramps up linearly to Vt.
+          volume.push(base + vt * u);
+        }
+      } else {
+        const et = (t - inspFrac) / (1 - inspFrac); // 0..1 across expiration
+        // Pressure falls back to PEEP — near-vertical in pressure
+        // control, shouldering off the peak a touch more slowly in VC.
+        const fall = pc ? 0.05 : 0.09;
+        let pV = peep + dp * (1 - smooth(Math.min(1, et / fall)));
+        // Sharp negative spike, then concave exponential decay toward
+        // the trapped floor (zero when there is no auto-PEEP).
+        const spike = Math.min(1, et / 0.045);
+        let fV = -PEAK_OUT * spike * (trapFlow + (1 - trapFlow) * Math.exp(-3.1 * et));
+        // Exponential emptying toward the NEXT breath's baseline —
+        // with trapping that baseline sits trapVol × Vt higher, so
+        // the trace steps up breath-over-breath across the tile.
+        let vV = base + vt * (trapVol + (1 - trapVol) * Math.exp(-3.4 * et));
+        // SIMV: one pressure-supported spontaneous breath rides in
+        // this expiratory phase (see the header note).
+        if (simv && psAmp > 0 && spontVt > 0) {
+          const tPs = et * teSecW - psStartSec; // seconds into the PS breath
+          if (tPs >= 0 && tPs <= psCycleSec) {
+            // PS inspiration: pressure ramps to PEEP + PS over the
+            // P ramp; flow decelerates exponentially; volume fills
+            // toward the supported Vt.
+            const rise = smooth(Math.min(1, tPs / rampSec));
+            pV = peep + psAmp * rise;
+            const decayT = Math.max(0, tPs - rampSec);
+            const psFlow = PEAK_IN * 0.55 * Math.exp(-decayT / 0.35) * (tPs < rampSec ? 0.4 + 0.6 * rise : 1);
+            fV = Math.max(fV, psFlow);
+            vV += (spontVt * (1 - Math.exp(-3 * (tPs / psCycleSec)))) / (1 - Math.exp(-3));
+          } else if (tPs > psCycleSec && tPs <= psCycleSec + 0.7) {
+            // PS expiration: pressure settles back to PEEP and the
+            // supported volume empties.
+            const dt = tPs - psCycleSec;
+            pV = peep + psAmp * Math.exp(-4 * dt);
+            vV += spontVt * Math.exp(-3 * dt);
+          }
+        }
+        pressure.push(pV);
+        flow.push(fV);
+        volume.push(vV);
+      }
     }
   }
-  return { pressure, flow };
+  return { pressure, flow, volume };
 }

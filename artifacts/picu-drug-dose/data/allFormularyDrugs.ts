@@ -1,4 +1,4 @@
-// Combined formulary: base 174 drugs + 317 Harriet Lane 24th ed. drugs = 491 total
+// Combined formulary: base 174 drugs + 315 Harriet Lane 24th ed. drugs = 489 total
 // This file wires the HL drug batches into the formulary without modifying formularyData.ts
 import {
   FORMULARY_DRUGS as BASE_FORMULARY_DRUGS,

@@ -14,6 +14,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -60,7 +61,7 @@ const NAV_GROUPS: { title: string; icon: string; items: NavItem[] }[] = [
     icon: "sliders",
     items: [
       { label: "Drug Calculator", icon: "sliders", route: "/calculator", color: "#0D9488", description: "548 drugs — Harriet Lane & Nelson's" },
-      { label: "Drug Infusions", icon: "activity", route: "/infusion", color: "#7C3AED", description: "IV drip & infusion calculator" },
+      { label: "Drug Infusions", icon: "activity", route: "/infusion", color: "#059669", description: "IV drip & infusion calculator" },
       { label: "Study & Learning", icon: "book-open", route: "/tool/study", color: "#7C3AED", description: "Illustrated topics · flashcards · MCQs" },
     ],
   },
@@ -71,7 +72,7 @@ const NAV_GROUPS: { title: string; icon: string; items: NavItem[] }[] = [
       { label: "Formulary", icon: "book-open", route: "/formulary", color: "#0D9488", description: "Tablets, syrups, nebulisers & IV" },
       { label: "Toxicology & Antidotes", icon: "shield", route: "/toxicology", color: "#991B1B", description: "35 antidotes with weight-based dosing" },
       { label: "Tools & Hubs", icon: "tool", route: "/tools", color: "#16A34A", description: "Every tool in its own hub · Ventilator · Scores · Safety" },
-      { label: "Y-Site Compatibility", icon: "git-merge", route: "/ysite", color: "#0F7668", description: "Can 2 IV drugs share one line?" },
+      { label: "Y-Site Compatibility", icon: "git-merge", route: "/ysite", color: "#0F766E", description: "Can 2 IV drugs share one line?" },
       { label: "Patient Safety — JCI IPSG", icon: "shield", route: "/tool/patient-safety", color: "#059669", description: "IPSG 8th edition · 5 goals · falls (AOP.02.00)" },
     ],
   },
@@ -263,6 +264,11 @@ export function AppDrawer() {
             </TouchableOpacity>
           </View>
 
+          {/* ── Scrollable body — nav + settings + share + footer.
+              (Was a plain View with a web-only overflow:"scroll" style:
+              on native the lower items were cut off on shorter screens
+              once Settings expanded. The header stays fixed above.) ── */}
+          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
           {/* ── Nav — grouped, with an active-state highlight ── */}
           {NAV_GROUPS.map((group) => (
             <View key={group.title}>
@@ -487,7 +493,7 @@ export function AppDrawer() {
               <SettingsRow
                 icon="alert-octagon"
                 label="High-Alert Confirm"
-                sublabel="HIGH ALERT dawaiyon ki dose wazan confirm karne par dikhe"
+                sublabel="Ask to confirm the weight before a HIGH ALERT dose is shown"
                 color="#DC2626"
                 right={
                   <View style={{ flexDirection: "row", gap: 6 }}>
@@ -651,6 +657,7 @@ export function AppDrawer() {
               PeadsCal · Pediatric Clinical Reference
             </Text>
           </View>
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
@@ -664,7 +671,6 @@ const styles = StyleSheet.create({
     position: "absolute", left: 0, top: 0, bottom: 0,
     shadowColor: "#000", shadowOffset: { width: 4, height: 0 },
     shadowOpacity: 0.20, shadowRadius: 20, elevation: 24,
-    overflow: "scroll" as any,
   },
   drawerHeader: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",

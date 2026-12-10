@@ -134,13 +134,15 @@ function calcSuctionCatheter(ettubeSize: number) {
   return Math.round(ettubeSize * 2);
 }
 
-// Hard-coded PALS defibrillation: 1st = 2 J/kg, subsequent = 4 J/kg, max = 10 J/kg
+// Hard-coded PALS defibrillation: 1st = 2 J/kg, subsequent = 4 J/kg, max = 10 J/kg.
+// Synchronised cardioversion is purely J/kg (0.5–1, then 2) — PALS sets NO
+// absolute joule caps for it (audit P5).
 function calcDefib(weightKg: number) {
   const unsync1st = Math.min(+(2 * weightKg).toFixed(0), 200);
   const unsyncSub = Math.min(+(4 * weightKg).toFixed(0), 360);
   const unsyncMax = Math.min(+(10 * weightKg).toFixed(0), 360);
-  const sync1st   = Math.min(+(0.5 * weightKg).toFixed(0), 50);
-  const syncSub   = Math.min(+(2 * weightKg).toFixed(0), 100);
+  const sync1st   = +(0.5 * weightKg).toFixed(0);
+  const syncSub   = +(2 * weightKg).toFixed(0);
   return { unsync1st, unsyncSub, unsyncMax, sync1st, syncSub };
 }
 
@@ -165,11 +167,18 @@ function calcLMA(weightKg: number) {
 }
 
 function calcTargetVitals(ageYears: number) {
-  let minHR: number, maxHR: number, minSBP: number;
-  if (ageYears < 1) { minHR = 100; maxHR = 160; minSBP = 60; }
-  else if (ageYears < 6) { minHR = 80; maxHR = 140; minSBP = 70; }
-  else if (ageYears < 12) { minHR = 70; maxHR = 120; minSBP = 80; }
-  else { minHR = 60; maxHR = 100; minSBP = 90; }
+  let minHR: number, maxHR: number;
+  if (ageYears < 1) { minHR = 100; maxHR = 160; }
+  else if (ageYears < 6) { minHR = 80; maxHR = 140; }
+  else if (ageYears < 12) { minHR = 70; maxHR = 120; }
+  else { minHR = 60; maxHR = 100; }
+  // PALS hypotension thresholds (AHA 2025): SBP < 60 neonate (< 1 mo) ·
+  // < 70 infant (1–12 mo) · < 70 + 2×age (1–10 yr) · < 90 (> 10 yr).
+  let minSBP: number;
+  if (ageYears < 1 / 12) minSBP = 60;
+  else if (ageYears < 1) minSBP = 70;
+  else if (ageYears <= 10) minSBP = Math.round(70 + 2 * ageYears);
+  else minSBP = 90;
   return { minHR, maxHR, minSBP };
 }
 
@@ -198,7 +207,7 @@ const HsItems: HsTsItem[] = [
   { label: "Hypovolemia", action: "20 mL/kg NS/RL Bolus" },
   { label: "Hypoxia", action: "100% O2, verify ET Tube / DOPE" },
   { label: "Hydrogen Ion (Acidosis)", action: "Ensure ventilation, consider NaBicarb" },
-  { label: "Hypoglycemia", action: "Check glucose — D10 2 mL/kg IV" },
+  { label: "Hypoglycemia", action: "Check glucose — neonate: D10 2 mL/kg · infant/child: D10 5–10 mL/kg or D25 2–4 mL/kg IV (0.5–1 g/kg)" },
   { label: "Hypo- / Hyperkalemia", action: "CaGluconate for HyperK, Insulin+Dextrose" },
   { label: "Hypothermia", action: "Active warming" },
 ];
@@ -213,7 +222,7 @@ const TsItems: HsTsItem[] = [
 
 const PostCodeItems = [
   { label: "Glucose Check", action: "Check & treat hypoglycemia immediately" },
-  { label: "Temperature", action: "Target 36–37°C · Avoid hyperthermia" },
+  { label: "Temperature", action: "Prevent fever (≤ 37.5 °C) · TTM per unit protocol" },
   { label: "Neuro Check", action: "Pupils, GCS, seizures? Consider EEG" },
   { label: "Family Update", action: "Clear communication · Offer support" },
   { label: "Team Debrief", action: "Review events, identify learning points" },
@@ -403,14 +412,14 @@ export default function EmergencyScreen() {
         dose: calc.dose,
         doseSub: "(5 mg/kg)",
         route: "IV/IO bolus",
-        notes: "Rapid bolus during CPR. Max 300 mg per dose. May repeat up to 3 total doses (later doses max 150 mg each).",
+        notes: "Rapid bolus during CPR — 5 mg/kg per dose (max 300 mg), up to 3 doses in arrest.",
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
       });
     }
 
-    // 3. Atropine — Bradycardia (0.02 mg/kg, max 1 mg child / 3 mg adolescent)
+    // 3. Atropine — Bradycardia (0.02 mg/kg, max single dose 0.5 mg)
     const atropine = DRUGS.find((d) => d.id === "atropine");
     if (atropine) {
       const calc = calculateDose(atropine.doses[0], w);
@@ -490,44 +499,48 @@ export default function EmergencyScreen() {
       });
     }
 
-    // 8. Dextrose D10 (2 mL/kg, max 25 mL neonate)
-    const d10Raw = 2 * w;
-    const d10Display = Math.min(Math.round(d10Raw), 25);
-    results.push({
-      label: "Dextrose D10",
-      dose: `${d10Display} mL`,
-      doseSub: "(2 mL/kg D10)",
-      route: "IV",
-      notes: "Neonate max 25 mL. Check glucose 15 min after.",
-      color: "#0D9488",
-      exceedsAdultMax: d10Raw > 25,
-      adultMaxLabel: d10Raw > 25 ? "Max 25 mL D10 neonate — dose capped" : undefined,
-    });
+    // 8–9. Dextrose — by age band (PALS: 0.5–1 g/kg; NRP neonate: D10 2 mL/kg).
+    // No universal volume caps (audit P2). The D25 card is suppressed only
+    // for a KNOWN neonate (age entered and < 1 month).
+    const isKnownNeonate = ageMonths !== undefined && ageMonths < 1;
+    if (isKnownNeonate) {
+      results.push({
+        label: "Dextrose D10",
+        dose: `${Math.round(2 * w)} mL`,
+        doseSub: "(2 mL/kg D10 = 0.2 g/kg)",
+        route: "IV",
+        notes: "Neonate (NRP): D10 2 mL/kg = 0.2 g/kg. Follow with a D10 maintenance infusion. Check glucose 15 min after.",
+        color: "#0D9488",
+      });
+    } else {
+      results.push({
+        label: "Dextrose D10",
+        dose: `${Math.round(5 * w)}–${Math.round(10 * w)} mL`,
+        doseSub: "(D10 5–10 mL/kg = 0.5–1 g/kg)",
+        route: "IV",
+        notes: "Infant/child hypoglycemia: 0.5–1 g/kg. Check glucose 15 min after.",
+        color: "#0D9488",
+      });
+      results.push({
+        label: "Dextrose D25",
+        dose: `${Math.round(2 * w)}–${Math.round(4 * w)} mL`,
+        doseSub: "(D25 2–4 mL/kg = 0.5–1 g/kg)",
+        route: "IV",
+        notes: "Infant/child alternative to D10: 0.5–1 g/kg. Check glucose 15 min after.",
+        color: "#0D9488",
+      });
+    }
 
-    // 9. Dextrose D25 (2 mL/kg, max 25 mL)
-    const d25Raw = 2 * w;
-    const d25Display = Math.min(Math.round(d25Raw), 25);
-    results.push({
-      label: "Dextrose D25",
-      dose: `${d25Display} mL`,
-      doseSub: "(2 mL/kg D25)",
-      route: "IV",
-      notes: "Infant/child. Max 25 mL D25.",
-      color: "#0D9488",
-      exceedsAdultMax: d25Raw > 25,
-      adultMaxLabel: d25Raw > 25 ? "Max 25 mL D25 — dose capped" : undefined,
-    });
-
-    // 10. Naloxone (0.01 mg/kg, max 2 mg)
+    // 10. Naloxone — full reversal (0.1 mg/kg, max 2 mg)
     const nalox = DRUGS.find((d) => d.id === "naloxone");
     if (nalox) {
       const calc = calculateDose(nalox.doses[0], w);
       results.push({
         label: "Naloxone",
         dose: calc.dose,
-        doseSub: "(0.01 mg/kg)",
+        doseSub: "(0.1 mg/kg)",
         route: "IV/IM/IN",
-        notes: "Repeat q2–3 min. Max 2 mg.",
+        notes: "Full reversal — opioid overdose. Repeat q2–3 min. Max 2 mg. For respiratory depression from THERAPEUTIC opioids, use the titration entry in the formulary (0.01 mg/kg) instead.",
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
@@ -616,8 +629,26 @@ export default function EmergencyScreen() {
       });
     }
 
+    // 16. Anaphylaxis — IM adrenaline 1 mg/mL (0.01 mg/kg, max 0.5 mg/dose).
+    // Label deliberately does NOT start with "Epinephrine" so the arrest
+    // strip's startsWith("Epinephrine") lookup keeps finding the arrest card;
+    // this card groups under "More Emergency Drugs" (audit P9).
+    const anaMgRaw = 0.01 * w;
+    const anaMg = +Math.min(anaMgRaw, 0.5).toFixed(3);
+    results.push({
+      label: "Anaphylaxis — IM Adrenaline (1 mg/mL)",
+      dose: `${anaMg} mg = ${anaMg} mL`,
+      doseSub: "(0.01 mg/kg IM · 1 mg/mL)",
+      route: "IM anterolateral thigh",
+      notes: `IM into the anterolateral thigh (vastus lateralis) — 1 mg/mL (1:1,000) solution; mg = mL. Repeat every 5 min if no improvement. If hypotensive: fluid bolus 20 mL/kg NS/RL = ${Math.round(20 * w)} mL, reassess. Call for help / escalate — prepare an adrenaline infusion if refractory.`,
+      color: "#DC2626",
+      warning: true,
+      exceedsAdultMax: anaMgRaw > 0.5,
+      adultMaxLabel: anaMgRaw > 0.5 ? "Max 0.5 mg per dose — dose capped" : undefined,
+    });
+
     return results;
-  }, [weightKg, weightValid]);
+  }, [weightKg, weightValid, ageMonths]);
 
   // ── CPR Timer State ─────────────────────────────────────────────────
   const [epiInterval, setEpiInterval] = useState(300);
@@ -683,7 +714,7 @@ export default function EmergencyScreen() {
   const showPostCode = !cpr.running && cpr.cprCycle > 0;
 
   // ── 2025 PALS upgrade: pathways, code log, metronome ──
-  const [pathway, setPathway] = useState<"vf" | "pea" | "brady" | "tachy" | "postop">("vf");
+  const [pathway, setPathway] = useState<"vf" | "pea" | "brady" | "tachy" | "postop" | "sepsis">("vf");
   const [codeLog, setCodeLog] = useState<{ kind: string; at: string; detail: string }[]>([]);
   const [metroOn, setMetroOn] = useState(false);
   const metroTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -1042,7 +1073,9 @@ export default function EmergencyScreen() {
               Full recoil · Interruptions &lt; 10 s · Change compressor every 2 min{"\n"}
               Ratio 15:2 (2 rescuers) · 30:2 (single rescuer){"\n"}
               Advanced airway: continuous compressions + 1 breath every 2–3 s (20–30/min){"\n"}
-              Monitor ETCO2 + diastolic BP — DBP targets: ≥ 25 mmHg (infant) · ≥ 30 mmHg (child)
+              Infants: two-thumb encircling or heel of one hand — two-finger technique retired (2025){"\n"}
+              Monitor ETCO2 + diastolic BP — DBP targets: ≥ 25 mmHg (infant) · ≥ 30 mmHg (child){"\n"}
+              ETCO2: sudden sustained rise → possible ROSC; never stop on a single ETCO2 number alone
             </Text>
             <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
               <TouchableOpacity onPress={toggleMetronome} activeOpacity={0.8} style={{ flex: 1, backgroundColor: metroOn ? "#DC2626" : (isDark ? "#0B352B" : "#F1F5F9"), borderWidth: 1, borderColor: "#DC2626", borderRadius: 10, paddingVertical: 10, alignItems: "center" }}>
@@ -1109,6 +1142,7 @@ export default function EmergencyScreen() {
                 { k: "pea", l: "Asystole / PEA" },
                 { k: "brady", l: "Bradycardia" },
                 { k: "tachy", l: "Tachycardia" },
+                { k: "sepsis", l: "Septic Shock" },
                 { k: "postop", l: "★ Post-Op Cardiac" },
               ] as const).map((c) => (
                 <TouchableOpacity key={c.k} onPress={() => setPathway(c.k)} activeOpacity={0.8} style={{ paddingHorizontal: 13, paddingVertical: 9, borderRadius: 999, backgroundColor: pathway === c.k ? "#DC2626" : "transparent", borderWidth: 1, borderColor: "#DC2626" }}>
@@ -1126,7 +1160,10 @@ export default function EmergencyScreen() {
               const aden2 = +Math.min(0.2 * weightKg, 12).toFixed(1);
               const syncLo = Math.round(0.5 * weightKg);
               const syncHi = Math.round(1 * weightKg);
-              const sync2 = Math.min(2 * weightKg, 100);
+              const sync2 = +(2 * weightKg).toFixed(0);
+              const procaMg = Math.round(15 * weightKg);
+              const mgLo = Math.round(25 * weightKg);
+              const mgHi = Math.min(Math.round(50 * weightKg), 2000);
               const steps: Record<string, string[]> = {
                 vf: [
                   `Shock ${defib.unsync1st} J (2 J/kg) — then CPR 2 min`,
@@ -1168,6 +1205,15 @@ export default function EmergencyScreen() {
                   `UNSTABLE → Synchronized cardioversion ${syncLo}–${syncHi} J (0.5–1 J/kg); if no response ${sync2} J (2 J/kg). Sedate if possible — do NOT delay the shock`,
                   `STABLE narrow (QRS ≤ 0.09 s) → sinus tachycardia: treat the cause · SVT: vagal maneuvers, then Adenosine ${aden1} mg rapid IV + flush; 2nd dose ${aden2} mg`,
                   `STABLE wide (QRS > 0.09 s) → expert consultation · consider adenosine if regular + monomorphic · Amiodarone ${amioMg} mg over 20–60 min`,
+                  `STABLE wide — alternative: Procainamide ${procaMg} mg (15 mg/kg) over 30–60 min — expert advice; do NOT combine with amiodarone`,
+                  `TORSADES (polymorphic VT, prolonged QT) → pulseless: UNSYNCHRONISED shock ${defib.unsyncSub} J (4 J/kg) + CPR · Magnesium sulfate ${mgLo}–${mgHi} mg (25–50 mg/kg, max 2 g) IV`,
+                ],
+                sepsis: [
+                  "Recognise: suspected infection + poor perfusion — tachycardia, capillary refill > 2 s, mottled or cool peripheries, altered mental state; hypotension is a LATE sign",
+                  "Blood cultures + start antibiotics within 1 hour — do not delay antibiotics for lines or scans",
+                  `Fluid in 10–20 mL/kg aliquots (${Math.round(10 * weightKg)}–${Math.round(20 * weightKg)} mL NS/RL per bolus) — REASSESS after each bolus (up to 40–60 mL/kg in the first hour where ICU care is available)`,
+                  "Fluid-refractory → start an Epinephrine or Norepinephrine infusion FIRST-LINE (peripheral / IO while central access is obtained) — dopamine only if neither is available",
+                  "Escalate to PICU · recheck glucose, lactate and perfusion after every intervention · score severity with the Phoenix Sepsis Score (button below)",
                 ],
               };
               return steps[pathway].map((t, i) => (
@@ -1184,6 +1230,30 @@ export default function EmergencyScreen() {
                 Reference: EACTS / STS Cardiac Surgery Arrest (CSU-ALS) protocol · ERC 2025 — cardiac arrest after cardiac surgery
               </Text>
             )}
+            {pathway === "sepsis" && (
+              <Pressable
+                onPress={() => router.push("/tool/phoenix-sepsis" as any)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  borderWidth: 1,
+                  borderColor: "#FF4C60",
+                  borderRadius: 10,
+                  paddingVertical: 10,
+                  marginTop: 10,
+                }}
+              >
+                <Feather name="activity" size={15} color="#FF4C60" />
+                <Text style={{ color: "#FF4C60", fontFamily: "Inter_600SemiBold", fontSize: 13 }}>
+                  Open Phoenix Sepsis Score →
+                </Text>
+              </Pressable>
+            )}
+            <Text style={{ fontSize: 11, color: isDark ? "#83ACA1" : "#64748B", fontStyle: "italic", marginTop: 10, lineHeight: 15 }}>
+              ERC 2025 differs: 4 J/kg every shock, adrenaline after the 3rd shock, age-banded ventilation rates.
+            </Text>
           </View>
         )}
 
@@ -1278,11 +1348,11 @@ export default function EmergencyScreen() {
                 </View>
                 <View style={{ flexDirection: "row", gap: 12, alignItems: "baseline" }}>
                   <Text style={[styles.shockJoules, { color: isDark ? "#FDE68A" : "#B45309", fontSize: Math.round(18 * textScale) }]}>{defib.sync1st} J</Text>
-                  <Text style={[styles.shockFormula, { color: isDark ? "#FCD34D" : "#92400E" }]}>1st = 0.5 J/kg (max 50)</Text>
+                  <Text style={[styles.shockFormula, { color: isDark ? "#FCD34D" : "#92400E" }]}>1st = 0.5 J/kg</Text>
                 </View>
                 <View style={{ flexDirection: "row", gap: 12, alignItems: "baseline", marginTop: 4 }}>
                   <Text style={[styles.shockJoules, { color: isDark ? "#FDE68A" : "#B45309", fontSize: Math.round(18 * textScale) }]}>{defib.syncSub} J</Text>
-                  <Text style={[styles.shockFormula, { color: isDark ? "#FCD34D" : "#92400E" }]}>Subsequent = 2 J/kg (max 100)</Text>
+                  <Text style={[styles.shockFormula, { color: isDark ? "#FCD34D" : "#92400E" }]}>Subsequent = 2 J/kg</Text>
                 </View>
               </View>
             </View>
@@ -1416,7 +1486,7 @@ export default function EmergencyScreen() {
           <Text style={[styles.palsTitle, { color: "#16A34A", fontFamily: "Inter_700Bold" }]}>After ROSC — Post-Arrest Targets (PALS 2025)</Text>
           <Text style={{ fontSize: Math.round(12.5 * textScale), lineHeight: 19, color: isDark ? "#C9E8DF" : "#0D1B2A", fontFamily: "Inter_400Regular" }}>
             SpO2 94–98% — avoid hypoxia AND hyperoxia.{"\n"}
-            Blood pressure: keep SBP above the age floor (≥ {targetVitals.minSBP} mmHg for this age) — continuous arterial BP monitoring if available.{"\n"}
+            Blood pressure: keep SBP and MAP above the 10th percentile for age (AHA 2025 post-arrest target) — the PALS hypotension threshold for this age is {targetVitals.minSBP} mmHg; treat below it. Continuous arterial BP monitoring if available.{"\n"}
             Temperature: prevent fever — keep ≤ 37.5°C.{"\n"}
             Ventilation: normocapnia — PaCO2 / ETCO2 35–45 mmHg. Do not hyperventilate.{"\n"}
             Glucose: check early — treat hypoglycemia.{"\n"}

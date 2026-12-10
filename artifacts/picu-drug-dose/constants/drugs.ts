@@ -181,7 +181,7 @@ export const DRUGS: Drug[] = [
     category: "emergency",
     indications: ["Symptomatic bradycardia", "Organophosphate poisoning", "Pre-medication for RSI"],
     doses: [
-      { value: 0.02, unit: "mg/kg", perKg: true, route: "IV/IO", maxDose: "1 mg (child ≤12 months), 3 mg (adolescent >12 months)", ageSpecificMaxDose: [{ maxAgeMonths: 12, maxDose: 1, label: "child (≤12 months)" }, { minAgeMonths: 12, minAgeExclusive: true, maxDose: 3, label: "adolescent (>12 months)" }], frequency: "May repeat × 1", label: "Bradycardia", notes: "Minimum dose 0.1 mg (paradoxical bradycardia with smaller doses)", adultMaxDose_num: 3 },
+      { value: 0.02, unit: "mg/kg", perKg: true, route: "IV/IO", maxDose: "0.5 mg (single dose)", frequency: "May repeat × 1", label: "Bradycardia", notes: "Minimum dose 0.1 mg (paradoxical bradycardia with smaller doses)", adultMaxDose_num: 0.5 },
       { min: 0.02, max: 0.05, unit: "mg/kg", perKg: true, route: "IV/IO/ET", maxDose: "2 mg", label: "Organophosphate", notes: "Repeat every 5–10 min until secretions dry; may need very large doses" },
     ],
     warnings: ["MINIMUM dose 0.1 mg — smaller doses may worsen bradycardia (vagotonic effect)", "PALS 2025: Not routinely recommended for asystole"],
@@ -210,10 +210,10 @@ export const DRUGS: Drug[] = [
     highAlert: true,
     indications: ["Pulseless VT/VF refractory to defibrillation", "Hemodynamically stable VT", "Atrial fibrillation"],
     doses: [
-      { value: 5, unit: "mg/kg", perKg: true, route: "IV/IO bolus", maxDose: "300 mg", label: "Pulseless VT/VF", notes: "PALS 2025: Give rapidly; compatible with D5W only, NOT NS", adultMaxDose_num: 300 },
+      { value: 5, unit: "mg/kg", perKg: true, route: "IV/IO bolus", maxDose: "300 mg", label: "Pulseless VT/VF", notes: "PALS 2025: Give rapidly. D5W is the preferred diluent — do not delay an arrest bolus over fluid choice", adultMaxDose_num: 300 },
       { value: 5, unit: "mg/kg", perKg: true, route: "IV infusion over 20–60 min", maxDose: "300 mg per dose", label: "Stable VT/SVT", notes: "Infuse slowly to avoid hypotension; max 15 mg/kg/day", adultMaxDose_num: 300 },
     ],
-    warnings: ["Dilute in D5W ONLY — precipitates in NS", "Hypotension with rapid infusion", "QT prolongation — monitor ECG", "PALS 2025 preferred over lidocaine for shock-refractory VF/pVT"],
+    warnings: ["D5W is the preferred diluent — do not delay an arrest bolus over fluid choice", "Hypotension with rapid infusion", "QT prolongation — monitor ECG", "PALS 2025 preferred over lidocaine for shock-refractory VF/pVT"],
     formulations: ["50 mg/mL (3 mL amp)"],
     monitoring: ["ECG, BP every 5 min during infusion", "LFTs, TFTs with prolonged use"],
     reference: "PALS 2025 | Harriet Lane 24e",
@@ -266,7 +266,7 @@ export const DRUGS: Drug[] = [
     indications: ["Hypoglycemia (glucose < 2.6 mmol/L or < 47 mg/dL)"],
     doses: [
       { min: 2, max: 4, unit: "mL/kg of D10", perKg: true, route: "IV", label: "Neonates (D10 preferred)", notes: "= 0.2–0.4 g/kg; follow with D10W maintenance infusion" },
-      { min: 2, max: 4, unit: "mL/kg of D25", perKg: true, route: "IV", label: "Infants / Children", notes: "= 0.5–1 g/kg; max 25 mL D25W" },
+      { min: 2, max: 4, unit: "mL/kg of D25", perKg: true, route: "IV", label: "Infants / Children", notes: "= 0.5–1 g/kg" },
     ],
     warnings: ["WHO 2024: D10 preferred in neonates to prevent hyperglycemia and brain injury", "Avoid D50 in children < 12 years"],
     formulations: ["D10W (100 mg/mL)", "D25W (250 mg/mL)", "D50W (500 mg/mL)"],
@@ -280,7 +280,8 @@ export const DRUGS: Drug[] = [
     category: "emergency",
     indications: ["Opioid overdose/respiratory depression"],
     doses: [
-      { value: 0.01, unit: "mg/kg", perKg: true, route: "IV/IM/SC/IN", maxDose: "0.4 mg (child ≤12 months), 2 mg (adolescent >12 months)", ageSpecificMaxDose: [{ maxAgeMonths: 12, maxDose: 0.4, label: "child (≤12 months)" }, { minAgeMonths: 12, minAgeExclusive: true, maxDose: 2, label: "adolescent (>12 months)" }], frequency: "Repeat every 2–3 min", label: "Standard reversal", notes: "Intranasal: use 4 mg/mL IN (0.5 mL each nostril if < 5 kg)", adultMaxDose_num: 2 },
+      { value: 0.1, unit: "mg/kg", perKg: true, route: "IV/IM/SC/IN", maxDose: "2 mg", frequency: "Repeat every 2–3 min", label: "Full reversal — opioid overdose", notes: "PALS full-reversal dose for opioid toxicity. Intranasal: use 4 mg/mL IN (0.5 mL each nostril if < 5 kg)", adultMaxDose_num: 2 },
+      { value: 0.01, unit: "mg/kg", perKg: true, route: "IV", maxDose: "2 mg", frequency: "Repeat every 2–3 min, titrated to respiratory effort", label: "Titration — therapeutic opioid respiratory depression ONLY", notes: "PALS titration for respiratory depression from THERAPEUTIC opioids: 1–5 mcg/kg titrated doses; 0.01 mg/kg (10 mcg/kg) is the upper end of that range. NOT the overdose dose — use Full reversal above for opioid toxicity" },
       { min: 0.005, max: 0.02, unit: "mg/kg/hr", perKg: true, route: "IV infusion", label: "Continuous infusion", notes: "Use when short-acting naloxone needed repeatedly" },
     ],
     warnings: ["Short duration (30–90 min) — repeat doses often needed for long-acting opioids", "May precipitate acute opioid withdrawal, seizures"],

@@ -297,12 +297,26 @@ export function verifyDoseLocal(
   };
 }
 
-/** A plain local summary of matched entries — the chat fallback text. */
+/**
+ * A plain local summary of matched entries — the chat fallback text.
+ * It carries the COMPLETE entry (indications, doses, the full notes —
+ * for a lesion pathway that is the full intro plus every section —
+ * and warnings), so a definition question ("what is an ASD?") gets the
+ * whole verified explanation from the app's data, never a fragment.
+ * This text is also what replaces an AI reply that arrives truncated
+ * or fails the numeric guard.
+ */
 export function localEntrySummary(entries: GroundingEntry[]): string {
   return entries
     .map((e) => {
       const lines = [`${e.name}${e.genericName ? ` (${e.genericName})` : ""}`];
+      if (e.indications && e.indications.length) lines.push(...e.indications);
       if (e.doses && e.doses.length) lines.push(...e.doses.map((d) => `• ${d}`));
+      if (e.notes) lines.push(e.notes);
+      if (e.warnings && e.warnings.length) {
+        lines.push("Watch for:");
+        lines.push(...e.warnings.map((w) => `• ${w}`));
+      }
       if (e.reference) lines.push(`Reference: ${e.reference}`);
       return lines.join("\n");
     })

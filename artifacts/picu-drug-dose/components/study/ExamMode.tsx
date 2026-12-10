@@ -25,7 +25,7 @@ import {
 import { loadExamHistory, saveExamResult } from "@/lib/studyStore";
 import type { ExamResult } from "@/lib/examMode";
 
-const ACCENT = "#B45309";
+const ACCENT = "#D97706";
 
 export function ExamMode({ isDark }: { isDark: boolean }) {
   const ts = useTs();
@@ -113,8 +113,8 @@ export function ExamMode({ isDark }: { isDark: boolean }) {
   if (phase === "running" && q) {
     return (
       <CCard isDark={isDark}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tm }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <Text style={{ flex: 1, minWidth: 0, fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tm }}>
             Exam — Question {idx + 1} / {questions.length} · {q.category}
           </Text>
           <Text style={{ fontSize: Math.round(14 * ts), fontWeight: "800", color: secondsLeft <= 60 ? "#DC2626" : ACCENT }}>

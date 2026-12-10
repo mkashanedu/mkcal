@@ -33,7 +33,7 @@ const { TRACER_AREAS, TRACER_TOTAL_ITEMS, tracerScore, tracerPercent } = R("lib/
 const { rateCard, isDue, dueCardIds, GOOD_INTERVALS_DAYS } = R("lib/flashcardReview.js");
 const { buildExam, examPool, weakAreas, mulberry32, SECONDS_PER_QUESTION } = R("lib/examMode.js");
 const vc = R("lib/ventCalc.js");
-const { VENT_CASES, initialVentState, computeVent, advanceVent, scoreVent } = R("lib/ventSim.js");
+const { VENT_CASES, initialVentState, computeVent, advanceVent, scoreVent, waveformPoints } = R("lib/ventSim.js");
 const { CARDIAC_CASES, initialCardiacState, advanceCardiac, computeCardiac, calcVIS } = R("lib/cardiacSim.js");
 const TC = R("lib/toxCalc.js");
 const { DRUGS } = R("constants/allDrugs.js");
@@ -206,6 +206,73 @@ test("ventsim: good ARDS settings score better than the starting settings", () =
   assert.ok(goodScore.score > startScore.score, `${goodScore.score} > ${startScore.score}`);
 });
 
+test("ventsim R4: SIMV pressure support — spont Vt = PS × compliance, and supported breaths ventilate", () => {
+  const pneu = VENT_CASES.find((c) => c.id === "pneumonia");
+  const simv = { ...initialVentState(pneu), settings: { ...pneu.initial, mode: "simv" } };
+  const r = computeVent(pneu, simv);
+  assert.equal(r.spontRate, pneu.spontRate);
+  assert.ok(Math.abs(r.spontVtMl - pneu.initial.ps * pneu.complianceMlPerCm) < 0.01, `spontVt ${r.spontVtMl} = PS × compliance`);
+  const noPs = computeVent(pneu, { ...simv, settings: { ...simv.settings, ps: 0 } });
+  assert.equal(noPs.spontVtMl, 0);
+  assert.ok(r.mvL > noPs.mvL && r.vaL > noPs.vaL, "supported breaths add minute + alveolar ventilation");
+  assert.ok(r.paco2 < noPs.paco2, `PaCO2 ${r.paco2} < ${noPs.paco2} with PS on`);
+  assert.ok(noPs.warnings.some((w) => w.includes("Pressure support is 0")), "PS 0 warns the breaths are unassisted");
+  const vol = computeVent(pneu, initialVentState(pneu));
+  assert.equal(vol.spontVtMl, 0);
+  assert.equal(vol.spontRate, 0);
+});
+
+test("ventsim R4: P limit alarms on peak pressure (mandatory peak vs PEEP + PS); apnea watch fires only past the set time", () => {
+  const tight = computeVent(ards, { ...initialVentState(ards), settings: { ...ards.initial, plimit: 30 } });
+  assert.ok(tight.peakPressure > 30 && tight.alarms.some((a) => a.includes("P limit")), tight.alarms.join("|"));
+  const loose = computeVent(ards, { ...initialVentState(ards), settings: { ...ards.initial, plimit: 50 } });
+  assert.ok(!loose.alarms.some((a) => a.includes("P limit")));
+  // PS breaths count toward the peak: pneumonia SIMV at PS 20 peaks at PEEP + PS
+  const pneu = VENT_CASES.find((c) => c.id === "pneumonia");
+  const psPeak = computeVent(pneu, { ...initialVentState(pneu), settings: { ...pneu.initial, mode: "simv", ps: 20 } });
+  assert.equal(psPeak.peakPressure, Math.max(psPeak.pip, pneu.initial.peep + 20));
+  // Bronchiolitis pauses 18 s: a 10 s apnea setting alarms, 20 s does not, and volume mode never watches
+  const ap = computeVent(bronch, { ...initialVentState(bronch), settings: { ...bronch.initial, mode: "simv", apneaSec: 10 } });
+  assert.equal(ap.apnea, true);
+  assert.ok(ap.alarms.some((a) => a.includes("Apnea")));
+  assert.equal(computeVent(bronch, { ...initialVentState(bronch), settings: { ...bronch.initial, mode: "simv", apneaSec: 20 } }).apnea, false);
+  assert.equal(computeVent(bronch, { ...initialVentState(bronch), settings: { ...bronch.initial, apneaSec: 10 } }).apnea, false);
+});
+
+test("ventsim R4: waveforms — PS breath plateaus at PEEP + PS, ETS cycles it earlier, P ramp slows the PC rise", () => {
+  const pneu = VENT_CASES.find((c) => c.id === "pneumonia");
+  const M = 160;
+  const inspFrac = pneu.initial.tiSec / (60 / pneu.initial.rate);
+  // Second rise in the expiratory phase = the supported breath reaching its plateau
+  const psPlateau = (patch) => {
+    const st = { ...initialVentState(pneu), settings: { ...pneu.initial, mode: "simv", ...patch } };
+    const w = waveformPoints(pneu, st, computeVent(pneu, st));
+    let dipped = false, peak = 0;
+    for (let i = M + Math.floor(inspFrac * M); i < 2 * M; i++) {
+      if (w.pressure[i] < pneu.initial.peep + 2) dipped = true;
+      else if (dipped) peak = Math.max(peak, w.pressure[i]);
+    }
+    return peak;
+  };
+  assert.ok(Math.abs(psPlateau({}) - (pneu.initial.peep + pneu.initial.ps)) < 0.6, "PS plateau = PEEP + PS");
+  // ETS: the supported breath spends fewer samples above half its plateau as ETS rises
+  const psWidth = (etsPct) => {
+    const st = { ...initialVentState(pneu), settings: { ...pneu.initial, mode: "simv", etsPct } };
+    const w = waveformPoints(pneu, st, computeVent(pneu, st));
+    let n = 0;
+    for (let i = M; i < 2 * M; i++) if (w.pressure[i] > pneu.initial.peep + pneu.initial.ps * 0.5) n++;
+    return n;
+  };
+  assert.ok(psWidth(10) > psWidth(25) && psWidth(25) > psWidth(50), "higher ETS ⇒ earlier cycle-off");
+  // P ramp: a longer rise time leaves the early PC upstroke lower (RDS is the PC case)
+  const rds = VENT_CASES.find((c) => c.id === "rds");
+  const riseAt = (rampMs) => {
+    const st = { ...initialVentState(rds), settings: { ...rds.initial, rampMs } };
+    return waveformPoints(rds, st, computeVent(rds, st)).pressure[6];
+  };
+  assert.ok(riseAt(300) < riseAt(50), "longer P ramp ⇒ gentler pressure rise");
+});
+
 /* ─── Cardiac simulator engine ───────────────────────────────────── */
 const lcos = CARDIAC_CASES.find((c) => c.id === "lcos");
 const jet = CARDIAC_CASES.find((c) => c.id === "jet");
@@ -288,6 +355,64 @@ test("cardsim: 5 cases incl. tamponade; PHT crisis reverses with 100% O2 hand ve
   assert.ok(r.cvp < pht.start.cvp);
 });
 
+test("cardsim R4: every case carries its own anchored ABG, internally consistent (Henderson–Hasselbalch)", () => {
+  assert.equal(CARDIAC_CASES.length, 5);
+  for (const c of CARDIAC_CASES) {
+    const r = computeCardiac(c, initialCardiacState(c));
+    assert.ok(r.ph >= 7.1 && r.ph <= 7.5, `${c.id} start pH sane: ${r.ph}`);
+    assert.ok(r.paco2 >= 25 && r.paco2 <= 70, `${c.id} PaCO2: ${r.paco2}`);
+    assert.ok(r.pao2 >= 40 && r.pao2 <= 120, `${c.id} PaO2: ${r.pao2}`);
+    assert.ok(r.hco3 >= 12 && r.hco3 <= 28, `${c.id} HCO3: ${r.hco3}`);
+    const hh = 6.1 + Math.log10(r.hco3 / (0.03 * r.paco2));
+    assert.ok(Math.abs(hh - r.ph) < 0.02, `${c.id} pH agrees with its HCO3/PaCO2`);
+  }
+  // Anchors match each case's picture
+  const gas = (id) => computeCardiac(CARDIAC_CASES.find((c) => c.id === id), initialCardiacState(CARDIAC_CASES.find((c) => c.id === id)));
+  assert.ok(gas("lcos").ph < 7.32 && gas("lcos").hco3 <= 16, "LCOS: metabolic acidosis matching lactate 4.2");
+  assert.ok(gas("pht").paco2 >= 55 && gas("pht").pao2 <= 55 && gas("pht").ph < 7.32, "PHT crisis: hypercapnic, hypoxaemic, acidotic");
+  assert.ok(gas("jet").ph >= 7.3 && gas("jet").ph <= 7.36, "JET: near-normal gas");
+  assert.ok(gas("chb").hco3 <= 18, "CHB: low-output metabolic acidosis");
+  assert.ok(gas("tamponade").ph >= 7.33 && gas("tamponade").ph <= 7.37, "tamponade: mild acidosis at presentation");
+});
+
+test("cardsim R4: ABG responds to actions — PHT hand ventilation reaches the card's pH 7.4–7.45 target", () => {
+  const phtC = CARDIAC_CASES.find((c) => c.id === "pht");
+  let s = initialCardiacState(phtC);
+  const before = computeCardiac(phtC, s);
+  s = { ...s, settings: { ...s.settings, fio2: 1, handVentilating: true, sedated: true, surgeonCalled: true } };
+  let r = before;
+  for (let i = 0; i < 3; i++) { s = advanceCardiac(phtC, s); r = computeCardiac(phtC, s); }
+  assert.ok(r.paco2 < before.paco2 - 10, `PaCO2 blown off: ${before.paco2} → ${r.paco2}`);
+  assert.ok(r.pao2 > before.pao2, `PaO2 rises: ${before.pao2} → ${r.pao2}`);
+  assert.ok(r.ph >= 7.4 && r.ph <= 7.45, `pH lands in the PHT card's target band: ${r.ph}`);
+  // Untreated crisis: the gas deteriorates instead
+  let u = initialCardiacState(phtC);
+  for (let i = 0; i < 2; i++) u = advanceCardiac(phtC, u);
+  const ru = computeCardiac(phtC, u);
+  assert.ok(ru.paco2 > before.paco2 && ru.ph < before.ph, "untreated PHT crisis: CO2 climbs, pH falls");
+});
+
+test("cardsim R4: ABG tracks output — LCOS/CHB gases improve as lactate clears; tamponade gas worsens untreated", () => {
+  let s = initialCardiacState(lcos);
+  const l0 = computeCardiac(lcos, s);
+  s = { ...s, settings: { ...s.settings, infusions: { dopamine: 5, milrinone: 0.375 } } };
+  for (let i = 0; i < 3; i++) s = advanceCardiac(lcos, s);
+  const l1 = computeCardiac(lcos, s);
+  assert.ok(l1.hco3 > l0.hco3 && l1.ph > l0.ph, `LCOS gas improves with output: pH ${l0.ph} → ${l1.ph}, HCO3 ${l0.hco3} → ${l1.hco3}`);
+  let b = initialCardiacState(chb);
+  const b0 = computeCardiac(chb, b);
+  b = { ...b, settings: { ...b.settings, pacing: { mode: "DDD", rate: 110, outputMa: 10 } } };
+  for (let i = 0; i < 3; i++) b = advanceCardiac(chb, b);
+  const b1 = computeCardiac(chb, b);
+  assert.ok(b1.ph > b0.ph && b1.hco3 > b0.hco3, `CHB gas improves once pacing captures: pH ${b0.ph} → ${b1.ph}`);
+  const tampC = CARDIAC_CASES.find((c) => c.id === "tamponade");
+  let t = initialCardiacState(tampC);
+  const t0 = computeCardiac(tampC, t);
+  for (let i = 0; i < 3; i++) t = advanceCardiac(tampC, t);
+  const t1 = computeCardiac(tampC, t);
+  assert.ok(t1.hco3 < t0.hco3 && t1.ph < t0.ph, `untreated tamponade gas worsens: pH ${t0.ph} → ${t1.ph}`);
+});
+
 /* ─── Toxicology dose layer (lib/toxCalc.ts) ─────────────────────── */
 test("tox: NAC 3-bag regimen at 10 kg = 1500/500/1000 mg, vols 30/70/140 mL, total 3000 mg", () => {
   const d = TC.nacRegimen(10);
@@ -296,9 +421,10 @@ test("tox: NAC 3-bag regimen at 10 kg = 1500/500/1000 mg, vols 30/70/140 mL, tot
   assert.equal(d.total, 3000);
 });
 
-test("tox: naloxone bolus caps at 2 mg; infusion is a TOTAL mg/hr range (unit fix)", () => {
-  assert.equal(TC.naloxoneDose(10).bolus, 0.1);
-  assert.equal(TC.naloxoneDose(100).bolus, 1);
+test("tox: naloxone headline bolus is FULL reversal 0.1 mg/kg capped 2 mg; titration kept separate; infusion is a TOTAL mg/hr range", () => {
+  assert.equal(TC.naloxoneDose(10).bolus, 1); // 0.1 mg/kg × 10 kg
+  assert.equal(TC.naloxoneDose(100).bolus, 2); // 2 mg cap binds
+  assert.equal(TC.naloxoneDose(10).titrationBolus, 0.1); // 0.01 mg/kg titration only
   const inf = TC.naloxoneDose(10);
   assert.equal(inf.infusionLowMgHr, 0.05); assert.equal(inf.infusionHighMgHr, 0.2);
 });

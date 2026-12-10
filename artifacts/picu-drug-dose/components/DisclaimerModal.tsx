@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import {
   Modal,
@@ -59,7 +60,9 @@ export function DisclaimerModal() {
         <View style={[styles.card, { backgroundColor: BG }]}>
           {/* Title */}
           <View style={styles.titleRow}>
-            <Text style={styles.titleEmoji}>⚕️</Text>
+            <View style={[styles.titleBadge, { backgroundColor: isDark ? "#0D94881F" : "#0D948814" }]}>
+              <Feather name="shield" size={22} color="#0D9488" />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: TEXT }]}>Medical Disclaimer</Text>
               <Text style={[styles.subtitle, { color: MUTED }]}>
@@ -81,9 +84,9 @@ export function DisclaimerModal() {
               . It is a clinical reference tool for neonatal, pediatric and adult drug dose calculations.
             </Text>
 
-            <View style={[styles.alertBox, { backgroundColor: isDark ? "#6366F120" : "#FEF3C7", borderColor: isDark ? "#6366F1" : "#F59E0B" }]}>
-              <Text style={[styles.alertText, { color: isDark ? "#6366F1" : "#92400E" }]}>
-                ⚠️  This tool does NOT replace professional medical judgment, institutional protocols,
+            <View style={[styles.alertBox, { backgroundColor: isDark ? "#F59E0B1A" : "#FEF3C7", borderColor: "#F59E0B" }]}>
+              <Text style={[styles.alertText, { color: isDark ? "#FBBF24" : "#92400E" }]}>
+                This tool does NOT replace professional medical judgment, institutional protocols,
                 or direct patient assessment.
               </Text>
             </View>
@@ -151,7 +154,10 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 16,
   },
-  titleEmoji: { fontSize: 32 },
+  titleBadge: {
+    width: 46, height: 46, borderRadius: 14,
+    alignItems: "center", justifyContent: "center",
+  },
   title: { fontSize: 20, fontWeight: "800", letterSpacing: -0.4 },
   subtitle: { fontSize: 12, marginTop: 2 },
   bodyScroll: {

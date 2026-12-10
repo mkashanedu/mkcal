@@ -64,6 +64,26 @@ const DOSE_QUESTION_RE = /\b(dose|dosage|kitni|kitna|dose kitni|mg|mcg|per\s*kg|
 /** Backstop screen for general replies: any per-kg / per-time dose pattern. */
 const DOSE_REPLY_RE = /\d+(?:\.\d+)?\s*(?:mg|mcg|µg|g|units?|iu|mmol|meq)\s*\/\s*(?:kg|hr|hour|min|day)\b/i;
 
+/**
+ * Truncation guard: a reply that stops mid-thought must never be
+ * shown — the complete locally-grounded text replaces it. A reply
+ * counts as truncated when it leaves a parenthesis unclosed, or ends
+ * (without sentence-ending punctuation) on a dangling connector word
+ * (the observed failure: "…aur primum ASD (jo ne"). The server also
+ * raises its token budget and cuts token-capped replies back to the
+ * last complete sentence; this is the client-side net behind it.
+ */
+const DANGLING_END_RE = /\b(aur|ka|ki|ke|ne|mein|par|se|ko|jo|the|a|an|and|or|of|to|in|on|is|with)\s*$/i;
+export function looksTruncated(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  const opens = (t.match(/\(/g) || []).length;
+  const closes = (t.match(/\)/g) || []).length;
+  if (opens > closes) return true;
+  if (/[.!?…]["'”']?$/.test(t)) return false;
+  return DANGLING_END_RE.test(t);
+}
+
 let idCounter = 0;
 const nextId = () => `${Date.now()}-${++idCounter}`;
 
@@ -160,10 +180,11 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
         if (r.text.trim() === REFUSAL) {
           recordGap(question, false);
           addExchange(question, REFUSAL);
-        } else if (numbersAreGrounded(r.text, [question, JSON.stringify(entries)])) {
+        } else if (numbersAreGrounded(r.text, [question, JSON.stringify(entries)]) && !looksTruncated(r.text)) {
           addExchange(question, r.text, reference);
         } else {
-          // the reply invented a number — discard it, show local data
+          // the reply invented a number, or arrived cut off mid-sentence
+          // — discard it and show the complete local data instead
           addExchange(question, fallback, reference);
         }
       } else if (r.status === "quota") {
@@ -211,7 +232,8 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
       });
       if (
         r.status === "ok" && r.text &&
-        numbersAreGrounded(r.text, [verdict.text, userText, JSON.stringify(entries)])
+        numbersAreGrounded(r.text, [verdict.text, userText, JSON.stringify(entries)]) &&
+        !looksTruncated(r.text)
       ) {
         addExchange(userText, r.text, vDrug.reference ?? "Harriet Lane 24e");
       } else {

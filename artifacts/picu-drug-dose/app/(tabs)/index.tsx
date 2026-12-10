@@ -21,6 +21,7 @@ import { INFUSION_DRUGS } from "@/constants/infusions";
 import { LAB_PANELS } from "@/constants/labRanges";
 import { PEARLS } from "@/constants/pearls";
 import { CLINICAL_TOPICS, JCI_CHAPTER_TOPICS, JCI_TOPICS, STUDY_TOPICS } from "@/constants/studyTopics";
+import { APP_VERSION } from "@/lib/appInfo";
 import { dueCardIds } from "@/lib/flashcardReview";
 import { loadReviewMap } from "@/lib/studyStore";
 import { ShareAppCard } from "@/components/ShareAppCard";
@@ -1119,7 +1120,7 @@ export default function HomeScreen() {
       {/* ── Footer ── */}
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
         <Text style={[styles.footerText, { color: isDark ? "#3A5070" : "#B0C4D8" }]}>
-          Developed by M. Kashan, RN · PeadsCal v1.0
+          {`Developed by M. Kashan, RN · PeadsCal v${APP_VERSION}`}
         </Text>
       </View>
     </View>

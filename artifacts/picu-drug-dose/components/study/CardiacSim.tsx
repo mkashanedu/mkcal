@@ -11,7 +11,6 @@
 import React, { useMemo, useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import Svg, { Circle, Ellipse, Path, Rect, Text as SvgText } from "react-native-svg";
 
 import { CCard, CRef, CTitle, palette, useTs } from "@/components/cardiac/CardiacUI";
 import {
@@ -29,9 +28,10 @@ import {
   type PaceMode,
 } from "@/lib/cardiacSim";
 import {
-  ART_RED, AlarmBanner, CVP_BLUE, HR_GREEN, MONITOR_BG, SPO2_CYAN,
+  ART_RED, AlarmBanner, CVP_BLUE, HR_GREEN, MONITOR_BG, PatientFigure, SPO2_CYAN,
   SweepTrace, artCycle, ecgCycle, plethCycle, skinColor, useSweep,
 } from "./SimMonitor";
+import { RhythmLibrary } from "./RhythmLibrary";
 
 const ACCENT = "#DC2626";
 const INF_STEP: Record<InfId, number> = {
@@ -101,6 +101,7 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
   const c: CardiacCase = CARDIAC_CASES.find((x) => x.id === caseId) ?? CARDIAC_CASES[0];
   const [state, setState] = useState<CardiacState>(() => initialCardiacState(CARDIAC_CASES[0]));
   const [ended, setEnded] = useState(false);
+  const [view, setView] = useState<"sim" | "library">("sim");
   const tick = useSweep(!ended);
   const r = useMemo(() => computeCardiac(c, state), [c, state]);
   const score = useMemo(() => (ended ? scoreCardiac(c, state) : null), [ended, c, state]);
@@ -146,6 +147,23 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
         </Text>
       </View>
 
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {([["sim", "Simulator"], ["library", "Rhythm Library"]] as const).map(([key, label]) => (
+          <TouchableOpacity
+            key={key}
+            onPress={() => setView(key)}
+            activeOpacity={0.75}
+            style={{ flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: "center", backgroundColor: view === key ? ACCENT : p.chipBg, borderWidth: 1, borderColor: view === key ? ACCENT : p.border }}
+          >
+            <Text style={{ fontSize: Math.round(12 * ts), fontWeight: "800", color: view === key ? "#fff" : p.tm }}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {view === "library" ? (
+        <RhythmLibrary isDark={isDark} />
+      ) : (
+        <>
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={ACCENT}>Post-Op Cardiac Simulator — Cases</CTitle>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7 }}>
@@ -167,17 +185,23 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
         <Text style={{ fontSize: Math.round(13 * ts), color: p.tp, lineHeight: Math.round(18 * ts), marginTop: 10 }}>
           {c.ageLabel} · {c.weightKg} kg — {c.story}
         </Text>
+        <Text style={{ fontSize: Math.round(12.5 * ts), color: ACCENT, fontWeight: "700", lineHeight: Math.round(17 * ts), marginTop: 8 }}>
+          {c.goal}
+        </Text>
       </CCard>
 
+      {/* ICU bay scene — monitor device, the patient and every
+          control composed on one shared background (Round 4) */}
+      <View style={{ backgroundColor: "#0D1522", borderRadius: 16, padding: 10, gap: 12 }}>
       {/* Monitor */}
       <View style={{ backgroundColor: MONITOR_BG, borderRadius: 14, padding: 12, gap: 7 }}>
         <AlarmBanner alarms={deviceAlarms} warnings={[]} />
-        <SweepTrace points={ecgCycle(ecgKind)} color={HR_GREEN} tick={tick} height={42} min={-30} max={100} />
+        <SweepTrace points={ecgCycle(ecgKind)} color={HR_GREEN} tick={tick} height={42} min={-30} max={100} cycleSec={(ecgKind === "block" ? 2 : 1) * (60 / Math.max(30, r.hr))} windowSec={3.6} />
         <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: HR_GREEN, fontSize: 10, fontWeight: "800" }}>HR — {r.rhythm}</Text>
             <Text style={{ color: HR_GREEN, fontSize: 27, fontWeight: "900", lineHeight: 30 }}>{r.hr}<Text style={{ fontSize: 10 }}> bpm</Text></Text>
-            <SweepTrace points={plethCycle()} color={SPO2_CYAN} tick={tick} height={30} min={0} max={80} />
+            <SweepTrace points={plethCycle()} color={SPO2_CYAN} tick={tick} height={30} min={0} max={80} cycleSec={60 / Math.max(30, r.hr)} windowSec={3.6} />
             <Text style={{ color: SPO2_CYAN, fontSize: 10, fontWeight: "800" }}>SpO₂ PLETH</Text>
           </View>
           <View style={{ width: 104 }}>
@@ -189,29 +213,28 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
             <Text style={{ color: CVP_BLUE, fontSize: 24, fontWeight: "900", lineHeight: 27 }}>{r.cvp}<Text style={{ fontSize: 10 }}> mmHg</Text></Text>
           </View>
         </View>
-        <SweepTrace points={artCycle()} color={ART_RED} tick={tick} height={30} min={30} max={120} />
+        <SweepTrace points={artCycle()} color={ART_RED} tick={tick} height={30} min={30} max={120} cycleSec={60 / Math.max(30, r.hr)} windowSec={3.6} />
         <View style={{ borderTopWidth: 1, borderTopColor: "#1E293B", paddingTop: 7, gap: 3 }}>
           {[
-            ["Lactate", `${r.lactate} mmol/L (target < 2 — LCOS card)`],
+            ["Lactate", `${r.lactate} mmol/L (target < 2 — ${c.hintCard})`],
+            ["ABG (simulated)", `pH ${r.ph.toFixed(2)} · PaCO₂ ${r.paco2} · PaO₂ ${r.pao2} · HCO₃ ${r.hco3}${c.kind === "pht" ? " — PHT card target pH 7.4–7.45" : ""}`],
             ["Urine output", `${r.uop} mL/kg/hr${r.uop < 1 ? " — oliguria (< 1)" : ""}`],
             ["Chest drain", `${r.drainMlKgHr} mL/kg/hr`],
             ["VIS", `${vis} (app VIS calculator)`],
             ["Sim time", `${state.step * 15} / 60 min`],
           ].map(([k, v]) => (
-            <View key={k} style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <View key={k} style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
               <Text style={{ color: "#94A3B8", fontSize: 12, fontWeight: "700" }}>{k}</Text>
-              <Text style={{ color: "#F1F5F9", fontSize: 12.5, fontWeight: "700" }}>{v}</Text>
+              <Text style={{ flex: 1, textAlign: "right", color: "#F1F5F9", fontSize: 12.5, fontWeight: "700" }}>{v}</Text>
             </View>
           ))}
         </View>
-        <Svg viewBox="0 0 200 92" width="100%" height={84}>
-          <Circle cx={100} cy={20} r={13} fill={skinColor(r.spo2)} stroke="#475569" strokeWidth={1.1} />
-          <Rect x={74} y={36} width={52} height={42} rx={12} fill="#334155" />
-          <Ellipse cx={100} cy={56} rx={19} ry={12} fill={skinColor(r.spo2)} opacity={0.9} />
-          <SvgText x={100} y={90} fontSize={9} fill="#94A3B8" textAnchor="middle">
-            {r.map >= 45 ? "warm, well perfused" : r.map >= 38 ? "cool peripheries" : "mottled, poorly perfused"} — schematic patient
-          </SvgText>
-        </Svg>
+        <PatientFigure
+          skin={skinColor(r.spo2)}
+          rise={0.5 + 0.5 * Math.sin(tick * 0.45)}
+          caption={`${r.map >= 45 ? "warm, well perfused" : r.map >= 38 ? "cool peripheries" : "mottled, poorly perfused"} — simulated patient`}
+          uid="card"
+        />
       </View>
 
       {!ended ? (
@@ -350,11 +373,12 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
           </CCard>
         </>
       ) : null}
+      </View>
 
       {score ? (
         <CCard isDark={isDark}>
           <CTitle isDark={isDark} color={score.passed ? "#16A34A" : "#DC2626"}>
-            {`Case Score — ${score.score} / 100 ${score.passed ? "· PASSED" : ""}`}
+            {`Debrief — Case Score ${score.score} / 100 ${score.passed ? "· PASSED" : ""}`}
           </CTitle>
           <View style={{ gap: 6 }}>
             {score.feedback.map((f, i) => (
@@ -376,9 +400,12 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
 
       <CRef isDark={isDark}>
         Simplified training model. Dose ranges and the VIS formula are the app&apos;s own; JET / LCOS / PHT /
-        pacing / drain rules are from the app&apos;s cardiac cards. Per-case response sizes are teaching
-        approximations, not patient data.
+        pacing / drain rules are from the app&apos;s cardiac cards. The ABG is part of the same model: pH from
+        Henderson–Hasselbalch, PaO₂ from the SpO₂ curve, HCO₃ tracking lactate — each case starts from its own
+        anchored gas. Per-case response sizes are teaching approximations, not patient data.
       </CRef>
+        </>
+      )}
     </View>
   );
 }

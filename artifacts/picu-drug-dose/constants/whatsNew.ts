@@ -16,14 +16,25 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "v15",
+    title: "Simulators, Emergency & fixes",
+    points: [
+      "Ventilator Simulator rebuilt as a full Hamilton C3-style machine: every parameter (including real pressure support), real chest X-ray films, and waveforms that sweep like a real monitor.",
+      "Cardiac Simulator: a full ICU scene with all five post-op scenarios — each with its own blood gas that responds to your actions — and a more realistic patient in both simulators.",
+      "New Rhythm Library: 16 heart rhythms with accurate strips and recognition points, from normal sinus rhythm to complete heart block and torsades.",
+      "Study topics now show real anatomical heart diagrams for most lesions — open-licence images, credited in the Study hub — plus a realistic normal-heart reference.",
+      "Emergency section corrected to current PALS (2025): atropine, dextrose and naloxone dosing fixed, new anaphylaxis card and septic-shock pathway. Assistant answers are no longer cut off mid-sentence.",
+    ],
+  },
+  {
     version: "v14",
     title: "What's New in PeadsCal",
     points: [
       "Reorganised: every tool now lives in its own hub — Drugs & Doses, Ventilation & ABG, Scores, Study & Learning, Patient Safety — nothing mixed, at most 2 taps away.",
       "Assistant v2: answers from ALL app data (drugs, infusions, lesion pathways, lab ranges), a floating Assistant button on every main screen, and a gap list that saves unanswered questions for verify-and-add.",
-      "New Study & Learning hub (illustrated ASD / VSD / TOF topics, flashcards, practice MCQs) and a Patient Safety hub — JCI IPSG 8th edition, 5 goals, plus falls prevention (AOP.02.00).",
-      "Fluid Balance improved: NG aspirate output, live urine mL/kg/hr, edit any entry, shareable shift summary. Vial Photo Check reads labels more reliably.",
-      "The whole app is now in English; keyboard types are fixed throughout (text fields open the normal keyboard).",
+      "New Study & Learning hub: 44 illustrated topics (18 cardiac lesions, JCI safety + chapters, 9 clinical systems), flashcards, practice MCQs and Exam Mode — plus a Patient Safety hub (JCI IPSG 8th edition, 5 goals, falls under AOP.02.00) with tracer checklists.",
+      "Two simulators: a Ventilator Simulator with a Hamilton C3-style screen and a Post-Op Cardiac Simulator. Toxicology rebuilt — 35 antidotes, every dose referenced.",
+      "Fluid Balance improved: NG aspirate output, live urine mL/kg/hr, edit any entry, shareable shift summary. Vial Photo Check reads labels more reliably. The whole app is now in English, with keyboard types fixed throughout.",
     ],
   },
   {

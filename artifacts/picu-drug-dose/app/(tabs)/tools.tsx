@@ -11,8 +11,9 @@
  *
  * Hub colours come from SemanticColors (constants/colors.ts) — the same
  * colour language as the Home dashboard: red = Emergency, cardiac red =
- * Cardiac/PCICU, teal = Drugs, blue = Ventilation & ABG, cyan = Labs,
- * purple = Assistant/Study, green = Patient Safety, slate = Personal.
+ * Cardiac/PCICU, green = Drugs & Doses, blue = Ventilation & ABG,
+ * cyan = Labs, amber = Scores & Assessments, purple = Assistant/Study,
+ * green = Patient Safety, slate = Personal.
  */
 import { Feather } from "@expo/vector-icons";
 import React from "react";
@@ -76,7 +77,7 @@ const HUBS: Hub[] = [
       { tool: "dose-chart", title: "Patient Dose Chart", subtitle: "One patient's full sheet · Emergency drugs + common infusions · Share / print", icon: "file-text", color: "#0D9488" },
       { tool: "dose-check", title: "Dose Double-Check", subtitle: "Verify a prepared dose · Correct range at this weight", icon: "check-circle", color: "#059669" },
       { tool: "vial-check", title: "Vial Photo Check", subtitle: "Photo of the label · Name + concentration read · Confirm, then compared with the formulary", icon: "camera", color: SemanticColors.drugs },
-      { route: "/ysite", title: "Y-Site Compatibility", subtitle: "Can two IV drugs share one line?", icon: "git-merge", color: "#0F7668" },
+      { route: "/ysite", title: "Y-Site Compatibility", subtitle: "Can two IV drugs share one line?", icon: "git-merge", color: "#0F766E" },
       { route: "/(tabs)/toxicology", title: "Toxicology & Antidotes", subtitle: "35 antidotes · Weight-based dosing · Every entry referenced", icon: "shield", color: "#991B1B" },
     ],
   },
@@ -175,7 +176,7 @@ const HUBS: Hub[] = [
     icon: "book-open",
     color: SemanticColors.study,
     items: [
-      { tool: "study", title: "Study & Learning Hub", subtitle: "35 illustrated topics · JCI chapters · Smart flashcards · Exam Mode · Simulators · Daily pearl", icon: "book-open", color: "#7C3AED" },
+      { tool: "study", title: "Study & Learning Hub", subtitle: "44 illustrated topics · JCI chapters · Smart flashcards · Exam Mode · Simulators · Daily pearl", icon: "book-open", color: "#7C3AED" },
       { tool: "quiz", title: "Quiz Mode", subtitle: "MCQs built from the formulary · Score + reference after every answer · Offline", icon: "help-circle", color: "#7C3AED" },
     ],
   },
