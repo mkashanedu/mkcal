@@ -9,19 +9,29 @@
  * No function in this file may carry a dose that lacks such a source.
  */
 
-const r0 = (n: number) => +n.toFixed(0);
-const r1 = (n: number) => +n.toFixed(1);
-const r2 = (n: number) => +n.toFixed(2);
+// Adaptive rounding (reaudit-loop4-2 M4): fixed-decimal rounding
+// printed 0 mg antidote doses at 0.3 kg (flumazenil, naloxone
+// titration, octreotide 0 mcg) and overshot others (methylene blue
+// high end +67%). Below the nominal precision, keep enough decimals
+// that a real dose never prints as 0 and never overshoots coarsely.
+import { weightAgeContradiction } from "./plausibility";
+
+const r0 = (n: number) => Math.abs(n) >= 1 || n === 0 ? +n.toFixed(0) : +n.toFixed(3);
+const r1 = (n: number) => Math.abs(n) >= 1 || n === 0 ? +n.toFixed(1) : Math.abs(n) >= 0.1 ? +n.toFixed(2) : +n.toFixed(3);
+const r2 = (n: number) => Math.abs(n) >= 0.01 || n === 0 ? +n.toFixed(2) : +n.toFixed(4);
 const r3 = (n: number) => +n.toFixed(3);
 
-/** N-Acetylcysteine IV 3-bag regimen — fx-n-acetylcysteine-iv (Harriet Lane 24e):
- *  150 / 50 / 100 mg/kg; diluent 3 / 7 / 14 mL/kg of D5W. Total 300 mg/kg / 21 hr. */
+/** N-Acetylcysteine IV 3-bag regimen — Harriet Lane 24e Ch.31 / FDA label:
+ *  150 / 50 / 100 mg/kg with dose caps 15 g / 5 g / 10 g. Diluent is
+ *  WEIGHT-BANDED, not per-kg at all weights: <=20 kg 3/7/14 mL/kg;
+ *  >20-40 kg 100/250/500 mL; >40 kg 200/500/1000 mL of D5W. */
 export function nacRegimen(wt: number) {
-  return {
-    p1: r0(150 * wt), p2: r0(50 * wt), p3: r0(100 * wt),
-    vol1: r0(3 * wt), vol2: r0(7 * wt), vol3: r0(14 * wt),
-    total: r0(300 * wt),
-  };
+  const vols = wt <= 20 ? [r0(3 * wt), r0(7 * wt), r0(14 * wt)]
+    : wt <= 40 ? [100, 250, 500] : [200, 500, 1000];
+  const p1 = Math.min(r0(150 * wt), 15000);
+  const p2 = Math.min(r0(50 * wt), 5000);
+  const p3 = Math.min(r0(100 * wt), 10000);
+  return { p1, p2, p3, vol1: vols[0], vol2: vols[1], vol3: vols[2], total: p1 + p2 + p3 };
 }
 
 /** Naloxone — verified 2026-12-10 against PALS (2020 + 2025 Part 10),
@@ -55,16 +65,55 @@ export function physostigmineDose(wt: number) {
   return Math.min(r2(0.02 * wt), 0.5);
 }
 
-/** Activated charcoal — StatPearls, Activated Charcoal (NCBI):
- *  1 g/kg single dose; children 2–12 yr age band 25–50 g → screen cap 50 g. */
-export function charcoalDose(wt: number) {
-  return Math.min(r0(1 * wt), 50);
+
+/** Activated charcoal — ONE authority computed consistently:
+ *  Nelson 22e Ch.94: 1 g/kg in children, 50-100 g in adolescents
+ *  (airway intact/protected, benign abdomen). HL24e gives no charcoal
+ *  dose. The old screen mixed this with StatPearls age bands
+ *  (<=1 yr 10-25 g etc.) and capped everyone at 50 g, so a 70 kg
+ *  adolescent got the bottom of the band presented as "the dose" and
+ *  a 3 kg infant contradicted the cited band. Now: age is required;
+ *  <12 yr = 1 g/kg capped 50 g; >=12 yr = 1 g/kg clamped into the
+ *  Nelson 50-100 g adolescent band. Returns null without a valid
+ *  age/weight — no dose is shown on weight alone. */
+export interface CharcoalDose {
+  grams: number;
+  bandLabel: string;
+  lowG: number;
+  highG: number;
+}
+export function charcoalDose(wt: number, ageYears?: number): CharcoalDose | null {
+  if (!Number.isFinite(wt) || wt <= 0 || wt > 200) return null;
+  if (ageYears === undefined || !Number.isFinite(ageYears) || ageYears < 0 || ageYears > 18) return null;
+  // Weight-for-age cross-check (reaudit-loop5-2 W3): 0.5 kg + "14 yr"
+  // clamped into the adolescent band and printed 50 g (100 g/kg);
+  // 100 kg + "11 yr" printed the 50 g child cap. A mistyped age
+  // (14 for 1.4 yr, months as years) must not convert the band clamp
+  // into an overdose instruction — gross contradiction (DoseCheck
+  // wide bounds 0.3x-2.5x expected) = no dose. The UI shows the
+  // weightAgeContradiction() warning text for this null.
+  if (weightAgeContradiction(wt, ageYears) !== null) return null;
+  if (ageYears >= 12) {
+    return {
+      grams: Math.min(Math.max(r0(1 * wt), 50), 100),
+      bandLabel: "Adolescent (≥12 yr): Nelson 50–100 g band; 1 g/kg clamped into the band",
+      lowG: 50, highG: 100,
+    };
+  }
+  const grams = Math.min(wt < 10 ? r1(1 * wt) : r0(1 * wt), 50);
+  return {
+    grams,
+    bandLabel: "Child (<12 yr): Nelson 1 g/kg, max 50 g",
+    lowG: grams, highG: grams,
+  };
 }
 
-/** Atropine for organophosphate poisoning — drugs.ts "atropine" OP dose entry
- *  (PALS 2025 | Harriet Lane 24e): range 0.02–0.05 mg/kg, max 2 mg/dose,
- *  repeat q5–10 min until secretions dry. Screen computes the 0.05 mg/kg
- *  starting dose used by the tab. */
+/** Atropine for organophosphate poisoning — Harriet Lane 24e Ch.31:
+ *  child 0.05-0.1 mg/kg IV q3-5 min until bronchial/oral secretions
+ *  terminate (adolescent 1-3 mg/dose). Screen computes the 0.05 mg/kg
+ *  starting dose, capped at 2 mg; titration endpoint is drying of
+ *  secretions / reversal of bronchospasm and bradycardia — NOT pupil
+ *  size or tachycardia. */
 export function atropineOpDose(wt: number) {
   return Math.min(r2(0.05 * wt), 2);
 }
@@ -74,39 +123,40 @@ export function atropineOpDose(wt: number) {
  *  (max 500 mg/hr); IM if no IV: <40 kg 15 mg/kg. */
 export function pralidoximeDose(wt: number) {
   return {
-    loadLow: r0(20 * wt),
+    loadLow: Math.min(r0(20 * wt), 2000),
     loadHigh: Math.min(r0(50 * wt), 2000),
-    infLowMgHr: r0(10 * wt),
+    infLowMgHr: Math.min(r0(10 * wt), 500),
     infHighMgHr: Math.min(r0(20 * wt), 500),
     imDose: wt < 40 ? r0(15 * wt) : null,
   };
 }
 
-/** Calcium gluconate 10% — drugs.ts "calcium-gluconate" (Harriet Lane 24e):
- *  100–200 mg/kg IV over 5–10 min, max 2000 mg. 10% = 100 mg/mL, so mg/100 = mL. */
+/** Calcium gluconate 10% for CCB toxicity / cardiac arrest — Harriet
+ *  Lane 24e Ch.31: 60 mg/kg/dose IV, max 3,000 mg. (100-200 mg/kg is
+ *  HL's TETANY dose — do not use it for CCB overdose. For CCB toxicity
+ *  HL names calcium CHLORIDE as the preferred salt.) 10% = 100 mg/mL. */
 export function calciumGluconateDose(wt: number) {
-  return {
-    lowMg: Math.min(r0(100 * wt), 2000),
-    highMg: Math.min(r0(200 * wt), 2000),
-    lowMl: r1(Math.min(100 * wt, 2000) / 100),
-    highMl: r1(Math.min(200 * wt, 2000) / 100),
-  };
+  const mg = Math.min(r0(60 * wt), 3000);
+  return { lowMg: mg, highMg: mg, lowMl: r1(mg / 100), highMl: r1(mg / 100) };
 }
 
 /** Calcium chloride 10% — drugs.ts "calcium-chloride" (Harriet Lane 24e | PALS 2025):
  *  20 mg/kg = 0.2 mL/kg, central line only, max 1000 mg. */
 export function calciumChlorideDose(wt: number) {
-  return { mg: Math.min(r0(20 * wt), 1000), ml: r1(0.2 * wt) };
+  return { mg: Math.min(r0(20 * wt), 1000), ml: Math.min(r1(0.2 * wt), 10) };
 }
 
-/** Glucagon for beta-blocker overdose — Poisoning & Drug Overdose, 8e
- *  (AccessMedicine): children 0.05–0.15 mg/kg IV over 1–2 min, repeat
- *  q3–5 min; infusion 0.05–0.1 mg/kg/hr. NO paediatric cap is stated in
- *  that source — none is applied here. */
+/** Glucagon for beta-blocker/CCB overdose — Harriet Lane 24e Ch.31:
+ *  child load 0.05 mg/kg IV; adolescent load 5-10 mg; infusion
+ *  0.05-0.1 mg/kg/hr, adolescent infusion 1-5 mg/hr. Caps applied:
+ *  load max 10 mg, infusion max 5 mg/hr. low = computed child load;
+ *  high = same load (HL states a single child load, not a range). */
 export function glucagonDose(wt: number) {
+  const load = Math.min(r2(0.05 * wt), 10);
   return {
-    low: r2(0.05 * wt), high: r2(0.15 * wt),
-    infLowMgHr: r2(0.05 * wt), infHighMgHr: r2(0.1 * wt),
+    low: load, high: load,
+    infLowMgHr: Math.min(r2(0.05 * wt), 5),
+    infHighMgHr: Math.min(r2(0.1 * wt), 5),
   };
 }
 
@@ -125,19 +175,21 @@ export function bicarbonateDose(wt: number) {
   return { bolus: Math.min(r1(1 * wt), 50) };
 }
 
-/** Lipid emulsion 20% — StatPearls, Local Anesthetic Toxicity (NCBI):
- *  bolus 1.5 mL/kg over 2–3 min, infusion 0.25 mL/kg/min, max total ~12 mL/kg. */
+/** Lipid emulsion 20% — local-anaesthetic systemic toxicity (LAST):
+ *  bolus ~1.5 mL/kg, infusion ~0.25 mL/kg/min, max total 12 mL/kg
+ *  (HL24e Ch.6 LAST checklist ceiling; StatPearls agrees). Use for
+ *  other poisonings is an extrapolation — specialist advice. */
 export function intralipidDose(wt: number) {
   return { bolusMl: r1(1.5 * wt), infusionMlMin: r2(0.25 * wt), maxMl: r0(12 * wt) };
 }
 
-/** Hydroxocobalamin — drugs.ts "hydroxocobalamin" (FDA Cyanokit | Harriet Lane 24e):
+/** Hydroxocobalamin — Nelson 22e Table 94.8: 70 mg/kg IV over 15 min (adults 5 g); HL24e has no dose entry. FDA Cyanokit label agrees:
  *  70 mg/kg IV over 15 min, max 5 g. */
 export function hydroxocobalaminDose(wt: number) {
   return Math.min(r0(70 * wt), 5000);
 }
 
-/** Sodium thiosulfate — drugs.ts "sodium-thiosulfate" (Harriet Lane 24e):
+/** Sodium thiosulfate — FDA label (HL24e has NO dose entry):
  *  250 mg/kg IV, max 12.5 g. 25% solution = 250 mg/mL, so 250 mg/kg = 1 mL/kg,
  *  max 50 mL. (Corroborated by the FDA sodium nitrite label's paired dosing.) */
 export function thiosulfateDose(wt: number) {
@@ -145,8 +197,11 @@ export function thiosulfateDose(wt: number) {
 }
 
 /** Sodium nitrite 3% — FDA label, Sodium Nitrite Injection (DailyMed):
- *  children 0.2 mL/kg (6 mg/kg) IV at 2.5–5 mL/min, max 10 mL (300 mg);
- *  repeat at half dose if signs reappear; reduce in anaemia. */
+ *  children 0.2 mL/kg (6 mg/kg) IV at 2.5-5 mL/min, max 10 mL (300 mg);
+ *  repeat at half dose if signs reappear. UNVERIFIED DETAIL: label-based
+ *  sources make paediatric nitrite dosing haemoglobin-dependent — the
+ *  fixed dose below must be reduced in anaemia per the product label /
+ *  poison centre. HL24e is silent on cyanide-antidote dosing. */
 export function sodiumNitriteDose(wt: number) {
   return { ml: Math.min(r1(0.2 * wt), 10), mg: Math.min(r0(6 * wt), 300) };
 }
@@ -186,17 +241,25 @@ export function leucovorinMethanolDose(wt: number) {
   return { low: r0(1 * wt), high: r0(2 * wt) };
 }
 
-/** Deferoxamine — fx-deferoxamine-mesylate (Harriet Lane 24e):
- *  15 mg/kg/hr IV; max IV/IM dose 6 g per 24 hr. */
+/** Deferoxamine — Harriet Lane 24e Ch.31: 15 mg/kg/hr IV, max
+ *  6 g/24 hr; infuse 6-12 hr (mild/moderate) or 24 hr (severe), then
+ *  REASSESS. Vin-rose urine shows chelation is occurring — it is not a
+ *  stopping rule. ARDS reported at 15 mg/kg/hr for >1 day. */
 export function deferoxamineRate(wt: number) {
   return r0(15 * wt);
 }
+/** Hours at the computed rate before the 6 g/24 hr ceiling is reached. */
+export function deferoxamineHoursToCeiling(wt: number) {
+  const rate = deferoxamineRate(wt);
+  return rate > 0 ? +(6000 / rate).toFixed(1) : 0;
+}
 
-/** CaNa2EDTA — StatPearls, EDTA (NCBI): blood lead 45–70 mcg/dL →
- *  25 mg/kg/day; >70 mcg/dL → 50 mg/kg/day IV in 6 divided doses;
- *  5-day courses. No cap is stated in that source — none applied. */
+/** CaNa2EDTA — HL24e Ch.3 lead table expresses this as
+ *  1,000-1,500 mg/m2/day, max 1 g/day. The mg/kg figures below
+ *  (StatPearls) are capped at HL's 1 g/day ceiling; BSA-based dosing
+ *  by the specialist team is preferred. */
 export function edtaDose(wt: number) {
-  return { lowDay: r0(25 * wt), highDay: r0(50 * wt) };
+  return { lowDay: Math.min(r0(25 * wt), 1000), highDay: Math.min(r0(50 * wt), 1000) };
 }
 
 /** Dimercaprol (BAL) — FDA label, BAL in Oil: lead encephalopathy
@@ -206,16 +269,19 @@ export function balDose(wt: number) {
   return { full: r0(4 * wt), reduced: r0(3 * wt) };
 }
 
-/** Succimer (DMSA) — fx-succimer (Harriet Lane 24e): 10 mg/kg/dose PO
- *  q8h × 5 days, then q12h × 14 days. */
+/** Succimer (DMSA) — Harriet Lane 24e Ch.31: 10 mg/kg/dose PO
+ *  q8h x 5 days, then q12h x 14 days, MAX 500 mg/dose. */
 export function succimerDose(wt: number) {
-  return r0(10 * wt);
+  return Math.min(r0(10 * wt), 500);
 }
 
-/** Penicillamine — drugs.ts "penicillamine" (Harriet Lane 24e):
+/** Penicillamine — specialist source (HL24e has NO entry; do not cite HL):
  *  10–20 mg/kg/day PO divided q8–12h, max 1 g/day. */
 export function penicillamineDose(wt: number) {
-  return { lowDay: r0(10 * wt), highDay: Math.min(r0(20 * wt), 1000) };
+  // Both ends capped at 1 g/day — capping only the high end inverted
+  // the range above 100 kg (1500 > 1000 mg/day).
+  const highDay = Math.min(r0(20 * wt), 1000);
+  return { lowDay: Math.min(r0(10 * wt), highDay), highDay };
 }
 
 /** Pyridoxine — drugs.ts "pyridoxine" (gram-for-gram vs INH, max 5 g) +
@@ -232,11 +298,16 @@ export function methyleneBlueDose(wt: number) {
   return { low: r0(1 * wt), high: r0(2 * wt), totalMax: r0(7 * wt) };
 }
 
-/** Octreotide for sulfonylurea hypoglycaemia — Klein-Schwartz et al.,
- *  Br J Clin Pharmacol (PMC): children 1–2 mcg/kg SC/IV q6–12h PRN, or
- *  1 mcg/kg/hr IV infusion. No paediatric max stated — none applied. */
+/** Octreotide for sulfonylurea hypoglycaemia — Harriet Lane 24e Ch.3:
+ *  1-1.25 mcg/kg SC q6-12h, max 50 mcg/dose. The 1 mcg/kg/hr infusion
+ *  figure is from the sulfonylurea-overdose review literature, capped
+ *  here at 50 mcg/hr to match the HL per-dose ceiling. */
 export function octreotideDose(wt: number) {
-  return { lowMcg: r0(1 * wt), highMcg: r0(2 * wt), infusionMcgHr: r0(1 * wt) };
+  return {
+    lowMcg: Math.min(r0(1 * wt), 50),
+    highMcg: Math.min(r0(1.25 * wt), 50),
+    infusionMcgHr: Math.min(r0(1 * wt), 50),
+  };
 }
 
 /** Cyproheptadine for serotonin syndrome — Olson, Poisoning & Drug
@@ -248,32 +319,44 @@ export function cyproheptadineDose(wt: number) {
 }
 
 /** L-Carnitine for valproate toxicity — Olson, Poisoning & Drug Overdose,
- *  7e (AccessMedicine): load 100 mg/kg IV (no max stated in that source —
- *  none applied); maintenance 50 mg/kg IV q8h, max 3 g/dose. The app's
+ *  7e (AccessMedicine) + HL24e Ch.31 load range 50-100 mg/kg (HL states
+ *  no load cap — the screen flags this); maintenance 50 mg/kg IV q8h,
+ *  max 3 g/dose. The app's
  *  formulary daily regimen (drugs.ts "levocarnitine", 50–100 mg/kg/day,
  *  max 3 g/day) is shown as text on screen. */
 export function carnitineRegimen(wt: number) {
   return { load: r0(100 * wt), maint: Math.min(r0(50 * wt), 3000) };
 }
 
-/** Dantrolene — drugs.ts "dantrolene" (Harriet Lane 24e | MHAUS):
- *  MH bolus 1–2.5 mg/kg IV, repeat q5–10 min (total may reach 10 mg/kg+);
- *  maintenance 1 mg/kg q6h. */
+/** Dantrolene — Harriet Lane 24e Ch.31 / MHAUS: 1 mg/kg IV repeat to
+ *  max cumulative 10 mg/kg (MHAUS bolus range 1-2.5 mg/kg); post-crisis
+ *  4-8 mg/kg/day divided (screen shows 1 mg/kg q6h = 4 mg/kg/day). */
 export function dantroleneDose(wt: number) {
   return { low: r1(1 * wt), high: r1(2.5 * wt), maintenance: r1(1 * wt) };
 }
 
-/** Vitamin K (phytomenadione) — drugs.ts "vitamin-k" (WHO PF 2024 |
- *  Harriet Lane 24e): VKDB / anticoagulant reversal 0.3 mg/kg IV slow
- *  or IM, max 10 mg. */
+/** Vitamin K (phytomenadione) — HL24e Ch.31 route/indication split:
+ *  PO preferred; IV/IM only if other routes infeasible or emergency.
+ *  Warfarin reversal <40 kg: 0.03-0.06 mg/kg PO; significant bleeding:
+ *  5-10 mg IV + FFP/PCC. The 0.3 mg/kg figure below is the VKDB /
+ *  formulary dose, max 10 mg — it is NOT the routine warfarin-reversal
+ *  dose. Screen shows the split. */
 export function vitaminKDose(wt: number) {
   return Math.min(r2(0.3 * wt), 10);
 }
 
-/** Protamine sulfate — drugs.ts "protamine" (Harriet Lane 24e):
- *  1–1.5 mg/kg IV slow (max rate 5 mg/min), max 50 mg. */
+/** Protamine sulfate — Harriet Lane 24e Ch.31: dose is HEPARIN-based,
+ *  not weight-based: 1 mg neutralises ~100 units of heparin, scaled by
+ *  elapsed time (<0.5 hr 100% -> >=2 hr 25-37.5%), max 50 mg/dose,
+ *  max rate 5 mg/min. protamineForHeparin is the primary calculation;
+ *  the old mg/kg range is retained only as a labelled cross-check. */
+export function protamineForHeparin(heparinUnits: number, hoursSince: number) {
+  if (!(heparinUnits > 0)) return 0;
+  const frac = hoursSince < 0.5 ? 1 : hoursSince < 1 ? 0.75 : hoursSince < 2 ? 0.5 : 0.3125;
+  return Math.min(r1((heparinUnits / 100) * frac), 50);
+}
 export function protamineDose(wt: number) {
-  return { low: r1(1 * wt), high: Math.min(r1(1.5 * wt), 50) };
+  return { low: Math.min(r1(1 * wt), 50), high: Math.min(r1(1.5 * wt), 50) };
 }
 
 /** Prazosin for red-scorpion envenoming — Rodrigo & Gnanathasan,
@@ -296,8 +379,11 @@ export function asvDilution(wt: number) {
  *  (≥1 yr): percentage of ONE adult vial by weight band (label Table 1/2);
  *  infants <1 yr, if BAT is used: 10% regardless of weight. */
 export function botulinumDose(wt: number) {
-  let batPercent: number;
-  if (wt < 10) batPercent = 20; // label minimum paediatric dose 20%
+  let batPercent: number | null;
+  // BAT label table starts at 10 kg (ages 1 to <17 yr); below 10 kg in a
+  // child >=1 yr there is NO label band — return null, never extrapolate.
+  // Infants <1 yr: BabyBIG is the product; BAT if used = 10% (screen text).
+  if (wt < 10) batPercent = null;
   else if (wt < 15) batPercent = 20;
   else if (wt < 20) batPercent = 30;
   else if (wt < 25) batPercent = 40;

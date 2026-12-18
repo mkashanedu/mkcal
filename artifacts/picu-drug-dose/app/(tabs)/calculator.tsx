@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -19,11 +19,30 @@ import { useTheme } from "@/context/ThemeContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useFavorites } from "@/context/FavoritesContext";
 import { MAX_WEIGHT_KG, MIN_WEIGHT_KG, useWeight } from "@/context/WeightContext";
+import { SamePatientCorrection } from "@/components/SamePatientCorrection";
 import { useDrawer } from "@/context/DrawerContext";
 import { ProfessionalFooter } from "@/components/ProfessionalFooter";
 import { matchesDrugQuery } from "@/lib/search";
+import { isPlausibleAgeYears, strictNumber } from "@/lib/plausibility";
 import { conditionForQuery, drugIdsForConditionQuery } from "@/lib/indications";
 import { StarButton } from "@/components/StarButton";
+
+/** Human label for a dose row's basis (Domain A data) — shown on every
+ *  dose row so a per-day total / infusion rate / non-calculable regimen
+ *  can never be read as a single weight-based dose. */
+function doseBasisLabel(dose: { doseBasis?: string; calculable?: boolean }): string | null {
+  if (dose.calculable === false || dose.doseBasis === "non-calculable")
+    return "NOT CALCULATED — table / weight-band regimen: see notes";
+  switch (dose.doseBasis) {
+    case "per-day": return "DAILY TOTAL — not a single dose";
+    case "per-hour": return "Infusion rate — per hour";
+    case "per-minute": return "Infusion rate — per minute";
+    case "bsa": return "BSA-based — not calculated from weight";
+    case "fixed": return "Fixed dose";
+    case "per-dose": return "Per dose";
+    default: return null;
+  }
+}
 
 const QUICK_WEIGHTS = [0.5, 1, 2, 3, 5, 8, 10, 15, 20, 25, 30, 40, 50, 70, 100, 150];
 const LBS_TO_KG = 0.453592;
@@ -40,9 +59,11 @@ export default function CalculatorScreen() {
     setWeightInput,
     resetWeight,
     ageInput: storedAgeInput,
-    setAge: setStoredAge,
     setAgeInput: setStoredAgeInput,
     ageConfirmed,
+    weightUnit,
+    setWeightUnit,
+    weightConfirmed,
     ageUnit: storedAgeUnit,
     setAgeUnit: setStoredAgeUnit,
   } = useWeight();
@@ -51,90 +72,51 @@ export default function CalculatorScreen() {
 
   const [selectedCategory, setSelectedCategory] = useState<DrugCategory | null>(null);
   const [search, setSearch] = useState("");
-  const [weightUnit, setWeightUnit] = useState<"kg" | "lbs">("kg");
-  const [lbsInput, setLbsInput] = useState("");
-  const [weightWarning, setWeightWarning] = useState(false);
-  const [weightError, setWeightError] = useState("");
-  const ageInput = ageConfirmed ? storedAgeInput : "";
+  // Weight text/unit live ONLY in WeightContext (loop7-2 W1): a local
+  // lbs field let this screen confirm 20 kg while emergency still
+  // synced stale "10" kg text. Warning/error derive from context.
+  const enteredKg = weightUnit === "kg" ? strictNumber(weightInput) : strictNumber(weightInput) * LBS_TO_KG;
+  const weightWarning = weightInput.trim() !== "" && Number.isFinite(enteredKg) && enteredKg > 0 && (enteredKg > MAX_WEIGHT_KG || enteredKg < MIN_WEIGHT_KG);
+  const weightError = weightInput.trim() !== "" && !weightConfirmed && !weightWarning ? `Enter a valid positive weight in ${weightUnit}.` : "";
+  // Local age text: entered-but-implausible stays visible + warned
+  // (context unconfirms it; deriving the field from confirmed state
+  // made "100" vanish silently).
+  const [ageInput, setAgeInputLocal] = useState(storedAgeInput);
+  // Follow context whenever it differs (profile switch to age-unknown
+  // clears; another surface's entry replaces) — self-typing sets both
+  // to the same text, so implausible local text stays visible (M1).
+  useEffect(() => { setAgeInputLocal((cur) => (cur === storedAgeInput ? cur : storedAgeInput)); }, [storedAgeInput]);
   const ageUnit = storedAgeUnit === "years" ? "yrs" : "mths";
   const topPadding = insets.top;
+  const enteredAgeYears = ageUnit === "yrs" ? strictNumber(ageInput) : strictNumber(ageInput) / 12;
+  const ageEnteredImplausible = ageInput.trim() !== "" && !isPlausibleAgeYears(enteredAgeYears);
 
   function handleAgeChange(text: string) {
-    setStoredAgeInput(text);
-    const num = Number(text);
-    if (text.trim() !== "" && Number.isFinite(num) && num >= 0) {
-      setStoredAge(ageUnit === "yrs" ? num : num / 12);
-    }
+    setAgeInputLocal(text);
+    setStoredAgeInput(text); // central: months->years + confirm/unconfirm atomically
   }
 
   function handleAgeUnitChange(nextUnit: "yrs" | "mths") {
-    const current = Number(ageInput);
-    setStoredAgeUnit(nextUnit === "yrs" ? "years" : "months");
-    if (ageInput.trim() !== "" && Number.isFinite(current) && current >= 0) {
-      const months = ageUnit === "yrs" ? current * 12 : current;
-      const converted = nextUnit === "yrs" ? months / 12 : months;
-      setStoredAgeInput(String(Number(converted.toFixed(3))));
-      setStoredAge(months / 12);
-    }
+    setStoredAgeUnit(nextUnit === "yrs" ? "years" : "months"); // central converts text
   }
 
   function handleWeightChange(text: string) {
-    // Keep the field's raw text exactly as typed, in the ACTIVE unit's state
-    // only. The old code wrote kg.toString() back into the field on every
-    // valid keystroke — that stripped a trailing "." mid-typing and fought
-    // the on-screen keyboard (Android IMEs drop/restart when a controlled
-    // input's text is rewritten under the user). It also wrote the raw text
-    // into the OTHER unit's state on invalid input.
-    if (weightUnit === "kg") {
-      setWeightInput(text);
-    } else {
-      setLbsInput(text);
-    }
-
-    const num = Number(text);
-    const isValid = text.trim() !== "" && Number.isFinite(num) && num > 0;
-    const kg = weightUnit === "kg" ? num : num * LBS_TO_KG;
-    if (!isValid || !Number.isFinite(kg) || kg <= 0) {
-      setWeight(0);
-      setWeightWarning(false);
-      setWeightError(`Enter a valid positive weight in ${weightUnit}.`);
-      return;
-    }
-
-    setWeight(kg);
-    setWeightWarning(kg > MAX_WEIGHT_KG || kg < MIN_WEIGHT_KG);
-    setWeightError("");
+    // Central typing path: raw text preserved exactly (no keyboard
+    // fight), numeric kg + confirmed update in the same transition,
+    // in whichever unit is displayed (lbs included — W1b).
+    setWeightInput(text);
   }
 
   function handleUnitToggle(unit: "kg" | "lbs") {
-    setWeightUnit(unit);
-    if (weight > 0) {
-      if (unit === "lbs") {
-        setLbsInput((+(weight / LBS_TO_KG).toFixed(1)).toString());
-      } else {
-        setWeightInput(weight.toString());
-      }
-      setWeightWarning(weight > MAX_WEIGHT_KG || weight < MIN_WEIGHT_KG);
-      setWeightError("");
-    } else {
-      const currentText = weightUnit === "kg" ? weightInput : lbsInput;
-      setWeightInput(currentText);
-      setLbsInput(currentText);
-      setWeightWarning(false);
-    }
+    setWeightUnit(unit); // central converts the displayed text
   }
 
   function handleReset() {
     resetWeight();
-    setWeightUnit("kg");
-    setWeightWarning(false);
-    setWeightError("");
-    setLbsInput("");
   }
 
-  const displayInput = weightUnit === "kg" ? weightInput : lbsInput;
-  const visibleWeightError =
-    weightError || (weight <= 0 && displayInput.trim() ? "Enter a valid positive weight." : "");
+  const displayInput = weightInput;
+  const visibleWeightError = weightError;
 
   const drugsToShow = useMemo(() => {
     // Indication search: if the query names a condition (seizure, shock,
@@ -172,6 +154,8 @@ export default function CalculatorScreen() {
       >
         <View style={styles.headerRow}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open menu"
             onPress={openDrawer}
             style={[styles.hamburgerBtn, { backgroundColor: isDark ? "#1D5243" : "#F0F4F8" }]}
             activeOpacity={0.7}
@@ -194,7 +178,7 @@ export default function CalculatorScreen() {
                 { color: isDark ? "#83ACA1" : "#8A9BB0", fontFamily: "Inter_400Regular" },
               ]}
             >
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 548 drugs
+              Pediatric Clinical Guide • Based on Harriet Lane & Nelson • {DRUGS.length} drugs
             </Text>
           </View>
           <TouchableOpacity
@@ -278,10 +262,11 @@ export default function CalculatorScreen() {
             </Text>
           ) : weightWarning ? (
             <Text style={styles.weightWarning}>
-              ⚠ Outside the usual {MIN_WEIGHT_KG}–{MAX_WEIGHT_KG} kg range. Verify the entered weight; dose calculations use it as entered.
+              ⚠ Outside the plausible {MIN_WEIGHT_KG}–{MAX_WEIGHT_KG} kg range. Re-check for a decimal/unit slip. This is NOT a confirmed patient weight; weight-based calculations are disabled until corrected.
             </Text>
           ) : null}
 
+          <SamePatientCorrection isDark={isDark} />
           {/* Row 2 — Age */}
           <View style={styles.inputRow}>
             <Feather name="clock" size={13} color={colors.tint} />
@@ -320,6 +305,12 @@ export default function CalculatorScreen() {
             </View>
           </View>
 
+          {ageEnteredImplausible && (
+            <Text style={styles.weightWarning}>
+              ⚠ Age "{ageInput}" {ageUnit} is outside the plausible paediatric range (0–18 years / 0–216 months) — re-check years vs months. Age-based figures are not shown for an implausible age.
+            </Text>
+          )}
+
           {/* Quick weight pills */}
           <ScrollView
             horizontal
@@ -329,15 +320,7 @@ export default function CalculatorScreen() {
             {QUICK_WEIGHTS.map((w) => (
               <Pressable
                 key={w}
-                onPress={() => {
-                  setWeight(w);
-                  setWeightInput(w.toString());
-                  setWeightWarning(false);
-                  setWeightError("");
-                  if (weightUnit === "lbs") {
-                    setLbsInput((+(w / LBS_TO_KG).toFixed(1)).toString());
-                  }
-                }}
+                onPress={() => setWeight(w)} // central syncs text in current unit
                 style={[
                   styles.quickWeightBtn,
                   {
@@ -523,6 +506,15 @@ export default function CalculatorScreen() {
                         ]}
                       >
                         {drug.genericName}
+                      </Text>
+                    ) : null}
+                    {drug.doses.some((d) => d.calculable === false || d.doseBasis === "bsa" || d.doseBasis === "non-calculable") ? (
+                      <Text style={{ color: "#B45309", fontFamily: "Inter_600SemiBold", fontSize: Math.round(11 * textScale), marginTop: 2 }}>
+                        ⚠ Some regimens not calculated — see notes on drug page
+                      </Text>
+                    ) : drug.doses.some((d) => d.doseBasis === "per-day") ? (
+                      <Text style={{ color: "#B45309", fontFamily: "Inter_600SemiBold", fontSize: Math.round(11 * textScale), marginTop: 2 }}>
+                        Includes daily-total (per-day) dosing — not a single dose
                       </Text>
                     ) : null}
                   </View>

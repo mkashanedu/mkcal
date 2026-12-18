@@ -2,9 +2,10 @@
  * PeadsCal Assistant — local grounding + dose verification.
  *
  * The AI never sees a question on its own: the client first matches the
- * question against the app's OWN formulary (constants/allDrugs.ts — the
- * verified Harriet Lane 24e dataset) with the tolerant search in
- * lib/search.ts, and attaches the matched entries. The server prompt
+ * question against the app's OWN formulary (constants/allDrugs.ts)
+ * with token-level name matching (plus the tolerant search in
+ * lib/search.ts as fallback), and attaches the matched entries. The
+ * server prompt
  * then forbids any answer beyond that data.
  *
  * Dose-verify is fully LOCAL: the expected range is computed here from
@@ -17,7 +18,8 @@ import { INFUSION_DRUGS, InfusionDrug } from "@/constants/infusions";
 import { LESIONS, LesionPathway } from "@/constants/lesionPathways";
 import { LAB_PANELS } from "@/constants/labRanges";
 import { PEARLS } from "@/constants/pearls";
-import { matchesDrugQuery } from "@/lib/search";
+import { DRUG_ALIASES, matchesDrugQuery } from "@/lib/search";
+import { isPlausibleWeightKg, PAEDS_WEIGHT_MIN_KG, PAEDS_WEIGHT_MAX_KG } from "@/lib/plausibility";
 
 export interface GroundingEntry {
   name: string;
@@ -58,21 +60,76 @@ export function drugToEntry(drug: Drug): GroundingEntry {
     doses: drug.doses.map(formatDoseRange),
     warnings: drug.warnings,
     notes: drug.notes,
-    reference: drug.reference ?? "Harriet Lane 24e",
+    reference: drug.reference ?? "PeadsCal formulary (no reference recorded for this entry)",
   };
+}
+
+/**
+ * Token-level name matching for sentence-form questions. The tolerant
+ * search (matchesDrugQuery) needs the whole query inside a field, so
+ * "What is the dose of paracetamol?" matched nothing even though the
+ * drug is in the formulary. Here the question is broken into tokens
+ * (aliases expanded: adrenaline → epinephrine) and a drug scores when
+ * its name/generic phrase, or its distinctive name words, appear as
+ * whole tokens. Higher score = stronger match; exact phrase wins.
+ */
+const NAME_STOPWORDS = new Set([
+  "acid", "sodium", "potassium", "calcium", "magnesium", "vitamin",
+  "injection", "solution", "sulfate", "sulphate", "hydrochloride",
+  "phosphate", "chloride", "gluconate", "regular", "human", "iv", "po",
+]);
+
+function questionTokens(question: string): { tokens: Set<string>; phrase: string } {
+  const norm = question.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const tokens = new Set<string>();
+  for (const tok of norm.split(" ")) {
+    if (!tok) continue;
+    tokens.add(tok);
+    const alias = DRUG_ALIASES[tok];
+    if (alias) alias.split(/[\s-]+/).forEach((w) => tokens.add(w));
+  }
+  return { tokens, phrase: ` ${norm} ` };
+}
+
+function nameMatchScore(name: string, tokens: Set<string>, phrase: string): number {
+  const norm = name.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  if (!norm) return 0;
+  if (phrase.includes(` ${norm} `)) return 100;
+  const words = norm.split(" ").filter(Boolean);
+  const distinctive = words.filter((w) => w.length >= 4 && !NAME_STOPWORDS.has(w));
+  if (distinctive.length === 0) return 0;
+  const hits = distinctive.filter((w) => tokens.has(w)).length;
+  if (hits === 0) return 0;
+  // All distinctive words present (e.g. "cefoperazone sulbactam"), or a
+  // single distinctive word that IS the drug's identity ("paracetamol").
+  if (hits === distinctive.length) return 80;
+  if (distinctive.length === 1) return 80;
+  return hits >= 2 ? 50 : 0;
 }
 
 /** Match a free-text question against the local formulary (max 3 drugs). */
 export function matchDrugsForQuestion(question: string): Drug[] {
   const q = question.trim();
   if (q.length < 3) return [];
+  const { tokens, phrase } = questionTokens(q);
+  const scored = DRUGS.map((d) => ({
+    d,
+    score: Math.max(
+      nameMatchScore(d.name, tokens, phrase),
+      d.genericName ? nameMatchScore(d.genericName, tokens, phrase) : 0,
+    ),
+  })).filter((s) => s.score > 0);
+  if (scored.length) {
+    return scored.sort((a, b) => b.score - a.score).slice(0, 3).map((s) => s.d);
+  }
+  // Fallback: the tolerant search (typos, brand names, indications).
   return DRUGS.filter((d) => matchesDrugQuery([d.name, d.genericName ?? "", ...d.indications], q)).slice(0, 3);
 }
 
 // ─── v14: grounding widened to ALL app data ──────────────────────────────────
 // v13 grounded only in the drug formulary, so "ASD kia he" was refused
 // even though the app carries a full ASD pathway. The matchers below
-// search the app's other verified datasets — infusions, lesion
+// search the app's other datasets — infusions, lesion
 // pathways, lab reference ranges and pearls — and map them into the
 // same GroundingEntry shape the server prompt already understands.
 // The numeric guard still applies to every reply, so no number can
@@ -100,13 +157,18 @@ export function infusionToEntry(d: InfusionDrug): GroundingEntry {
     doses,
     warnings: d.warnings,
     notes: d.notes,
-    reference: d.reference ?? "Harriet Lane 24e",
+    reference: d.reference ?? "PeadsCal infusions (no reference recorded for this entry)",
   };
 }
 
 export function matchInfusionsForQuestion(question: string): InfusionDrug[] {
   const q = question.trim();
   if (q.length < 3) return [];
+  const { tokens, phrase } = questionTokens(q);
+  const scored = INFUSION_DRUGS.map((d) => ({ d, score: nameMatchScore(d.name, tokens, phrase) }))
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score);
+  if (scored.length) return [scored[0].d];
   return INFUSION_DRUGS.filter((d) => matchesDrugQuery([d.name, d.indication], q)).slice(0, 1);
 }
 
@@ -125,22 +187,48 @@ export function lesionToEntry(l: LesionPathway): GroundingEntry {
 }
 
 const LESION_ALIASES: Record<string, string[]> = {
+  pda: ["pda", "patent ductus"],
+  "pa-band": ["pa band", "pulmonary artery band"],
+  "bt-shunt": ["bt shunt", "mbts", "blalock"],
+  coarctation: ["coarctation", "coa"],
   asd: ["asd", "atrial septal"],
   vsd: ["vsd", "ventricular septal"],
+  cavsd: ["cavsd", "av canal", "av septal", "atrioventricular septal"],
   tof: ["tetralogy", "tof", "fallot"],
+  glenn: ["glenn", "cavo pulmonary", "cavopulmonary"],
+  fontan: ["fontan", "tcpc"],
+  tapvc: ["tapvc", "anomalous pulmonary venous"],
+  "arterial-switch": ["arterial switch", "aso"],
+  "late-tga": ["tga", "transposition"],
+  ross: ["ross"],
+  "ross-konno": ["ross konno", "konno"],
+  "mech-avr": ["avr", "aortic valve replacement"],
+  truncus: ["truncus"],
+  iaa: ["iaa", "interrupted aortic arch"],
 };
 
 export function matchLesionsForQuestion(question: string): LesionPathway[] {
   const q = normText(question);
   if (q.length < 3) return [];
   const tokens = new Set(q.split(" "));
-  return LESIONS.filter((l) => {
+  // Score by the longest alias that matched, so "Ross-Konno" beats the
+  // plain "Ross" pathway it also contains.
+  const scored = LESIONS.map((l) => {
     const aliases = LESION_ALIASES[l.key] ?? [];
-    if (aliases.some((a) => tokens.has(a) || q.includes(a))) return true;
-    if (tokens.has(l.key.replace(/-/g, " "))) return true;
-    const nameWords = normText(l.name).split(" ").filter((w) => w.length >= 4);
-    return nameWords.some((w) => tokens.has(w)) && questionMentions(question, l.short.split(" ").slice(0, 2).join(" "));
-  }).slice(0, 1);
+    let score = 0;
+    for (const a of aliases) {
+      if (tokens.has(a) || ` ${q} `.includes(` ${a} `)) score = Math.max(score, a.length);
+    }
+    if (score === 0) {
+      const nameWords = normText(l.name).split(" ").filter((w) => w.length >= 4);
+      if (
+        nameWords.some((w) => tokens.has(w)) &&
+        questionMentions(question, l.short.split(" ").slice(0, 2).join(" "))
+      ) score = 1;
+    }
+    return { l, score };
+  }).filter((s) => s.score > 0);
+  return scored.sort((a, b) => b.score - a.score).slice(0, 1).map((s) => s.l);
 }
 
 export function matchLabForQuestion(question: string): GroundingEntry[] {
@@ -181,7 +269,7 @@ export function matchPearlsForQuestion(question: string): GroundingEntry[] {
   if (!best) return [];
   return [{
     name: "Clinical pearl",
-    category: "Roz ka Pearl",
+    category: "Clinical pearls",
     notes: best.text,
     reference: best.source,
   }];
@@ -189,33 +277,50 @@ export function matchPearlsForQuestion(question: string): GroundingEntry[] {
 
 export interface GatheredGrounding {
   entries: GroundingEntry[];
-  /** which datasets produced entries — for the UI source line */
+  /** which datasets the shown entries came from — for the UI source line */
   kinds: string[];
+  /** datasets that matched but were left out by the 5-entry cap —
+   * the UI must say so instead of silently dropping them */
+  droppedKinds: string[];
 }
 
 /**
  * Search ALL app datasets for a question. Priority: drugs (dose
  * safety) → lesion pathways → infusions → lab ranges → pearls.
- * Total capped at 5 — the server's MAX_ENTRIES.
+ * Total capped at 5 — the server's MAX_ENTRIES. Selection takes the
+ * best entry of every matched dataset first, then fills remaining
+ * slots in priority order, so lab ranges/pearls are not silently
+ * starved by three drug matches; anything still left out is reported
+ * in droppedKinds for the UI to disclose.
  */
 export function gatherGrounding(question: string): GatheredGrounding {
-  const entries: GroundingEntry[] = [];
-  const kinds: string[] = [];
+  const groups: { kind: string; entries: GroundingEntry[] }[] = [];
   const drugs = matchDrugsForQuestion(question);
-  if (drugs.length) { entries.push(...drugs.map(drugToEntry)); kinds.push("formulary"); }
+  if (drugs.length) groups.push({ kind: "formulary", entries: drugs.map(drugToEntry) });
   const lesions = matchLesionsForQuestion(question);
-  if (lesions.length) { entries.push(...lesions.map(lesionToEntry)); kinds.push("pathways"); }
+  if (lesions.length) groups.push({ kind: "pathways", entries: lesions.map(lesionToEntry) });
   const infusions = matchInfusionsForQuestion(question);
-  if (infusions.length) { entries.push(...infusions.map(infusionToEntry)); kinds.push("infusions"); }
-  if (entries.length < 5) {
-    const lab = matchLabForQuestion(question);
-    if (lab.length) { entries.push(...lab); kinds.push("lab ranges"); }
+  if (infusions.length) groups.push({ kind: "infusions", entries: infusions.map(infusionToEntry) });
+  const lab = matchLabForQuestion(question);
+  if (lab.length) groups.push({ kind: "lab ranges", entries: lab });
+  const pearls = matchPearlsForQuestion(question);
+  if (pearls.length) groups.push({ kind: "pearls", entries: pearls });
+
+  const MAX = 5;
+  const picked: { kind: string; entry: GroundingEntry }[] = [];
+  for (const g of groups) {
+    if (picked.length < MAX) picked.push({ kind: g.kind, entry: g.entries[0] });
   }
-  if (entries.length < 5) {
-    const pearls = matchPearlsForQuestion(question);
-    if (pearls.length) { entries.push(...pearls); kinds.push("pearls"); }
+  for (const g of groups) {
+    for (const entry of g.entries.slice(1)) {
+      if (picked.length < MAX) picked.push({ kind: g.kind, entry });
+    }
   }
-  return { entries: entries.slice(0, 5), kinds };
+  const kinds = [...new Set(picked.map((p) => p.kind))];
+  const droppedKinds = groups
+    .filter((g) => g.entries.some((e) => !picked.some((p) => p.entry === e)))
+    .map((g) => g.kind);
+  return { entries: picked.map((p) => p.entry), kinds, droppedKinds };
 }
 
 // ─── Local dose verification ─────────────────────────────────────────────────
@@ -227,8 +332,11 @@ export interface DoseVerdict {
   drugName: string;
 }
 
+// NOTE: "/day" must NOT be stripped here — mg/kg/day is a daily total,
+// and stripping it is exactly what let a whole day's dose pass as a
+// single dose (audit 2026-12-12, Critical 1).
 const normUnit = (u: string): string =>
-  u.toLowerCase().replace(/µ/g, "mcg").replace(/\s+/g, "").replace("/day", "").replace("/dose", "");
+  u.toLowerCase().replace(/µ/g, "mcg").replace(/\s+/g, "");
 
 /** the dose unit without its per-kg / per-time parts, e.g. "mcg/kg/min" → "mcg" */
 function unitCore(unit: string): string {
@@ -243,9 +351,20 @@ const fmt = (n: number): string => {
 /**
  * Verify a proposed single dose against the drug's local per-kg ranges.
  * `doseUnit` is the unit of the proposed TOTAL dose (e.g. "mg", "mcg").
- * Only ranges whose unit core matches are used, and a recorded single-
- * dose cap (maxSingleDose_num / adultMaxDose_num) is applied — the same
- * caps calculateDose applies.
+ *
+ * Safety rules (audit 2026-12-12, Critical 1):
+ *  - ONLY true single-dose ranges are used: the unit must be exactly
+ *    "<core>/kg" (optionally "/kg/dose"). Per-day (mg/kg/day),
+ *    per-minute/hour infusion, and per-m² ranges are NEVER compared
+ *    against a single dose — a whole day's dose must not be blessed
+ *    as one dose.
+ *  - Ranges are NOT merged across routes/indications into one wide
+ *    band. Each labelled range is judged on its own; the verdict
+ *    names the range(s) that contain the dose, with route/frequency.
+ *  - A recorded single-dose cap (maxSingleDose_num / adultMaxDose_num)
+ *    is applied — the same caps calculateDose applies.
+ * When only per-day ranges exist, the verdict is "cannot verify a
+ * single dose" and the daily total is shown labelled as per DAY.
  */
 export function verifyDoseLocal(
   drug: Drug,
@@ -254,46 +373,64 @@ export function verifyDoseLocal(
   doseUnit: string,
 ): DoseVerdict {
   const wanted = unitCore(doseUnit);
-  const candidates = drug.doses.filter(
-    (d) => d.perKg && unitCore(d.unit) === wanted && !/\/min|\/hr|\/hour/.test(d.unit.toLowerCase()),
-  );
+  const isSingleDoseUnit = (u: string) =>
+    new RegExp(`^${wanted}/kg(/dose)?$`).test(normUnit(u));
+  const candidates = drug.doses.filter((d) => d.perKg && isSingleDoseUnit(d.unit));
   if (!Number.isFinite(weightKg) || weightKg <= 0 || !Number.isFinite(doseValue) || doseValue <= 0) {
     return { inRange: null, drugName: drug.name, text: "Enter the weight and dose as proper numbers — then the check can run." };
   }
+  // Loop36-B: same plausibility gate as every other surface — an
+  // absurd weight (decimal/unit slip) must never produce an
+  // INSIDE verdict scaled to that weight.
+  if (!isPlausibleWeightKg(weightKg)) {
+    return { inRange: null, drugName: drug.name, text: `Weight ${fmt(weightKg)} kg is outside the plausible paediatric range (${PAEDS_WEIGHT_MIN_KG}–${PAEDS_WEIGHT_MAX_KG} kg) — re-check for a decimal/unit slip; no verdict is given from it.` };
+  }
+  const unitLabel = doseUnit.trim();
   if (candidates.length === 0) {
+    const perDay = drug.doses.filter(
+      (d) => d.perKg && unitCore(d.unit) === wanted && /\/day/.test(normUnit(d.unit)),
+    );
+    if (perDay.length) {
+      const lines = perDay.map((d) => {
+        const lo = (d.value !== undefined ? d.value : d.min ?? 0) * weightKg;
+        const hi = (d.value !== undefined ? d.value : d.max ?? d.min ?? 0) * weightKg;
+        return `• ${fmt(lo)}–${fmt(hi)} ${unitLabel} per DAY${d.route ? ` ${d.route}` : ""}${d.frequency ? ` · ${d.frequency}` : ""}${d.label ? ` (${d.label})` : ""}`;
+      });
+      return {
+        inRange: null,
+        drugName: drug.name,
+        text: `${drug.name}: the local data gives this drug as a per-day dose, divided into separate doses — a single dose cannot be verified against a daily total. At ${fmt(weightKg)} kg:\n${lines.join("\n")}\nDivide by the stated interval and check the single dose on the drug page before giving it.`,
+      };
+    }
     return {
       inRange: null,
       drugName: drug.name,
       text: `No per-kg single-dose range in ${doseUnit} was found in the local data for ${drug.name} — check on the drug page.`,
     };
   }
-  // Use the widest matching range so a dose that fits ANY labelled
-  // indication is not falsely flagged; the label of the range that
-  // contains the dose (if any) is named in the verdict.
-  let low = Infinity;
-  let high = -Infinity;
-  let containing: DoseRange | null = null;
-  for (const d of candidates) {
+  const judged = candidates.map((d) => {
     const lo = (d.value !== undefined ? d.value : d.min ?? 0) * weightKg;
     let hi = (d.value !== undefined ? d.value : d.max ?? d.min ?? 0) * weightKg;
     const cap = d.maxSingleDose_num ?? d.adultMaxDose_num;
     if (cap !== undefined && cap > 0) hi = Math.min(hi, cap);
-    low = Math.min(low, lo);
-    high = Math.max(high, hi);
-    if (doseValue >= lo && doseValue <= hi && !containing) containing = d;
-  }
-  const unitLabel = doseUnit.trim();
-  if (doseValue >= low && doseValue <= high) {
+    return { d, lo, hi, contains: doseValue >= lo && doseValue <= hi };
+  });
+  const rangeLine = (j: (typeof judged)[number]) =>
+    `${fmt(j.lo)}–${fmt(j.hi)} ${unitLabel}${j.d.route ? ` ${j.d.route}` : ""}${j.d.frequency ? ` · ${j.d.frequency}` : ""}${j.d.label ? ` (${j.d.label})` : ""}`;
+  const containing = judged.filter((j) => j.contains);
+  if (containing.length) {
     return {
       inRange: true,
       drugName: drug.name,
-      text: `${drug.name}: at ${fmt(weightKg)} kg the local range works out to ${fmt(low)}–${fmt(high)} ${unitLabel}${containing?.label ? ` (${containing.label})` : ""}. Your dose of ${fmt(doseValue)} ${unitLabel} is INSIDE this range. Still check the preparation and interval on the drug page before giving it.`,
+      text: `${drug.name}: at ${fmt(weightKg)} kg your dose of ${fmt(doseValue)} ${unitLabel} is INSIDE ${containing.length === 1 ? "this labelled single-dose range" : "these labelled single-dose ranges"}:\n${containing.map((j) => `• ${rangeLine(j)}`).join("\n")}\nConfirm the route, indication and interval match your patient on the drug page before giving it.`,
     };
   }
+  const allBelow = judged.every((j) => doseValue < j.lo);
+  const allAbove = judged.every((j) => doseValue > j.hi);
   return {
     inRange: false,
     drugName: drug.name,
-    text: `${drug.name}: at ${fmt(weightKg)} kg the local range works out to ${fmt(low)}–${fmt(high)} ${unitLabel}. Your dose of ${fmt(doseValue)} ${unitLabel} is ${doseValue < low ? "BELOW" : "ABOVE"} this range — recheck the dose and confirm with a senior.`,
+    text: `${drug.name}: at ${fmt(weightKg)} kg your dose of ${fmt(doseValue)} ${unitLabel} is ${allBelow ? "BELOW" : allAbove ? "ABOVE" : "OUTSIDE"} every labelled single-dose range:\n${judged.map((j) => `• ${rangeLine(j)}`).join("\n")}\nRecheck the dose and confirm with a senior.`,
   };
 }
 

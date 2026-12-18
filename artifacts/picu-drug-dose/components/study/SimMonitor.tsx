@@ -11,6 +11,7 @@
  * engine values. This is stated in the build report.
  */
 import React, { useEffect, useState } from "react";
+import { artPressures, plethAmplitude } from "@/lib/cardiacSim";
 import { Text, View } from "react-native";
 import Svg, {
   Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop,
@@ -235,38 +236,44 @@ export function ecgCycle(kind: "sinus" | "tachy" | "paced" | "block"): number[] 
 }
 
 /** SpO₂ pleth — one beat: rapid upstroke, rounded peak, exponential
- *  decay with a dicrotic bump, phase-locked to ecgCycle (see above). */
-export function plethCycle(): number[] {
+ *  decay with a dicrotic bump, phase-locked to ecgCycle (see above).
+ *  Amplitude scales to the measured SpO₂/MAP (plethAmplitude) so the
+ *  trace agrees with the numbers instead of a fixed full-size wave. */
+export function plethCycle(spo2: number = 98, map: number = 55): number[] {
+  const amp = plethAmplitude(spo2, map);
   const out: number[] = [];
   for (let i = 0; i < BEAT_N; i++) {
     const t = i / BEAT_N;
-    const decay = 70 * Math.exp(-3.0 * ((t - 0.47 + 1) % 1)); // tail of the previous beat
+    const decay = amp * Math.exp(-3.0 * ((t - 0.47 + 1) % 1)); // tail of the previous beat
     let v = decay;
     if (t >= 0.37 && t <= 0.47) {
-      v = decay + (70 - decay) * smooth01((t - 0.37) / 0.1);
+      v = decay + (amp - decay) * smooth01((t - 0.37) / 0.1);
     }
     out.push(v);
   }
-  pgauss(out, 0.63, 7, 0.035); // dicrotic bump on the decay
+  pgauss(out, 0.63, amp * 0.1, 0.035); // dicrotic bump on the decay
   return out;
 }
 
 /** Arterial line — one beat: brisk upstroke to the systolic peak,
  *  decay interrupted by the dicrotic notch + wave, phase-locked to
- *  ecgCycle. Values sit on a pressure-like scale (≈45 → ≈112). */
-export function artCycle(): number[] {
+ *  ecgCycle. Scaled to the patient's measured MAP via artPressures
+ *  (audit 07-F8): a MAP-34 infant draws ~48/27, not a fixed 112. */
+export function artCycle(map: number = 55): number[] {
+  const { systolic, diastolic } = artPressures(map);
+  const pp = systolic - diastolic;
   const out: number[] = [];
   for (let i = 0; i < BEAT_N; i++) {
     const t = i / BEAT_N;
-    const decay = 45 + 67 * Math.exp(-2.6 * ((t - 0.45 + 1) % 1));
+    const decay = diastolic + pp * Math.exp(-2.6 * ((t - 0.45 + 1) % 1));
     let v = decay;
     if (t >= 0.35 && t <= 0.45) {
-      v = decay + (112 - decay) * smooth01((t - 0.35) / 0.1);
+      v = decay + (systolic - decay) * smooth01((t - 0.35) / 0.1);
     }
     out.push(v);
   }
-  pgauss(out, 0.565, -7, 0.018); // dicrotic notch
-  pgauss(out, 0.6, 6, 0.028); // dicrotic wave
+  pgauss(out, 0.565, -pp * 0.1, 0.018); // dicrotic notch
+  pgauss(out, 0.6, pp * 0.09, 0.028); // dicrotic wave
   return out;
 }
 
@@ -378,11 +385,11 @@ export function rhythmStrip(id: string): RhythmStrip {
         for (const p of [0.08, 0.75]) drawBeat(a, p, { pr: 0.32 });
       });
     case "mobitz1":
-      // Wenckebach: PR 0.20 → 0.30 → 0.44, then a dropped beat.
+      // Wenckebach: PR 0.20 → 0.28 → 0.36, then a dropped beat.
       return strip(3.9, (a) => {
         drawBeat(a, 0.15, { pr: 0.2 });
-        drawBeat(a, 0.95, { pr: 0.3 });
-        drawBeat(a, 1.75, { pr: 0.44 });
+        drawBeat(a, 0.95, { pr: 0.28 });
+        drawBeat(a, 1.75, { pr: 0.36 });
         gAt(a, 2.55, 12, 0.03); // the dropped beat's lone P
       });
     case "mobitz2":
@@ -428,10 +435,12 @@ export function rhythmStrip(id: string): RhythmStrip {
         }
       }, { min: -60, max: 60 });
     case "nsr":
-    default:
       return strip(1.2, (a) => {
         for (const p of [0.1, 0.7]) drawBeat(a, p, {});
       });
+    default:
+      // Fail loudly: a silent NSR fallback masks broken rhythm ids.
+      throw new Error(`rhythmStrip: unknown rhythm id "${id}"`);
   }
 }
 

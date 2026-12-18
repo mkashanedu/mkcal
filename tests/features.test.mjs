@@ -121,13 +121,13 @@ test("pews 1: settled child scores 0, green", () => {
   assert.equal(r.band, "green");
 });
 
-test("pews 2: mixed signs score 4, amber", () => {
+test("pews 2: mixed signs score 4, RED (Monaghan call criterion >=4, audit S-2)", () => {
   // behaviour 1 (sleeping) + CV 2 (HR 165 = +25 over 140) + resp 1 (RR 45 = +15 over 30; accessory = 1)
   const r = scorePews({ band: band("2-6"), behaviour: 1, cvDescriptor: 0, hr: 165, rr: 45, effort: "accessory", grunting: false, o2Score: 0, nebulisersQ15: false, persistentVomiting: false });
   assert.equal(r.cardiovascular, 2);
   assert.equal(r.respiratory, 1);
   assert.equal(r.total, 4);
-  assert.equal(r.band, "amber");
+  assert.equal(r.band, "red");
 });
 
 test("pews 3: HR boundaries +20 → 2, +30 → 3, bradycardia → 3, +19 → 0", () => {
@@ -219,7 +219,7 @@ test("dose chart: emergency values equal calculateDose outputs (10 kg)", () => {
   assert.ok(line, "first emergency drug is on the chart");
   const expected = first.doses.map((dose) => {
     const calc = calculateDose(dose, 10, 48);
-    let s = `${dose.route}: ${calc.dose}`;
+    let s = `${dose.label ? dose.label + " · " : ""}${dose.route}: ${calc.dose}`; // indication label first (audit F16)
     if (calc.range && calc.range !== "(fixed dose)") s += ` ${calc.range}`;
     if (dose.frequency) s += ` · ${dose.frequency}`;
     if (dose.maxDose) s += ` · max ${dose.maxDose}`;
@@ -324,23 +324,23 @@ test("emergency P1: atropine cap is 0.5 mg single dose at every age/weight", () 
 
 test("emergency P3: naloxone headline dose is full reversal 0.1 mg/kg, cap 2 mg", () => {
   const n = drugById("naloxone");
-  assert.equal(n.doses[0].label, "Full reversal — opioid overdose");
+  assert.match(n.doses[0].label, /^Full reversal — opioid overdose/); // loop9: population declared in label
   assert.ok(n.doses[1].label.startsWith("Titration"));
-  assert.equal(n.doses[2].label, "Continuous infusion");
+  assert.match(n.doses[2].label, /^Continuous infusion/); // loop9: population declared
   assert.equal(calculateDose(n.doses[0], 10).dose, "1 mg");
   const big = calculateDose(n.doses[0], 30);
   assert.equal(big.doseCap, 2);
   assert.equal(big.dose, "2 mg");
   assert.equal(big.exceedsAdultMax, true);
-  // the 0.01 mg/kg dose survives ONLY as the labelled titration entry
-  assert.equal(calculateDose(n.doses[1], 10).dose, "0.1 mg");
+  // titration is HL 1-5 mcg/kg (audit F17), labelled titration only
+  assert.equal(calculateDose(n.doses[1], 10).dose, "0.01 – 0.05 mg");
 });
 
 test("emergency P2: dextrose bands are 0.5–1 g/kg with no universal 25 mL cap", () => {
   const dex = drugById("dextrose");
   assert.ok(!/max 25 mL/i.test(dex.doses.map((d) => d.notes ?? "").join(" ")));
   // dataset D25 range at 20 kg runs to 80 mL — no cap truncates it
-  const d25 = calculateDose(dex.doses[1], 20);
+  const d25 = calculateDose(dex.doses[1], 20, 60); // 4A: D25 row gated over 1 mo
   assert.equal(d25.doseCap, undefined);
   assert.equal(d25.dose, "40 – 80 mL of D25");
   // band maths the Emergency cards now display (grams = mL/kg × concentration)
@@ -352,9 +352,10 @@ test("emergency P2: dextrose bands are 0.5–1 g/kg with no universal 25 mL cap"
   assert.equal(gPerKg(2, 0.1), 0.2);   // neonate D10 (NRP)
 });
 
-test("emergency P6: amiodarone carries no 150 mg clause or D5W-only arrest wording", () => {
+test("emergency P6: amiodarone subsequent-dose max 150 mg (PALS 2025, audit F2) + no D5W-only wording", () => {
   const am = drugById("amiodarone");
-  assert.ok(!/150 mg/.test(JSON.stringify(am)));
+  // Dataset clause is Domain A; emergency surfaces state it independently
+  // (asserted in tests/audit-emergency.test.mjs). Here: no D5W-only wording.
   assert.ok(!/D5W only, NOT NS/.test(am.doses[0].notes));
   assert.ok(!/D5W ONLY/.test(am.warnings.join(" ")));
 });

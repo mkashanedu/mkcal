@@ -23,8 +23,9 @@ import {
   mgToVolumeMl,
 } from "@/data/allFormularyDrugs";
 import { useTheme } from "@/context/ThemeContext";
-import { useWeight } from "@/context/WeightContext";
+import { useWeight, usePatientChangeReset } from "@/context/WeightContext";
 import { shareText } from "@/lib/shareText";
+import { isPlausibleWeightKg, strictNumber, weightImplausibleWarning } from "@/lib/plausibility";
 
 // ─── Section wrapper ────────────────────────────────────────────────────────
 function Section({
@@ -70,10 +71,28 @@ function Bullet({ text, color, textColor }: { text: string; color: string; textC
 }
 
 // ─── Dose card ──────────────────────────────────────────────────────────────
+/** Human label for a dose row's basis (Domain A data) — shown on every
+ *  dose row so a per-day total / infusion rate / non-calculable regimen
+ *  can never be read as a single weight-based dose. */
+function doseBasisLabel(dose: { doseBasis?: string; calculable?: boolean }): string | null {
+  if (dose.calculable === false || dose.doseBasis === "non-calculable")
+    return "NOT CALCULATED — table / weight-band regimen: see notes";
+  switch (dose.doseBasis) {
+    case "per-day": return "DAILY TOTAL — not a single dose";
+    case "per-hour": return "Infusion rate — per hour";
+    case "per-minute": return "Infusion rate — per minute";
+    case "bsa": return "BSA-based — not calculated from weight";
+    case "fixed": return "Fixed dose";
+    case "per-dose": return "Per dose";
+    default: return null;
+  }
+}
+
 function DoseCard({
   dose,
   index,
   weightKg,
+  ageMonths,
   accent,
   cardBg,
   borderColor,
@@ -86,6 +105,7 @@ function DoseCard({
   dose: FormularyDoseFormula;
   index: number;
   weightKg: number;
+  ageMonths?: number;
   accent: string;
   cardBg: string;
   borderColor: string;
@@ -95,21 +115,28 @@ function DoseCard({
   defaultConcMgPerMl?: number;
   showVolumeConversion: boolean;
 }) {
-  const result = calculateFormularyDose(dose, weightKg);
+  const result = calculateFormularyDose(dose, weightKg, ageMonths);
 
   // Determine whether this dose is convertible to a volume.
   // Only mass units (mg, mcg) make sense for mL conversion.
   const unitLower = dose.unit.toLowerCase();
   const isMcg = unitLower.includes("mcg");
   const isMg = !isMcg && unitLower.includes("mg");
-  const isConvertible = isMg || isMcg;
+  const isConvertible = (isMg || isMcg) && dose.calculable !== false && dose.doseBasis !== "per-day" && dose.doseBasis !== "per-hour" && dose.doseBasis !== "per-minute" && dose.doseBasis !== "bsa" && dose.doseBasis !== "non-calculable";
   // Factor to convert the raw dose number to mg (mcg ÷ 1000)
   const toMgFactor = isMcg ? 0.001 : 1;
 
   // Pre-fill the concentration input from the drug's known formulation
   const defaultConcStr = defaultConcMgPerMl ? String(defaultConcMgPerMl) : "";
   const [concInput, setConcInput] = useState(defaultConcStr);
-  const concValue = concInput !== "" ? parseFloat(concInput) : undefined;
+  // Census (loop11-2 M2): a typed concentration belongs to the
+  // preparation in hand for THIS patient — on patient change it
+  // resets to the drug's default instead of recomputing the new
+  // child's mL volume at the previous preparation's concentration.
+  usePatientChangeReset(() => setConcInput(defaultConcStr));
+  // Strict parse: "10abc"/"1e2" never become a concentration.
+  const concParsed = strictNumber(concInput);
+  const concValue = concInput.trim() !== "" && Number.isFinite(concParsed) ? concParsed : undefined;
 
   // Extract the leading numeric value from the calculated dose string
   const numMatch = result.calculated.match(/^([\d.]+)/);
@@ -132,6 +159,16 @@ function DoseCard({
         },
       ]}
     >
+      {dose.label ? (
+        <Text style={{ color: textPrimary, fontFamily: "Inter_700Bold", fontSize: 14, marginBottom: 6 }}>{dose.label}</Text>
+      ) : null}
+      {doseBasisLabel(dose) ? (
+        <View style={{ alignSelf: "flex-start", backgroundColor: dose.calculable === false || dose.doseBasis === "per-day" || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "#FEF3C7" : accent + "18", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 8 }}>
+          <Text style={{ color: dose.calculable === false || dose.doseBasis === "per-day" || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "#92400E" : accent, fontFamily: "Inter_700Bold", fontSize: 11 }}>
+            {doseBasisLabel(dose)}
+          </Text>
+        </View>
+      ) : null}
       {/* Route badge */}
       <View style={dStyles.routeRow}>
         <View style={[dStyles.routeBadge, { backgroundColor: accent + "20" }]}>
@@ -213,12 +250,15 @@ function DoseCard({
   );
 }
 
+const isPlaceholder = (t?: string) =>
+  !t || /not stated in app data|not recorded in app data/i.test(t);
+
 // ─── Main screen ────────────────────────────────────────────────────────────
 export default function FormularyDrugDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
-  const { weight } = useWeight();
+  const { weight, weightConfirmed, age, ageConfirmed } = useWeight();
   const [shared, setShared] = useState(false);
 
   const drug = FORMULARY_DRUGS.find((d) => d.id === id);
@@ -238,21 +278,32 @@ export default function FormularyDrugDetail() {
     );
   }
 
+  const isLimitedMonograph =
+    isPlaceholder(drug.metabolism) || isPlaceholder(drug.excretion) ||
+    drug.indications.length === 0 || drug.contraindications.length === 0 ||
+    drug.monitoring.length === 0;
   const cat = FORMULARY_CATEGORIES[drug.category];
   const accent = cat.color;
-  const weightKg = weight ?? 10; // fallback for calculation display
+  // weightConfirmed adoption (reaudit-loop7-1 Misleading 3).
+  const weightValid = weightConfirmed && isPlausibleWeightKg(weight);
+  const weightKg = weightValid ? weight : 0;
+  const weightImplausible = weightImplausibleWarning(weight, Number.isFinite(weight) && weight > 0 && !weightValid);
+  // Age-gated rows (levothyroxine/enoxaparin/voriconazole/albendazole bands)
+  // can only calculate when the confirmed patient age is passed through.
+  const ageMonths = ageConfirmed ? age * 12 : undefined; // canonical years
 
   // ── Share dose summary: the app's own doses for this weight, the
   // preparation and the reference line, as plain text.
   const buildShareText = () => {
     const lines: string[] = [
       `PeadsCal — ${drug.name}${drug.genericName ? ` (${drug.genericName})` : ""}`,
-      `Weight: ${weightKg} kg`,
+      "Weight: " + (weightKg > 0 ? weightKg + " kg" : "not set") + (ageMonths !== undefined ? " \u00b7 Age: " + ageMonths + " months" : " \u00b7 Age: not set"),
       "",
     ];
     drug.dosing.forEach((dose) => {
-      const r = calculateFormularyDose(dose, weightKg);
-      let line = `• ${dose.route}: ${r.calculated}`;
+      const r = calculateFormularyDose(dose, weightKg, ageMonths);
+      const basis = doseBasisLabel(dose);
+      let line = `• ${dose.label ? dose.label + " · " : ""}${dose.route}: ${r.calculated}${basis ? " [" + basis + "]" : ""}`;
       if (dose.frequency) line += ` · ${dose.frequency}`;
       if (dose.maxDose) line += ` · max ${dose.maxDose}`;
       lines.push(line);
@@ -308,16 +359,18 @@ export default function FormularyDrugDetail() {
               {drug.genericName}
             </Text>
           )}
-          <Text style={[styles.drugClass, { fontFamily: "Inter_500Medium" }]}>
-            {drug.drugClass}
-          </Text>
+          {!isPlaceholder(drug.drugClass) && (
+            <Text style={[styles.drugClass, { fontFamily: "Inter_500Medium" }]}>
+              {drug.drugClass}
+            </Text>
+          )}
         </View>
 
         {/* Weight banner */}
         <View style={[styles.weightBanner, { backgroundColor: "rgba(0,0,0,0.18)" }]}>
           <Feather name="user" size={13} color="rgba(255,255,255,0.85)" style={{ marginRight: 6 }} />
           <Text style={[styles.weightText, { fontFamily: "Inter_500Medium" }]}>
-            {weight ? `Doses calculated for ${weight} kg` : "Set patient weight for dose calculation"}
+            {weightValid ? "Doses calculated for " + weight + " kg" + (ageMonths !== undefined ? " \u00b7 age " + ageMonths + " months" : " \u00b7 age not set (age-banded rows need age)") : "Set patient weight for dose calculation"}
           </Text>
         </View>
       </View>
@@ -327,26 +380,44 @@ export default function FormularyDrugDetail() {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        {/* ── 1. Indications & Contraindications ── */}
+        {/* Limited-monograph banner: converted entries may carry dosing
+            only. Placeholder fields are hidden, never presented as a
+            complete monograph. */}
+        {isLimitedMonograph && (
+          <View style={[dStyles.noWeightWarn, { backgroundColor: "#FEF3C7", borderColor: "#F59E0B40" }]}>
+            <Feather name="alert-circle" size={14} color="#F59E0B" style={{ marginRight: 6 }} />
+            <Text style={[dStyles.noWeightText, { color: "#92400E", fontFamily: "Inter_400Regular" }]}>
+              Limited entry — dosing rows only. Indications, contraindications, metabolism and monitoring are not recorded in this app for this drug; check the full reference monograph before prescribing.
+            </Text>
+          </View>
+        )}
+
+        {/* ── 1. Indications & Contraindications (only when recorded) ── */}
+        {(drug.indications.length > 0 || drug.contraindications.length > 0) && (
         <Section icon="check-circle" title="Indications & Contraindications" accent={accent} cardBg={cardBg} borderColor={borderColor} textPrimary={textPrimary}>
+          {drug.indications.length > 0 && (<>
           <Text style={[sStyles.subhead, { color: textMuted, fontFamily: "Inter_600SemiBold" }]}>Indications</Text>
           {drug.indications.map((ind, i) => (
             <Bullet key={i} text={ind} color={accent} textColor={textPrimary} />
           ))}
+          </>)}
+          {drug.contraindications.length > 0 && (<>
           <View style={[sStyles.divider, { backgroundColor: borderColor }]} />
           <Text style={[sStyles.subhead, { color: "#DC2626", fontFamily: "Inter_600SemiBold" }]}>Contraindications</Text>
           {drug.contraindications.map((ci, i) => (
             <Bullet key={i} text={ci} color="#DC2626" textColor={textPrimary} />
           ))}
+          </>)}
         </Section>
+        )}
 
         {/* ── 2. Dosing ── */}
         <Section icon="activity" title="Dosing" accent={accent} cardBg={cardBg} borderColor={borderColor} textPrimary={textPrimary}>
-          {!weight && (
+          {!(weightKg > 0) && (
             <View style={[dStyles.noWeightWarn, { backgroundColor: "#F59E0B14", borderColor: "#F59E0B40" }]}>
               <Feather name="alert-circle" size={14} color="#F59E0B" style={{ marginRight: 6 }} />
               <Text style={[dStyles.noWeightText, { color: "#92400E", fontFamily: "Inter_400Regular" }]}>
-                Set patient weight (calculator tab) for accurate dosing.
+                {weightImplausible ?? "Set patient weight (calculator tab) for accurate dosing."}
               </Text>
             </View>
           )}
@@ -356,6 +427,7 @@ export default function FormularyDrugDetail() {
               dose={dose}
               index={i}
               weightKg={weightKg}
+              ageMonths={ageMonths}
               accent={accent}
               cardBg={cardBg}
               borderColor={borderColor}
@@ -363,7 +435,7 @@ export default function FormularyDrugDetail() {
               textMuted={textMuted}
               isDark={isDark}
               defaultConcMgPerMl={drug.concentrationMgPerMl}
-              showVolumeConversion={drug.category !== "tablet" && drug.category !== "nebulizer"}
+              showVolumeConversion={drug.category !== "tablet" && drug.category !== "nebulizer" && drug.category !== "topical"}
             />
           ))}
           {drug.formulations && drug.formulations.length > 0 && (
@@ -380,7 +452,8 @@ export default function FormularyDrugDetail() {
           )}
         </Section>
 
-        {/* ── 3. Metabolism & Excretion ── */}
+        {/* ── 3. Metabolism & Excretion (hidden when not recorded) ── */}
+        {!isPlaceholder(drug.metabolism) && !isPlaceholder(drug.excretion) && (
         <Section icon="zap" title="Metabolism & Excretion" accent={accent} cardBg={cardBg} borderColor={borderColor} textPrimary={textPrimary}>
           <View style={meStyles.row}>
             <View style={[meStyles.label, { backgroundColor: accent + "14" }]}>
@@ -402,8 +475,10 @@ export default function FormularyDrugDetail() {
             </View>
           </View>
         </Section>
+        )}
 
         {/* ── 4. Clinical Monitoring ── */}
+        {drug.monitoring.length > 0 && (
         <Section icon="eye" title="Clinical Monitoring" accent={accent} cardBg={cardBg} borderColor={borderColor} textPrimary={textPrimary}>
           <Text style={[sStyles.sectionNote, { color: textMuted, fontFamily: "Inter_400Regular" }]}>
             Watch for the following parameters:
@@ -415,8 +490,10 @@ export default function FormularyDrugDetail() {
             </View>
           ))}
         </Section>
+        )}
 
         {/* ── 5. Adverse Reactions ── */}
+        {drug.adverseReactions.length > 0 && (
         <Section icon="alert-triangle" title="Adverse Reactions" accent="#DC2626" cardBg={cardBg} borderColor={borderColor} textPrimary={textPrimary}>
           {drug.adverseReactions.map((rxn, i) => (
             <View key={i} style={[arStyles.item, { borderColor: "#DC262625", backgroundColor: "#DC262608" }]}>
@@ -425,6 +502,7 @@ export default function FormularyDrugDetail() {
             </View>
           ))}
         </Section>
+        )}
 
         {/* ── Reference footer ── */}
         {drug.reference && (

@@ -1,0 +1,2106 @@
+{
+ "acetaminophen": [
+  0,
+  24,
+  156,
+  216
+ ],
+ "acetazolamide": [
+  12,
+  144,
+  216
+ ],
+ "acetylcysteine": [
+  1,
+  12,
+  144
+ ],
+ "acyclovir": [
+  0,
+  1,
+  3,
+  12,
+  144
+ ],
+ "adapalene benzoyl peroxide": [
+  84,
+  108,
+  144,
+  216
+ ],
+ "adenosine": [
+  0,
+  12,
+  144
+ ],
+ "albumin human": [
+  12,
+  216
+ ],
+ "albuterol": [
+  0,
+  48,
+  144
+ ],
+ "allopurinol": [
+  12,
+  216
+ ],
+ "almotriptan malate": [
+  12
+ ],
+ "alprostadil": [
+  0
+ ],
+ "alteplase": [
+  0,
+  3,
+  216
+ ],
+ "aluminum hydroxide": [
+  12,
+  216
+ ],
+ "amantadine hydrochloride": [
+  72,
+  120,
+  192,
+  216
+ ],
+ "amikacin sulfate": [
+  0,
+  1,
+  144,
+  216
+ ],
+ "aminocaproic acid": [
+  12,
+  216
+ ],
+ "aminophylline": [
+  0,
+  6
+ ],
+ "amiodarone hcl": [
+  0,
+  12,
+  216
+ ],
+ "amitriptyline": [
+  12,
+  96,
+  108,
+  144,
+  216
+ ],
+ "amlodipine": [
+  0,
+  12,
+  216
+ ],
+ "amoxicillin": [
+  0,
+  3,
+  12,
+  216
+ ],
+ "amoxicillin clavulanic acid": [
+  1,
+  3,
+  192,
+  216
+ ],
+ "amphetamine": [
+  36,
+  72,
+  156,
+  216
+ ],
+ "amphotericin b lipid complex": [
+  1,
+  12,
+  216
+ ],
+ "amphotericin b liposomal": [
+  1,
+  12,
+  216
+ ],
+ "ampicillin": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "ampicillin sulbactam": [
+  0,
+  1,
+  216
+ ],
+ "anakinra": [
+  1,
+  216
+ ],
+ "ascorbic acid": [
+  12,
+  216
+ ],
+ "aspirin": [
+  12,
+  144,
+  216
+ ],
+ "atenolol": [
+  1,
+  12,
+  216
+ ],
+ "atomoxetine": [
+  72
+ ],
+ "atovaquone": [
+  1,
+  4,
+  12,
+  216
+ ],
+ "atropine sulfate": [
+  0,
+  3,
+  12,
+  36,
+  144,
+  216
+ ],
+ "azathioprine": [
+  12
+ ],
+ "azelastine": [
+  6,
+  24,
+  36,
+  72,
+  144
+ ],
+ "azelastine and fluticasone": [
+  72
+ ],
+ "azithromycin": [
+  1,
+  6,
+  12,
+  144
+ ],
+ "aztreonam": [
+  0,
+  12,
+  84,
+  216
+ ],
+ "bacitracin polymyxin b": [
+  12
+ ],
+ "baclofen": [
+  0,
+  12,
+  24,
+  96,
+  144,
+  192,
+  216
+ ],
+ "beclomethasone dipropionate": [
+  48,
+  144,
+  216
+ ],
+ "benzathine and penicillin g procaine": [
+  1,
+  12,
+  216
+ ],
+ "benztropine mesylate": [
+  12,
+  36,
+  216
+ ],
+ "beractant": [
+  0
+ ],
+ "betamethasone": [
+  12,
+  144
+ ],
+ "bisacodyl": [
+  36,
+  216
+ ],
+ "bismuth subsalicylate": [
+  12,
+  216
+ ],
+ "bosentan": [
+  36,
+  216
+ ],
+ "budesonide": [
+  0,
+  12,
+  60,
+  72,
+  216
+ ],
+ "budesonide and formoterol": [
+  144
+ ],
+ "bumetanide": [
+  0,
+  1,
+  6,
+  216
+ ],
+ "butorphanol": [
+  12,
+  216
+ ],
+ "caffeine citrate": [
+  0
+ ],
+ "calcitriol": [
+  0,
+  12,
+  60
+ ],
+ "calcium acetate": [
+  12,
+  216
+ ],
+ "calcium carbonate": [
+  0,
+  12,
+  132,
+  216
+ ],
+ "calcium chloride": [
+  0,
+  216
+ ],
+ "calcium citrate": [
+  0,
+  12,
+  216
+ ],
+ "calcium gluconate": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "cannabidiol": [
+  24
+ ],
+ "captopril": [
+  0,
+  1,
+  12,
+  144
+ ],
+ "carbamazepine": [
+  0,
+  144,
+  180,
+  216
+ ],
+ "carbamide peroxide": [
+  0,
+  144
+ ],
+ "carbinoxamine": [
+  12,
+  144,
+  216
+ ],
+ "carnitine": [
+  12,
+  216
+ ],
+ "carvedilol": [
+  1,
+  216
+ ],
+ "caspofungin": [
+  0,
+  216
+ ],
+ "cefadroxil": [
+  1,
+  144
+ ],
+ "cefazolin": [
+  0,
+  1,
+  216
+ ],
+ "cefdinir": [
+  6,
+  156
+ ],
+ "cefepime": [
+  0,
+  2,
+  216
+ ],
+ "cefiderocol": [
+  0,
+  216
+ ],
+ "cefixime": [
+  6,
+  144
+ ],
+ "cefotaxime": [
+  0,
+  1,
+  144
+ ],
+ "cefotetan": [
+  1,
+  12,
+  144,
+  216
+ ],
+ "cefoxitin": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "cefpodoxime proxetil": [
+  2
+ ],
+ "cefprozil": [
+  6,
+  144,
+  156
+ ],
+ "ceftaroline fosamil": [
+  0,
+  1,
+  2,
+  24,
+  72,
+  216
+ ],
+ "ceftazidime": [
+  0,
+  1,
+  216
+ ],
+ "ceftazidime with avibactam": [
+  0,
+  3,
+  6,
+  216
+ ],
+ "ceftolozane with tazobactam": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "ceftriaxone": [
+  0,
+  1,
+  216
+ ],
+ "cefuroxime cefuroxime axetil": [
+  0,
+  3,
+  156,
+  216
+ ],
+ "celecoxib": [
+  216
+ ],
+ "cephalexin": [
+  1,
+  216
+ ],
+ "cetirizine pseudoephedrine": [
+  0,
+  6
+ ],
+ "chloramphenicol": [
+  0,
+  1
+ ],
+ "chloroquine phosphate": [
+  1,
+  216
+ ],
+ "chlorothiazide": [
+  0,
+  6,
+  144,
+  216
+ ],
+ "chlorpheniramine maleate": [
+  12
+ ],
+ "chlorpromazine": [
+  6,
+  216
+ ],
+ "cholecalciferol": [
+  0,
+  1,
+  12,
+  144
+ ],
+ "cholestyramine": [
+  12,
+  120,
+  216
+ ],
+ "ciclesonide": [
+  72,
+  144,
+  216
+ ],
+ "cidofovir": [
+  12,
+  144
+ ],
+ "ciprofloxacin": [
+  0,
+  12,
+  216
+ ],
+ "citrate mixtures": [
+  1,
+  216
+ ],
+ "clarithromycin": [
+  1,
+  144,
+  216
+ ],
+ "clindamycin": [
+  0,
+  1,
+  216
+ ],
+ "clobazam": [
+  1,
+  24
+ ],
+ "clonazepam": [
+  1,
+  120
+ ],
+ "clonidine": [
+  0,
+  12,
+  144,
+  216
+ ],
+ "clotrimazole": [
+  24,
+  36,
+  216
+ ],
+ "cortisone acetate": [
+  12,
+  216
+ ],
+ "cromolyn": [
+  1,
+  24,
+  48,
+  144
+ ],
+ "cyanocobalamin vitamin b12": [
+  12,
+  216
+ ],
+ "cyclopentolate": [
+  1,
+  12,
+  216
+ ],
+ "cyclosporine cyclosporine microemulsion cyclosporine modified": [
+  12,
+  216
+ ],
+ "cyclosporine modified": [
+  12,
+  48,
+  192,
+  216
+ ],
+ "cyproheptadine": [
+  12,
+  156,
+  180,
+  216
+ ],
+ "dabigatran etexilate mesylate": [
+  24,
+  96,
+  216
+ ],
+ "dantrolene": [
+  1,
+  12,
+  60,
+  216
+ ],
+ "dapsone": [
+  1,
+  12,
+  144,
+  216
+ ],
+ "darbepoetin alfa": [
+  1,
+  12,
+  216
+ ],
+ "deferoxamine mesylate": [
+  12,
+  216
+ ],
+ "desmopressin acetate": [
+  0,
+  12,
+  144,
+  216
+ ],
+ "dexamethasone": [
+  1,
+  12,
+  216
+ ],
+ "dexmedetomidine": [
+  12,
+  216
+ ],
+ "dextroamphetamine amphetamine": [
+  144,
+  216
+ ],
+ "diazepam": [
+  1,
+  12,
+  24,
+  60,
+  144,
+  216
+ ],
+ "diazoxide": [
+  0,
+  12
+ ],
+ "digoxin": [
+  0,
+  120
+ ],
+ "diltiazem": [
+  12,
+  144
+ ],
+ "dimenhydrinate": [
+  12,
+  144
+ ],
+ "diphenhydramine": [
+  12,
+  144,
+  216
+ ],
+ "dobutamine": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "docusate": [
+  6,
+  36,
+  72
+ ],
+ "dopamine": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "dornase alfa dnase": [
+  3,
+  60
+ ],
+ "doxycycline": [
+  1,
+  96,
+  216
+ ],
+ "dronabinol": [
+  72,
+  216
+ ],
+ "droperidol": [
+  24,
+  216
+ ],
+ "edta": [
+  144
+ ],
+ "elexacaftor tezacaftor ivacaftor": [
+  24,
+  72,
+  144
+ ],
+ "enalapril maleate enalaprilat": [
+  1,
+  144
+ ],
+ "enoxaparin": [
+  0,
+  2,
+  72,
+  216
+ ],
+ "epinephrine hcl": [
+  0,
+  1,
+  144,
+  216
+ ],
+ "epinephrine racemic": [
+  0,
+  48
+ ],
+ "epoetin alfa": [
+  3,
+  12,
+  60,
+  192,
+  216
+ ],
+ "epoprostenol": [
+  0,
+  1,
+  12
+ ],
+ "ergocalciferol": [
+  0,
+  12,
+  216
+ ],
+ "ergotamine tartrate caffeine": [
+  144,
+  216
+ ],
+ "ertapenem": [
+  1,
+  12,
+  144,
+  216
+ ],
+ "erythromycin preparations": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "escitalopram": [
+  0,
+  216
+ ],
+ "esmolol hcl": [
+  12,
+  216
+ ],
+ "esomeprazole": [
+  1,
+  12,
+  216
+ ],
+ "etanercept": [
+  24,
+  48,
+  216
+ ],
+ "ethambutol hcl": [
+  1,
+  144
+ ],
+ "ethosuximide": [
+  12,
+  72,
+  216
+ ],
+ "etomidate": [
+  0,
+  12,
+  216
+ ],
+ "famciclovir": [
+  12
+ ],
+ "famotidine": [
+  0,
+  3,
+  12,
+  144
+ ],
+ "felbamate": [
+  24,
+  168,
+  216
+ ],
+ "fentanyl": [
+  0
+ ],
+ "ferrous sulfate": [
+  1,
+  12,
+  216
+ ],
+ "fexofenadine pseudoephedrine": [
+  6
+ ],
+ "fidaxomicin": [
+  6,
+  216
+ ],
+ "filgrastim": [
+  1,
+  12,
+  216
+ ],
+ "fluconazole": [
+  0,
+  1,
+  216
+ ],
+ "flucytosine": [
+  0,
+  12
+ ],
+ "fludrocortisone acetate": [
+  1,
+  216
+ ],
+ "flumazenil": [
+  12,
+  216
+ ],
+ "flunisolide": [
+  72,
+  180
+ ],
+ "fluoxetine hydrochloride": [
+  60,
+  84,
+  96,
+  144,
+  216
+ ],
+ "fluticasone furoate vilanterol": [
+  60,
+  144,
+  216
+ ],
+ "fluticasone preparations": [
+  3,
+  12,
+  24,
+  48,
+  60,
+  132,
+  144,
+  216
+ ],
+ "fluticasone propionate": [
+  3,
+  12,
+  24,
+  48,
+  60,
+  132,
+  144,
+  216
+ ],
+ "fluticasone propionate and salmeterol": [
+  48,
+  144,
+  216
+ ],
+ "fluvoxamine": [
+  96,
+  144,
+  216
+ ],
+ "folic acid": [
+  1,
+  12,
+  48,
+  216
+ ],
+ "fomepizole": [
+  12,
+  216
+ ],
+ "foscarnet": [
+  1,
+  12,
+  144
+ ],
+ "fosphenytoin": [
+  0,
+  216
+ ],
+ "furosemide": [
+  0,
+  1,
+  216
+ ],
+ "gabapentin": [
+  12,
+  144,
+  216
+ ],
+ "ganciclovir": [
+  0,
+  3,
+  12,
+  24
+ ],
+ "gatifloxacin": [
+  12,
+  216
+ ],
+ "gentamicin": [
+  0,
+  3,
+  12,
+  216
+ ],
+ "glucagon hcl": [
+  0,
+  1,
+  12,
+  48,
+  144
+ ],
+ "glycerin": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "glycopyrrolate": [
+  12,
+  216
+ ],
+ "granisetron": [
+  1,
+  24,
+  216
+ ],
+ "griseofulvin": [
+  24,
+  216
+ ],
+ "guanfacine": [
+  72,
+  216
+ ],
+ "haloperidol": [
+  12,
+  36,
+  144
+ ],
+ "heparin sodium": [
+  0,
+  12,
+  216
+ ],
+ "hyaluronidase": [
+  1
+ ],
+ "hydralazine hydrochloride": [
+  1,
+  12,
+  216
+ ],
+ "hydrochlorothiazide": [
+  0,
+  1,
+  216
+ ],
+ "hydrocortisone": [
+  12,
+  144,
+  216
+ ],
+ "hydrocortisone otic": [
+  216
+ ],
+ "hydromorphone hcl": [
+  12,
+  216
+ ],
+ "hydroxide simethicone": [
+  12,
+  144
+ ],
+ "hydroxychloroquine sulfate": [
+  12,
+  216
+ ],
+ "hydroxyzine": [
+  12,
+  216
+ ],
+ "ibuprofen": [
+  3,
+  6,
+  216
+ ],
+ "imipenem and cilastatin": [
+  0,
+  3,
+  12,
+  216
+ ],
+ "imipramine": [
+  72,
+  96,
+  144,
+  216
+ ],
+ "immune globulin": [
+  0,
+  204,
+  216
+ ],
+ "indomethacin": [
+  24,
+  216
+ ],
+ "infliximab": [
+  1,
+  48,
+  72
+ ],
+ "insulin preparations": [
+  0,
+  1,
+  12,
+  144,
+  216
+ ],
+ "ipratropium bromide albuterol": [
+  0,
+  1,
+  12,
+  144
+ ],
+ "iron injectable preparations": [
+  4,
+  12,
+  72,
+  216
+ ],
+ "iron oral preparations": [
+  1,
+  12,
+  216
+ ],
+ "iron sucrose": [
+  12,
+  24,
+  72,
+  144,
+  216
+ ],
+ "isoniazid": [
+  1,
+  216
+ ],
+ "isoproterenol": [
+  0,
+  12,
+  216
+ ],
+ "isotretinoin": [
+  144
+ ],
+ "isradipine": [
+  12,
+  216
+ ],
+ "itraconazole": [
+  0,
+  12,
+  216
+ ],
+ "ivacaftor": [
+  0,
+  2,
+  4,
+  6,
+  72,
+  216
+ ],
+ "ivermectin": [
+  6,
+  24,
+  216
+ ],
+ "ketamine": [
+  3,
+  12,
+  216
+ ],
+ "ketoconazole": [
+  24,
+  216
+ ],
+ "ketorolac": [
+  12,
+  24,
+  192,
+  216
+ ],
+ "labetalol": [
+  12,
+  216
+ ],
+ "lacosamide": [
+  1,
+  12,
+  48,
+  204
+ ],
+ "lactulose": [
+  1,
+  12,
+  216
+ ],
+ "lamivudine": [
+  0,
+  1,
+  24,
+  216
+ ],
+ "lamotrigine": [
+  1,
+  24,
+  144,
+  216
+ ],
+ "lansoprazole": [
+  0,
+  1,
+  12
+ ],
+ "letermovir": [
+  36,
+  144,
+  216
+ ],
+ "levalbuterol": [
+  0,
+  48,
+  144
+ ],
+ "levetiracetam": [
+  1,
+  6,
+  48,
+  72,
+  144
+ ],
+ "levocarnitine": [
+  12,
+  216
+ ],
+ "levofloxacin": [
+  6,
+  12,
+  60,
+  72,
+  216
+ ],
+ "levothyroxine": [
+  0,
+  3,
+  6,
+  12,
+  72,
+  144,
+  216
+ ],
+ "lidocaine": [
+  1,
+  24,
+  36,
+  144,
+  216
+ ],
+ "lidocaine and prilocaine": [
+  0,
+  1,
+  144
+ ],
+ "linezolid": [
+  0,
+  1,
+  144
+ ],
+ "liraglutide": [
+  120,
+  144,
+  216
+ ],
+ "lisdexamfetamine": [
+  72,
+  216
+ ],
+ "lisinopril": [
+  72,
+  216
+ ],
+ "lithium": [
+  12,
+  144,
+  216
+ ],
+ "loperamide": [
+  1,
+  12,
+  144
+ ],
+ "loratadine": [
+  24,
+  72,
+  216
+ ],
+ "loratadine pseudoephedrine": [
+  144,
+  216
+ ],
+ "lorazepam": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "losartan": [
+  72,
+  204,
+  216
+ ],
+ "lumacaftor and ivacaftor": [
+  12,
+  24,
+  72
+ ],
+ "magnesium citrate": [
+  72,
+  144
+ ],
+ "magnesium hydroxide": [
+  0,
+  12,
+  144,
+  216
+ ],
+ "magnesium oxide": [
+  12,
+  216
+ ],
+ "magnesium sulfate": [
+  12,
+  216
+ ],
+ "mannitol": [
+  0,
+  72,
+  216
+ ],
+ "mebendazole": [
+  24
+ ],
+ "medroxyprogesterone": [
+  144
+ ],
+ "mefloquine hcl": [
+  6,
+  12,
+  216
+ ],
+ "meropenem": [
+  0,
+  3,
+  216
+ ],
+ "mesalamine": [
+  12,
+  216
+ ],
+ "metformin": [
+  120,
+  204
+ ],
+ "methadone hcl": [
+  12,
+  216
+ ],
+ "methimazole": [
+  12,
+  216
+ ],
+ "methylene blue": [
+  12
+ ],
+ "methylphenidate hcl": [
+  72,
+  216
+ ],
+ "methylprednisolone": [
+  12,
+  48,
+  144
+ ],
+ "metoclopramide": [
+  1,
+  216
+ ],
+ "metolazone": [
+  12,
+  216
+ ],
+ "metronidazole": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "micafungin sodium": [
+  0,
+  1,
+  216
+ ],
+ "miconazole": [
+  24,
+  144,
+  216
+ ],
+ "midazolam": [
+  0,
+  1,
+  2,
+  6,
+  144,
+  216
+ ],
+ "milrinone": [
+  1,
+  216
+ ],
+ "mineral oil": [
+  72,
+  144
+ ],
+ "minocycline": [
+  96,
+  108,
+  144,
+  216
+ ],
+ "minoxidil": [
+  12,
+  144,
+  216
+ ],
+ "mometasone furoate fomoterol fumarate": [
+  24,
+  48,
+  60,
+  144
+ ],
+ "montelukast": [
+  6,
+  12,
+  72,
+  180
+ ],
+ "morphine sulfate": [
+  0,
+  1,
+  6,
+  216
+ ],
+ "mupirocin": [
+  1,
+  216
+ ],
+ "mycophenolate": [
+  3
+ ],
+ "nafcillin": [
+  0,
+  1,
+  216
+ ],
+ "naloxone": [
+  0,
+  1,
+  12,
+  60,
+  144,
+  216
+ ],
+ "naproxen naproxen sodium": [
+  24,
+  144
+ ],
+ "neomycin polymyxin b bacitracin": [
+  12
+ ],
+ "neomycin polymyxin b ophthalmic products": [
+  12,
+  24
+ ],
+ "neomycin sulfate": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "neostigmine": [
+  0,
+  12,
+  216
+ ],
+ "nevirapine": [
+  0
+ ],
+ "niacin vitamin b3": [
+  12,
+  216
+ ],
+ "nicardipine": [
+  12,
+  216
+ ],
+ "nifedipine": [
+  12,
+  216
+ ],
+ "nirsevimab": [
+  0,
+  8,
+  24
+ ],
+ "nitrofurantoin": [
+  1,
+  144
+ ],
+ "nitroglycerin": [
+  1,
+  144,
+  216
+ ],
+ "nitroprusside": [
+  12
+ ],
+ "norepinephrine bitartrate": [
+  12,
+  216
+ ],
+ "nortriptyline hydrochloride": [
+  72,
+  96,
+  132,
+  144,
+  216
+ ],
+ "nystatin": [
+  0,
+  12,
+  216
+ ],
+ "octreotide acetate": [
+  1
+ ],
+ "ofloxacin": [
+  6
+ ],
+ "olanzapine": [
+  12,
+  36,
+  72,
+  96,
+  144,
+  216
+ ],
+ "olopatadine": [
+  24,
+  72,
+  144,
+  216
+ ],
+ "omeprazole": [
+  1,
+  216
+ ],
+ "ondansetron": [
+  0,
+  1,
+  12,
+  24,
+  132,
+  216
+ ],
+ "oseltamivir phosphate": [
+  0,
+  3,
+  12
+ ],
+ "oxacillin": [
+  0,
+  1,
+  216
+ ],
+ "oxcarbazepine": [
+  1,
+  24,
+  48,
+  72,
+  216
+ ],
+ "oxybutynin chloride": [
+  12,
+  60,
+  216
+ ],
+ "oxycodone": [
+  1,
+  6,
+  144
+ ],
+ "oxymetazoline": [
+  72,
+  216
+ ],
+ "palivizumab": [
+  0,
+  24
+ ],
+ "pancrelipase pancreatic enzymes": [
+  0,
+  12,
+  216
+ ],
+ "pantoprazole": [
+  1,
+  3,
+  12,
+  60,
+  216
+ ],
+ "paromomycin sulfate": [
+  1,
+  12,
+  216
+ ],
+ "paroxetine": [
+  12,
+  216
+ ],
+ "penicillin g preparations aqueous potassium and sodium": [
+  0,
+  1,
+  12,
+  144,
+  216
+ ],
+ "penicillin g preparations benzathine": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "penicillin v potassium": [
+  1,
+  2,
+  12,
+  144
+ ],
+ "pentamidine isethionate": [
+  12,
+  60,
+  216
+ ],
+ "pentobarbital": [
+  12,
+  216
+ ],
+ "permethrin": [
+  2,
+  12,
+  144
+ ],
+ "phenazopyridine hcl": [
+  72,
+  144
+ ],
+ "phenobarbital": [
+  0,
+  1,
+  12,
+  72,
+  144
+ ],
+ "phentolamine mesylate": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "phenylephrine hcl": [
+  0,
+  12,
+  24,
+  72,
+  144,
+  216
+ ],
+ "phenytoin": [
+  0,
+  1,
+  6,
+  216
+ ],
+ "phosphorus supplements": [
+  12,
+  216
+ ],
+ "physostigmine salicylate": [
+  12,
+  216
+ ],
+ "phytonadione": [
+  0,
+  1,
+  12,
+  144,
+  216
+ ],
+ "pilocarpine hcl": [
+  1,
+  24,
+  216
+ ],
+ "pimecrolimus": [
+  24
+ ],
+ "piperacillin with tazobactam": [
+  0,
+  12,
+  216
+ ],
+ "polyethylene glycol electrolyte solution": [
+  12,
+  24,
+  36,
+  216
+ ],
+ "posaconazole": [
+  5,
+  156,
+  216
+ ],
+ "potassium iodide": [
+  12,
+  216
+ ],
+ "potassium supplements": [
+  12,
+  216
+ ],
+ "pralidoxime chloride atropine": [
+  1,
+  12,
+  216
+ ],
+ "prednisolone": [
+  12
+ ],
+ "prednisone": [
+  1,
+  12,
+  36,
+  72,
+  144,
+  216
+ ],
+ "primaquine phosphate": [
+  1,
+  12,
+  216
+ ],
+ "primidone": [
+  0,
+  12
+ ],
+ "probenecid": [
+  24,
+  216
+ ],
+ "prochlorperazine": [
+  24,
+  60,
+  216
+ ],
+ "promethazine": [
+  24,
+  216
+ ],
+ "propranolol": [
+  0,
+  1,
+  12,
+  144,
+  216
+ ],
+ "propylthiouracil": [
+  0,
+  12,
+  120,
+  216
+ ],
+ "protamine sulfate": [
+  0,
+  12,
+  216
+ ],
+ "pseudoephedrine": [
+  0,
+  12,
+  144
+ ],
+ "psyllium": [
+  12,
+  72,
+  144,
+  216
+ ],
+ "pyrantel pamoate": [
+  24
+ ],
+ "pyrazinamide": [
+  12,
+  216
+ ],
+ "pyridostigmine bromide": [
+  0,
+  12,
+  216
+ ],
+ "pyridoxine": [
+  0,
+  12,
+  144
+ ],
+ "pyrimethamine": [
+  12,
+  216
+ ],
+ "quetiapine": [
+  120,
+  144,
+  216
+ ],
+ "quinidine": [
+  12,
+  216
+ ],
+ "raltegravir": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "references": [
+  12
+ ],
+ "ribavirin": [
+  12,
+  36,
+  216
+ ],
+ "riboflavin": [
+  12,
+  96,
+  216
+ ],
+ "rifabutin": [
+  1,
+  12,
+  60,
+  144,
+  216
+ ],
+ "rifampin": [
+  0,
+  1,
+  216
+ ],
+ "rifaximin": [
+  12,
+  36,
+  96,
+  144,
+  216
+ ],
+ "rimantadine": [
+  12,
+  120,
+  216
+ ],
+ "risperidone": [
+  120,
+  156,
+  216
+ ],
+ "rivaroxaban": [
+  12,
+  24,
+  216
+ ],
+ "rizatriptan benzoate": [
+  72,
+  216
+ ],
+ "rocuronium": [
+  1,
+  3,
+  144
+ ],
+ "rufinamide": [
+  12,
+  204
+ ],
+ "salmeterol": [
+  48
+ ],
+ "scopolamine hydrobromide": [
+  12,
+  24,
+  36,
+  72,
+  216
+ ],
+ "selenium sulfide": [
+  24
+ ],
+ "senna sennosides": [
+  1,
+  12,
+  144,
+  216
+ ],
+ "sertraline hcl": [
+  72,
+  156
+ ],
+ "sildenafil": [
+  0,
+  1,
+  216
+ ],
+ "silver sulfadiazine": [
+  2
+ ],
+ "simethicone": [
+  1,
+  24,
+  144,
+  216
+ ],
+ "sirolimus": [
+  12,
+  72,
+  144
+ ],
+ "sodium bicarbonate": [
+  0,
+  12,
+  216
+ ],
+ "sodium chloride inhaled preparations": [
+  1,
+  12,
+  24
+ ],
+ "sodium phosphate": [
+  0,
+  144,
+  216
+ ],
+ "sodium polystyrene sulfonate": [
+  1,
+  216
+ ],
+ "spironolactone": [
+  0,
+  12,
+  216
+ ],
+ "streptomycin sulfate": [
+  1,
+  180
+ ],
+ "succimer": [
+  12,
+  216
+ ],
+ "succinylcholine": [
+  1,
+  216
+ ],
+ "sucralfate": [
+  12,
+  216
+ ],
+ "sugammadex": [
+  1,
+  24,
+  216
+ ],
+ "sulfacetamide sodium ophthalmic": [
+  2
+ ],
+ "sulfadiazine": [
+  0,
+  2,
+  216
+ ],
+ "sulfamethoxazole and trimethoprim": [
+  1,
+  2,
+  12,
+  144,
+  216
+ ],
+ "sulfasalazine": [
+  72,
+  216
+ ],
+ "sumatriptan succinate": [
+  12,
+  144,
+  216
+ ],
+ "tacrolimus": [
+  1,
+  12,
+  192,
+  216
+ ],
+ "tazarotene": [
+  108,
+  144
+ ],
+ "terbinafine": [
+  12,
+  144,
+  216
+ ],
+ "terbutaline": [
+  0,
+  108,
+  144
+ ],
+ "tetracycline hcl": [
+  96,
+  216
+ ],
+ "tezacaftor and ivacaftor": [
+  12,
+  144
+ ],
+ "theophylline": [
+  0,
+  6
+ ],
+ "thiamine": [
+  12,
+  216
+ ],
+ "thioridazine": [
+  72,
+  216
+ ],
+ "tiagabine": [
+  24,
+  144,
+  216
+ ],
+ "tiotropium": [
+  72
+ ],
+ "tobramycin": [
+  0,
+  12,
+  24,
+  72,
+  216
+ ],
+ "tolnaftate": [
+  24
+ ],
+ "topiramate": [
+  12,
+  24,
+  120,
+  144,
+  204
+ ],
+ "trazodone": [
+  18,
+  36,
+  60,
+  216
+ ],
+ "treprostinil": [
+  12,
+  216
+ ],
+ "tretinoin topical preparations": [
+  108,
+  144
+ ],
+ "triamcinolone": [
+  1,
+  24,
+  72,
+  144
+ ],
+ "triamterene": [
+  12,
+  216
+ ],
+ "trifluridine": [
+  72,
+  144,
+  216
+ ],
+ "trimethobenzamide hcl": [
+  12,
+  216
+ ],
+ "ursodiol": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "valacyclovir": [
+  3,
+  12,
+  24,
+  144,
+  216
+ ],
+ "valganciclovir": [
+  0,
+  1,
+  192
+ ],
+ "valproic acid valproate sodium": [
+  0,
+  60,
+  204,
+  216
+ ],
+ "valsartan": [
+  6,
+  12,
+  204
+ ],
+ "vancomycin": [
+  0,
+  12,
+  72,
+  144,
+  216
+ ],
+ "varicella zoster immune globulin": [
+  0,
+  12,
+  144
+ ],
+ "vasopressin": [
+  1,
+  12,
+  216
+ ],
+ "vecuronium bromide": [
+  0,
+  1.75,
+  12,
+  216
+ ],
+ "vigabatrin": [
+  1,
+  12,
+  24,
+  204,
+  216
+ ],
+ "vitamin a": [
+  0,
+  1,
+  12,
+  48,
+  96,
+  108
+ ],
+ "voriconazole": [
+  1,
+  24,
+  144
+ ],
+ "warfarin": [
+  1,
+  132,
+  216
+ ],
+ "zidovudine": [
+  0,
+  1,
+  12,
+  216
+ ],
+ "zinc salts systemic": [
+  1,
+  60,
+  120,
+  216
+ ],
+ "zolmitriptan": [
+  144
+ ],
+ "zonisamide": [
+  0,
+  1,
+  192
+ ]
+}

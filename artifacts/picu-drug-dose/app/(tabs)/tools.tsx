@@ -33,6 +33,12 @@ import { useTheme } from "@/context/ThemeContext";
 import { useFavorites } from "@/context/FavoritesContext";
 import { useDrawer } from "@/context/DrawerContext";
 import { ProfessionalFooter } from "@/components/ProfessionalFooter";
+import { DRUGS } from "@/constants/allDrugs";
+import { FORMULARY_DRUGS } from "@/data/allFormularyDrugs";
+import { INFUSION_DRUGS } from "@/constants/infusions";
+import { ILLUSTRATED_STUDY_TOPICS, TOTAL_STUDY_TOPICS } from "@/constants/studyTopics";
+import { ANTIDOTE_OPTIONS } from "./toxicology";
+import { LESIONS } from "@/constants/lesionPathways";
 
 const C = Colors.light;
 
@@ -63,7 +69,7 @@ const HUBS: Hub[] = [
     icon: "message-circle",
     color: SemanticColors.assistant,
     items: [
-      { tool: "ai-assistant", title: "PeadsCal Assistant — AI Chat", subtitle: "Ask about drugs, lesions, infusions, lab ranges · Dose verify · Your own key option", icon: "message-circle", color: "#7C3AED" },
+      { tool: "ai-assistant", title: "PeadsCal Assistant", subtitle: "App data answers · Dose verify · Gap list", icon: "message-circle", color: "#7C3AED" },
     ],
   },
   {
@@ -71,14 +77,14 @@ const HUBS: Hub[] = [
     icon: "book-open",
     color: SemanticColors.drugs,
     items: [
-      { route: "/(tabs)/calculator", title: "Dose Calculator", subtitle: "Weight & age-based doses · 548 drugs", icon: "sliders", color: "#0D9488" },
-      { route: "/(tabs)/formulary", title: "Formulary", subtitle: "Browse 489 drugs by category · Tablets, syrups, nebulisers & IV", icon: "book-open", color: "#0D9488" },
-      { route: "/(tabs)/infusion", title: "Infusions", subtitle: "37 infusion drugs · Concentrations · Rates by weight", icon: "activity", color: SemanticColors.drugs },
+      { route: "/(tabs)/calculator", title: "Dose Calculator", subtitle: `Weight & age-based doses · ${DRUGS.length} drugs`, icon: "sliders", color: "#0D9488" },
+      { route: "/(tabs)/formulary", title: "Formulary", subtitle: `Browse ${FORMULARY_DRUGS.length} drugs by category · Tablets, syrups, nebulisers & IV`, icon: "book-open", color: "#0D9488" },
+      { route: "/(tabs)/infusion", title: "Infusions", subtitle: `${INFUSION_DRUGS.length} infusion drugs · Concentrations · Rates by weight`, icon: "activity", color: SemanticColors.drugs },
       { tool: "dose-chart", title: "Patient Dose Chart", subtitle: "One patient's full sheet · Emergency drugs + common infusions · Share / print", icon: "file-text", color: "#0D9488" },
       { tool: "dose-check", title: "Dose Double-Check", subtitle: "Verify a prepared dose · Correct range at this weight", icon: "check-circle", color: "#059669" },
       { tool: "vial-check", title: "Vial Photo Check", subtitle: "Photo of the label · Name + concentration read · Confirm, then compared with the formulary", icon: "camera", color: SemanticColors.drugs },
       { route: "/ysite", title: "Y-Site Compatibility", subtitle: "Can two IV drugs share one line?", icon: "git-merge", color: "#0F766E" },
-      { route: "/(tabs)/toxicology", title: "Toxicology & Antidotes", subtitle: "35 antidotes · Weight-based dosing · Every entry referenced", icon: "shield", color: "#991B1B" },
+      { route: "/(tabs)/toxicology", title: "Toxicology & Antidotes", subtitle: `${ANTIDOTE_OPTIONS.length} antidotes · Weight-based dosing · Every entry referenced`, icon: "shield", color: "#991B1B" },
     ],
   },
   {
@@ -88,7 +94,7 @@ const HUBS: Hub[] = [
     items: [
       { route: "/(tabs)/emergency", title: "Emergency / Resuscitation", subtitle: "PALS arrest screen · CPR timer · Arrest drugs by weight · ETT / DOPE · Hs & Ts", icon: "alert-circle", color: "#DC2626" },
       { route: "/emergency-sheet", title: "Emergency Sheet", subtitle: "Shareable one-page emergency reference", icon: "file-text", color: "#DC2626" },
-      { route: "/(tabs)/toxicology", title: "Toxicology & Antidotes", subtitle: "35 antidotes · Weight-based dosing · Preparation & pearls", icon: "shield", color: "#991B1B" },
+      { route: "/(tabs)/toxicology", title: "Toxicology & Antidotes", subtitle: `${ANTIDOTE_OPTIONS.length} antidotes · Weight-based dosing · Preparation & pearls`, icon: "shield", color: "#991B1B" },
       { route: CALCS, params: { section: "seiz" }, title: "Status Epilepticus Pathway", subtitle: "Timed pathway · First & second line steps", icon: "clock", color: "#DC2626" },
       { route: CALCS, params: { section: "airway" }, title: "Airway & Lines Reference", subtitle: "OETT · UAC · UVC sizes and depths", icon: "cpu", color: SemanticColors.ventilation },
     ],
@@ -100,7 +106,7 @@ const HUBS: Hub[] = [
     items: [
       { tool: "pcicu", title: "PCICU · Cardiac Surgery Hub", subtitle: "Post-op cardiac surgery — pathways · pacing · drains · problem cards", icon: "heart", color: SemanticColors.cardiac },
       { tool: "study", title: "Post-Op Cardiac Simulator (Training)", subtitle: "LCOS · JET · PHT crisis · Heart block · Tamponade · In the Study & Learning hub · Training only", icon: "monitor", color: "#DC2626" },
-      { tool: "lesion-pathways", title: "Lesion Post-Op Pathways", subtitle: "18 operations · PDA · BT shunt · TOF · Glenn · Fontan · Arterial Switch", icon: "heart", color: SemanticColors.cardiac },
+      { tool: "lesion-pathways", title: "Lesion Post-Op Pathways", subtitle: `${LESIONS.length} operations · PDA · BT shunt · TOF · Glenn · Fontan · Arterial Switch`, icon: "heart", color: SemanticColors.cardiac },
       { tool: "handover", title: "STICH Handover", subtitle: "Theatre → ICU handover · Technology transfer · Must-do lists", icon: "repeat", color: SemanticColors.cardiac },
       { tool: "jet", title: "JET Protocol", subtitle: "Junctional ectopic tachycardia · Cooling · Electrolytes · Pacing", icon: "activity", color: "#DC2626" },
       { tool: "lcos", title: "Low Cardiac Output (LCOS)", subtitle: "CO = HR × SV · Recognise low output · First steps", icon: "trending-down", color: "#EA580C" },
@@ -176,7 +182,7 @@ const HUBS: Hub[] = [
     icon: "book-open",
     color: SemanticColors.study,
     items: [
-      { tool: "study", title: "Study & Learning Hub", subtitle: "44 illustrated topics · JCI chapters · Smart flashcards · Exam Mode · Simulators · Daily pearl", icon: "book-open", color: "#7C3AED" },
+      { tool: "study", title: "Study & Learning Hub", subtitle: `${TOTAL_STUDY_TOPICS} topics (${ILLUSTRATED_STUDY_TOPICS} illustrated) · JCI chapters · Smart flashcards · Exam Mode · Simulators · Daily pearl`, icon: "book-open", color: "#7C3AED" },
       { tool: "quiz", title: "Quiz Mode", subtitle: "MCQs built from the formulary · Score + reference after every answer · Offline", icon: "help-circle", color: "#7C3AED" },
     ],
   },
@@ -236,6 +242,8 @@ export default function ToolsScreen() {
       >
         <View style={styles.headerRow}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open menu"
             onPress={openDrawer}
             style={[styles.hamburgerBtn, { backgroundColor: isDark ? "#1D5243" : "#F0F4F8" }]}
             activeOpacity={0.7}
@@ -245,7 +253,7 @@ export default function ToolsScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[styles.headerTitle, { color: textPrimary }]}>PeadsCal</Text>
             <Text style={[styles.headerSub, { color: textMuted }]}>
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson • 548 drugs
+              Pediatric Clinical Guide • Based on Harriet Lane & Nelson • {DRUGS.length} drugs
             </Text>
           </View>
           <TouchableOpacity

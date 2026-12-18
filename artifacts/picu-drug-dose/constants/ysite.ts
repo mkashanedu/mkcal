@@ -1,5 +1,13 @@
 /**
- * Y-Site Compatibility (P12) — verified pairs ONLY.
+ * Y-Site Compatibility (P12) — UNVERIFIED DATASET, read this first.
+ *
+ * Audit 2026-12-12: 39 drugs / 230 pairs. Only the ceftriaxone-calcium
+ * pairs are confirmed in Harriet Lane 24e; Nelson 22e has no Y-site
+ * compatibility table. The remaining pairs are transcribed from the
+ * monograph sources listed below but have NOT been independently
+ * re-verified pair-by-pair against Trissel's/CHEO/ANMF in this audit.
+ * Treat every verdict as "check before use", especially COMPATIBLE
+ * verdicts — a wrong "compatible" is the dangerous direction.
  *
  * Every C / I verdict below comes from a published, Trissel's-based
  * source consulted for this dataset:
@@ -387,4 +395,4 @@ export function ysiteVerdict(aId: string, bId: string): YSiteVerdict {
 export const YSITE_PAIR_COUNT = PAIRS.length;
 
 export const YSITE_SOURCE_NOTE =
-  "Verdicts are taken from Trissel's-based monographs (CHEO, ANMF, Queensland Health), Kenneally et al., Am J Health-Syst Pharm 2023 (CaCl₂ Y-site study) and Lee et al., Hosp Pharm 2021 (levetiracetam). AMBER 'Conditional' pairs depend on concentration — read the note. Pairs where sources conflict are shown as 'no verified data', never guessed. Salbutamol IV is not listed: its sources conflict (ANMF: do not mix with any other drug). Compatibility can change with concentration and diluent; confirm unusual combinations with your hospital pharmacy.";
+  "⚠ UNVERIFIED dataset: only ceftriaxone–calcium is confirmed in Harriet Lane 24e; the other pairs are transcribed from Trissel's-based monographs (CHEO, ANMF, Queensland Health), Kenneally et al. 2023 and Lee et al. 2021 but were not re-verified pair-by-pair in the Dec 2026 audit. Confirm COMPATIBLE verdicts with Trissel's or hospital pharmacy before co-infusing. AMBER 'Conditional' pairs depend on concentration — read the note. Unlisted/conflicting pairs show 'no verified data', never guessed. Salbutamol IV is not listed: its sources conflict (ANMF: do not mix with any other drug). Compatibility changes with concentration and diluent.";

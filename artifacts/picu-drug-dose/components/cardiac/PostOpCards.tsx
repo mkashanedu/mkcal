@@ -12,6 +12,7 @@
  * references (a past TDZ bug crashed this app).
  */
 import React, { useState } from "react";
+import { usePatientChangeReset } from "@/context/WeightContext";
 import { View } from "react-native";
 import {
   CBullets,
@@ -25,6 +26,7 @@ import {
   CScreenHead,
   CTitle,
 } from "@/components/cardiac/CardiacUI";
+import { strictNumber } from "@/lib/plausibility";
 
 const LCOS_COLOR = "#2563EB";
 const HTN_COLOR = "#DC2626";
@@ -54,13 +56,21 @@ const LCOS_PROBLEM_ITEMS: string[] = [
   "Rewarming: as the child rewarms and vasodilates, filling pressures fall, tachycardia rises and BP falls — predictable, and may need volume.",
 ];
 
+const LCOS_ESCALATION_ITEMS: string[] = [
+  "INOTROPE ESCALATION (the definitive therapy — do not stop at fluids): milrinone inodilator (HL 0.25–0.75 mcg/kg/min) for low CO with adequate BP; add/titrate epinephrine infusion (HL 0.05–2 mcg/kg/min) if hypotensive or milrinone insufficient. Doses/rates from the PeadsCal infusion formulary.",
+  "Afterload reduction: milrinone ± vasodilator and rewarming reduce SVR — support systemic BP while doing so.",
+  "Restore AV synchrony: treat JET/heart block, pace via epicardial wires if needed (rate/rhythm are cardiac output).",
+  "Echocardiogram early: residual lesion, tamponade, ventricular function — LCOS with a residual lesion needs surgical/cath review, not just more inotrope.",
+  "Escalate: rising lactate, oliguria, metabolic acidosis despite inotropes = consultant + consider ECMO/mechanical support and chest re-opening if tamponade/compression suspected.",
+];
+
 const LCOS_FIRST_STEPS_ITEMS: string[] = [
   "Fluid boluses in cardiac children are 5–10 mL/kg (NOT 20 mL/kg) — a little, more often, rather than overloading a failing heart.",
   "Give over 30–60 minutes unless severe hypotension.",
-  "Gelofusine (non-donor colloid) if Hb adequate.",
+  "Volume: balanced crystalloid (or albumin per local protocol) — gelatin colloids are not routine.",
   "If bleeding, correct coagulation specifically with blood products.",
-  "Keep Hb around normal — cyanosed children need Hb around 12–14 for oxygen delivery.",
-  "Cooling to 35 degrees reduces metabolic demand in a low CO state (child MUST be paralysed).",
+  "Keep Hb around normal — cyanosed children may need Hb 12–14 g/dL for oxygen delivery (folder target, unit g/dL; restrictive thresholds apply to stable acyanotic patients).",
+  "Cooling to 35 °C is a folder practice to reduce metabolic demand (child MUST be paralysed) — consultant decision, not routine LCOS therapy.",
   "NEVER give rapid boluses after an arterial switch — poorly compliant LV (infusion only).",
 ];
 
@@ -102,7 +112,7 @@ const HTN_ALWAYS_ITEMS: string[] = [
 
 const HTN_ESMOLOL_ITEMS: string[] = [
   "Start 50 micrograms/kg/min.",
-  "Increase by 50 micrograms/kg/min every 30 min.",
+  "Increase by 50 micrograms/kg/min every 30 min (folder titration; HL24e allows titration q5–10 min — follow local protocol).",
   "Maximum 500 micrograms/kg/min — higher doses MUST be discussed with the PICU consultant.",
   "Caution in asthma (use SNP).",
   "May worsen cardiac output.",
@@ -113,7 +123,7 @@ const HTN_ESMOLOL_ITEMS: string[] = [
 const HTN_SNP_ITEMS: string[] = [
   "Start 0.5 micrograms/kg/min.",
   "Increase by 0.5 micrograms/kg/min every 30 min.",
-  "Maximum 5 micrograms/kg/min.",
+  "Maximum 5 micrograms/kg/min — this is the folder WORKING ceiling (HL24e Table 1.8: 0.3–4, max 10 mcg/kg/min).",
   "Caution in renal failure & raised LFTs (toxicity risk).",
   "Doses > 2 micrograms/kg/min (> 1 in anuric patients) increase toxicity risk — monitor ABG, acidosis, lactate, methaemoglobin and SvO2 4-hourly.",
   "Thiocyanate levels daily on all SNP patients — maintain < 60 micrograms/mL.",
@@ -123,7 +133,7 @@ const HTN_SNP_ITEMS: string[] = [
 ];
 
 const HTN_GTN_ITEMS: string[] = [
-  "If GTN was started in theatre, increase to max 5 micrograms/kg/min for systolic control.",
+  "If GTN was started in theatre, increase to max 5 micrograms/kg/min for systolic control (folder working ceiling; HL usual 1–5, max 20 mcg/kg/min).",
   "Check the concentration and lines are correct, or GTN will be ineffective.",
   "If ineffective after 2 hours, start esmolol and wean GTN.",
   "Start oral treatment only after discussion with cardiologists.",
@@ -136,9 +146,12 @@ const HTN_GTN_ITEMS: string[] = [
 const PHT_CRISIS_ITEMS: string[] = [
   "Crisis = pulmonary artery pressure equals or exceeds systemic pressure.",
   "Signs: oxygen saturations FALL, CVP RISES, LAP FALLS, tachycardia — then cardiac output and BP fall.",
-  "Give a bolus of fentanyl + sedation.",
-  "Disconnect from the ventilator and hand-ventilate with 100% oxygen at a fast rate (to reduce PaCO2).",
   "Call senior help immediately.",
+  "INHALED NITRIC OXIDE — the definitive pulmonary vasodilator (HL24e): start ~20 ppm (range 5–40 ppm; >40 ppm unlikely to add benefit). Do not delay iNO while trying other measures.",
+  "100% oxygen, hand-ventilate if needed to reduce PaCO2; correct acidosis/hypercarbia/hypoxia (all raise PVR).",
+  "Deep sedation ± paralysis (bolus fentanyl/sedative before any stimulus) — avoid drops in systemic vascular resistance.",
+  "SUPPORT SYSTEMIC BP (coronary perfusion depends on it): epinephrine/norepinephrine/vasopressin infusion as needed + milrinone for RV afterload/inotropy.",
+  "Refractory: prostacyclin, ECMO / atrial septostomy — consultant/surgical decision (HL24e).",
 ];
 
 const PHT_PREVENTION_ITEMS: string[] = [
@@ -156,8 +169,10 @@ const PHT_PREVENTION_ITEMS: string[] = [
 ];
 
 const PHT_DRUGS_ITEMS: string[] = [
-  "Enteral sildenafil is usually commenced.",
-  "Oral sildenafil may be continued as longer-term therapy and can assist weaning of nitric oxide.",
+  "Inhaled nitric oxide 5–40 ppm (start ~20 ppm) — wean slowly; abrupt withdrawal can cause rebound crisis.",
+  "Milrinone infusion (RV inotropy + pulmonary vasodilation) with systemic BP support as above.",
+  "Enteral sildenafil is usually commenced, mainly to prevent iNO-rebound and assist iNO weaning (HL24e). DOSE: HL24e gives no sildenafil dose — prescribe per cardiology/local formulary, do not guess from this card.",
+  "Other HL-listed options for refractory disease: prostacyclins, bosentan, tadalafil — specialist only.",
 ];
 
 // ---------------------------------------------------------------------------
@@ -165,7 +180,7 @@ const PHT_DRUGS_ITEMS: string[] = [
 // ---------------------------------------------------------------------------
 
 function parseSystolic(text: string): number {
-  const n = parseFloat(text);
+  const n = strictNumber(text);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
@@ -203,6 +218,11 @@ export function LCOSCard({ isDark }: { isDark: boolean }) {
         <CBullets isDark={isDark} items={LCOS_FIRST_STEPS_ITEMS} color={LCOS_COLOR} />
       </CCard>
 
+      <CCard isDark={isDark}>
+        <CTitle isDark={isDark}>Escalation — inotropes, echo, ECMO</CTitle>
+        <CBullets isDark={isDark} items={LCOS_ESCALATION_ITEMS} color={LCOS_COLOR} />
+      </CCard>
+
       <CBox
         isDark={isDark}
         color={AMBER}
@@ -211,7 +231,7 @@ export function LCOSCard({ isDark }: { isDark: boolean }) {
       />
 
       <CRef isDark={isDark}>
-        Ref: ICU Cardiac Information Folder — General post-operative cardiac surgical nursing guidelines (care principles 3–4).
+        Ref: ICU Cardiac Information Folder (undated) — assessment/first steps · Harriet Lane 24e cardiogenic-shock rows (milrinone, cautious fluids) · LCOS as a named syndrome is not in HL24e — escalation per published post-op practice, verify locally.
       </CRef>
     </View>
   );
@@ -219,13 +239,19 @@ export function LCOSCard({ isDark }: { isDark: boolean }) {
 
 export function PostOpHTNCard({ isDark }: { isDark: boolean }) {
   const [preOpText, setPreOpText] = useState("");
-  const [age, setAge] = useState(5);
-  const [sex, setSex] = useState<"boys" | "girls">("boys");
-  const [heightIdx, setHeightIdx] = useState(1);
+  // NO silent defaults: age/sex/height start unselected and no limit is
+  // shown until the clinician picks this child's values.
+  const [age, setAge] = useState<number | null>(null);
+  const [sex, setSex] = useState<"boys" | "girls" | null>(null);
+  const [heightIdx, setHeightIdx] = useState<number | null>(null);
+  usePatientChangeReset(() => { // census: PostOp age/sex/height/pre-op BP clear (M1)
+    setPreOpText(""); setAge(null); setSex(null); setHeightIdx(null);
+  });
 
   const preOp = parseSystolic(preOpText);
-  const centile99 = CENTILE_99[age][sex][heightIdx];
-  const upper = preOp > 0 ? Math.max(preOp, centile99) : 0;
+  const centile99 = age !== null && sex !== null && heightIdx !== null ? CENTILE_99[age][sex][heightIdx] : null;
+  const preOpImplausible = preOp > 0 && (preOp < 40 || preOp > 250 || (centile99 !== null && preOp > centile99 + 40));
+  const upper = preOp > 0 && centile99 !== null && !preOpImplausible ? Math.max(preOp, centile99) : 0;
   const lower = upper > 0 ? Math.round(upper * 0.8) : 0;
 
   return (
@@ -251,7 +277,7 @@ export function PostOpHTNCard({ isDark }: { isDark: boolean }) {
         </CBody>
         <CInput isDark={isDark} value={preOpText} onChange={setPreOpText} placeholder="e.g. 110" />
         <CBody isDark={isDark} style={{ marginTop: 12, marginBottom: 6 }}>
-          Age (years)
+          Age (years) — table has odd years only, pick the nearest. NOT for infants &lt;1 yr: no centile table exists here — set limits with the consultant/surgical team for post-op infants.
         </CBody>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {HTN_AGES.map((a) => (
@@ -287,8 +313,15 @@ export function PostOpHTNCard({ isDark }: { isDark: boolean }) {
             />
           ))}
         </View>
-        <CRow isDark={isDark} label="99th centile for age/height" value={`${centile99} mmHg`} />
-        {preOp > 0 ? (
+        {centile99 !== null ? (
+          <CRow isDark={isDark} label="Folder 99th centile for age/height (unverified — see note)" value={`${centile99} mmHg`} />
+        ) : (
+          <CBody isDark={isDark} style={{ marginTop: 10 }}>Select age, sex and height centile for THIS child — no default patient is assumed.</CBody>
+        )}
+        {preOpImplausible && (
+          <CBox isDark={isDark} color="#DC2626" title="Check the pre-op BP entry" text={`Pre-op systolic ${preOp} mmHg is implausible for this child — no limits calculated. Re-check the value and units.`} />
+        )}
+        {upper > 0 ? (
           <View style={{ marginTop: 8 }}>
             <CBox
               isDark={isDark}
@@ -302,7 +335,7 @@ export function PostOpHTNCard({ isDark }: { isDark: boolean }) {
           </View>
         ) : null}
         <CBody isDark={isDark} style={{ marginTop: 10 }}>
-          Upper limit = the HIGHER of pre-op right-arm systolic or the 99th centile for age/height. Lower limit = upper − 20%. Start treatment if BP stays above the upper limit for more than 30 minutes. Aim for the lower limit at 24 hours post-op. A SLOW fall is safer (stroke/blindness risk if it falls too fast). If BP falls below the lower limit: stop esmolol/SNP, urgent medical review, consider a fluid bolus.
+          Upper limit = the HIGHER of pre-op right-arm systolic or the folder 99th centile for age/height. Lower limit = upper − 20% (folder post-op rule — not the HL hypertensive-crisis −25%/8 hr goal). Start treatment if BP stays above the upper limit for more than 30 minutes. Aim for the lower limit at 24 hours post-op. A SLOW fall is safer (stroke/blindness risk if it falls too fast). If BP falls below the lower limit: stop esmolol/SNP, urgent medical review, consider a fluid bolus. NOTE: this centile table is folder-derived and unverified — HL24e/AAP tables give 50th/90th/95th and stage 2 = 95th+12, with no 99th column; folder values sit between HL 95th and 95th+12.
         </CBody>
       </CCard>
 
@@ -322,7 +355,7 @@ export function PostOpHTNCard({ isDark }: { isDark: boolean }) {
       </CCard>
 
       <CRef isDark={isDark}>
-        Ref: ICU Cardiac Information Folder — Management of Post-Op Cardiac Hypertension (incl. BP centile table ages 1–17, 99th centile). Esmolol ceiling cross-checked against Lexicomp Pediatric Dosage Handbook / IWK paediatric dosing guidelines and the ANMF esmolol monograph.
+        Ref: ICU Cardiac Information Folder (undated) — post-op hypertension + folder centile table (unverified vs HL24e Ch.19/AAP). Esmolol ceiling cross-checked against Lexicomp Pediatric Dosage Handbook / IWK and ANMF.
       </CRef>
     </View>
   );
@@ -348,7 +381,7 @@ export function PHTCard({ isDark }: { isDark: boolean }) {
       </CCard>
 
       <CRef isDark={isDark}>
-        Ref: ICU Cardiac Information Folder — Care of the patient with pulmonary hypertension.
+        Ref: Harriet Lane 24e Ch.1 PHT crisis (iNO-centred) + ICU Cardiac Information Folder (undated) daily-care points.
       </CRef>
     </View>
   );

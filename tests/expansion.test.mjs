@@ -231,12 +231,12 @@ test("ventsim R4: P limit alarms on peak pressure (mandatory peak vs PEEP + PS);
   const pneu = VENT_CASES.find((c) => c.id === "pneumonia");
   const psPeak = computeVent(pneu, { ...initialVentState(pneu), settings: { ...pneu.initial, mode: "simv", ps: 20 } });
   assert.equal(psPeak.peakPressure, Math.max(psPeak.pip, pneu.initial.peep + 20));
-  // Bronchiolitis pauses 18 s: a 10 s apnea setting alarms, 20 s does not, and volume mode never watches
+  // Bronchiolitis pauses 18 s: a 10 s apnea setting alarms, 20 s does not — in every mode (loop 2D)
   const ap = computeVent(bronch, { ...initialVentState(bronch), settings: { ...bronch.initial, mode: "simv", apneaSec: 10 } });
   assert.equal(ap.apnea, true);
   assert.ok(ap.alarms.some((a) => a.includes("Apnea")));
   assert.equal(computeVent(bronch, { ...initialVentState(bronch), settings: { ...bronch.initial, mode: "simv", apneaSec: 20 } }).apnea, false);
-  assert.equal(computeVent(bronch, { ...initialVentState(bronch), settings: { ...bronch.initial, apneaSec: 10 } }).apnea, false);
+  assert.equal(computeVent(bronch, { ...initialVentState(bronch), settings: { ...bronch.initial, apneaSec: 10 } }).apnea, true); // volume mode watches too (loop 2D)
 });
 
 test("ventsim R4: waveforms — PS breath plateaus at PEEP + PS, ETS cycles it earlier, P ramp slows the PC rise", () => {
@@ -429,11 +429,11 @@ test("tox: naloxone headline bolus is FULL reversal 0.1 mg/kg capped 2 mg; titra
   assert.equal(inf.infusionLowMgHr, 0.05); assert.equal(inf.infusionHighMgHr, 0.2);
 });
 
-test("tox: calcium gluconate corrected range 100–200 mg/kg capped 2000 mg (formulary)", () => {
+test("tox: calcium gluconate HL 60 mg/kg max 3000 mg (100-200 is tetany dose, audit T-6)", () => {
   const d = TC.calciumGluconateDose(10);
-  assert.equal(d.lowMg, 1000); assert.equal(d.highMg, 2000);
-  assert.equal(d.lowMl, 10); assert.equal(d.highMl, 20);
-  assert.equal(TC.calciumGluconateDose(30).highMg, 2000); // cap binds
+  assert.equal(d.lowMg, 600); assert.equal(d.highMg, 600);
+  assert.equal(d.lowMl, 6); assert.equal(d.highMl, 6);
+  assert.equal(TC.calciumGluconateDose(100).highMg, 3000); // cap binds
   assert.equal(TC.calciumChlorideDose(10).mg, 200);
   assert.equal(TC.calciumChlorideDose(100).mg, 1000); // chloride cap
 });
@@ -458,10 +458,11 @@ test("tox: digoxin Fab — FDA formula, 40 mg vials", () => {
   assert.equal(TC.digoxinFabDose(0, 10).vials, 0);
 });
 
-test("tox: glucagon is a range with NO paediatric cap; bicarbonate bolus 1 mEq/kg capped 50", () => {
+test("tox: glucagon HL child load 0.05 mg/kg, caps applied (audit T-5); bicarbonate 1 mEq/kg capped 50", () => {
   const g = TC.glucagonDose(10);
-  assert.equal(g.low, 0.5); assert.equal(g.high, 1.5);
+  assert.equal(g.low, 0.5); assert.equal(g.high, 0.5);
   assert.equal(g.infHighMgHr, 1);
+  assert.equal(TC.glucagonDose(100).infHighMgHr, 5); // infusion cap
   assert.equal(TC.bicarbonateDose(10).bolus, 10);
   assert.equal(TC.bicarbonateDose(100).bolus, 50);
 });
@@ -490,7 +491,7 @@ test("tox: pralidoxime / physostigmine / HDIE / ethanol computations", () => {
 
 test("tox: octreotide / cyproheptadine / carnitine / nitrite computations", () => {
   const o = TC.octreotideDose(15);
-  assert.equal(o.lowMcg, 15); assert.equal(o.highMcg, 30);
+  assert.equal(o.lowMcg, 15); assert.equal(o.highMcg, 19); // HL 1-1.25 mcg/kg max 50 (audit)
   const c = TC.cyproheptadineDose(20);
   assert.equal(c.dayTotal, 5); assert.equal(c.perDose, 1.25);
   assert.equal(TC.cyproheptadineDose(100).dayTotal, 12); // cap
@@ -506,7 +507,7 @@ test("tox: ASV dilution is per-kg but the vial dose is not; BAT bands by weight"
   const a = TC.asvDilution(10);
   assert.equal(a.lowMl, 50); assert.equal(a.highMl, 100);
   assert.equal(TC.botulinumDose(8).babyBigMg, 400);
-  assert.equal(TC.botulinumDose(8).batPercent, 20);
+  assert.equal(TC.botulinumDose(8).batPercent, null); // no label band <10 kg (audit T-10)
   assert.equal(TC.botulinumDose(22).batPercent, 40);
   assert.equal(TC.botulinumDose(60).batPercent, 100);
   const pz = TC.scorpionPrazosinDose(10);

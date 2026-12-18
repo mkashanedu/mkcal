@@ -18,9 +18,10 @@ import {
   type User as FirebaseUser,
 } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { firebaseAuth, firestore } from "@/lib/firebase";
+import { createAuthGenerationGuard, shouldApplyAuthResult } from "@/lib/authSession";
 
 export type ClinicalRole =
   | "physician"
@@ -223,6 +224,14 @@ export function consumeStashedAuthError(): string | null {
   }
 }
 
+/** Imperative sign-in suppressed by a switch/sign-out during its
+ *  awaits (loop13-2 m4): never report success for an account that
+ *  is no longer the current one. */
+const AUTH_INTERRUPTED = {
+  success: false,
+  error: "Sign-in was interrupted by an account change. Please try again.",
+} as const;
+
 const REDIRECT_FALLBACK_CODES = new Set([
   "auth/argument-error",
   "auth/popup-blocked",
@@ -232,18 +241,40 @@ const REDIRECT_FALLBACK_CODES = new Set([
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Generation guard (loop12-2 W1): a slow profile getDoc for
+  // account A must never resurrect A after a switch to B or a
+  // sign-out landed first. Every emission begins a generation;
+  // async completions apply only while still current.
+  const authGuardRef = useRef(createAuthGenerationGuard());
+  // Returns whether the result was applied (loop13-2 m4): when a
+  // switch/sign-out during the await suppresses it, imperative
+  // callers must not report success or navigate as this account.
+  // Applying also clears isLoading — beginning a new generation
+  // here used to strand a listener completion's setIsLoading(false)
+  // and leave isLoading stuck true.
+  const applyAuthUser = useCallback((authUser: AuthUser): boolean => {
+    if (!shouldApplyAuthResult(authUser.id, firebaseAuth.currentUser?.uid)) return false;
+    authGuardRef.current.begin(authUser.id);
+    setUser(authUser);
+    setIsLoading(false);
+    return true;
+  }, []);
 
   useEffect(() => {
     return onAuthStateChanged(firebaseAuth, (firebaseUser) => {
+      const generation = authGuardRef.current.begin(firebaseUser?.uid ?? null);
       if (!firebaseUser) {
         setUser(null);
         setIsLoading(false);
         return;
       }
-
+      const uid = firebaseUser.uid;
       toAuthUser(firebaseUser)
-        .then(setUser)
+        .then((authUser) => {
+          if (authGuardRef.current.isCurrent(generation, uid)) setUser(authUser);
+        })
         .catch(() => {
+          if (!authGuardRef.current.isCurrent(generation, uid)) return;
           setUser({
             id: firebaseUser.uid,
             name: firebaseUser.displayName || "Clinical User",
@@ -252,7 +283,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             provider: providerFromUser(firebaseUser),
           });
         })
-        .finally(() => setIsLoading(false));
+        .finally(() => {
+          if (authGuardRef.current.isCurrent(generation, uid)) setIsLoading(false);
+        });
     });
   }, []);
 
@@ -268,8 +301,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           trimmedEmail,
           password
         );
-        await updateProfile(result.user, { displayName: trimmedName });
+        // Profile-doc writes are uid-checked at write time
+        // (loop14-2 m7): a switch/sign-out during the awaits must
+        // not write this account's profile under a new session.
+        // updateProfile rejection must not report failure for an
+        // account that was created and signed in (loop15-2 m7) —
+        // wrapped like the setDoc below it.
         try {
+          if (shouldApplyAuthResult(result.user.uid, firebaseAuth.currentUser?.uid))
+            await updateProfile(result.user, { displayName: trimmedName });
+        } catch (error) {
+          console.warn("[Auth] Account created, but profile name sync failed.", error);
+        }
+        try {
+          if (shouldApplyAuthResult(result.user.uid, firebaseAuth.currentUser?.uid))
           await setDoc(
             doc(firestore, "users", result.user.uid),
             {
@@ -284,19 +329,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (error) {
           console.warn("[Auth] Account created, but profile sync failed.", error);
         }
-        setUser({
+        if (!applyAuthUser({
           id: result.user.uid,
           name: trimmedName,
           email: trimmedEmail,
           role,
           provider: "local",
-        });
+        })) return AUTH_INTERRUPTED; // switched/signed out during the awaits (m4)
         return { success: true };
       } catch (error) {
         return { success: false, error: getErrorMessage(error) };
       }
     },
-    []
+    [applyAuthUser]
   );
 
   const login = useCallback(
@@ -307,36 +352,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email.trim().toLowerCase(),
           password
         );
-        if (role) {
+        if (role && shouldApplyAuthResult(result.user.uid, firebaseAuth.currentUser?.uid)) {
           try {
             await setDoc(doc(firestore, "users", result.user.uid), { role }, { merge: true });
           } catch (error) {
             console.warn("[Auth] Login succeeded, but role sync failed.", error);
           }
         }
-        setUser(await toAuthUser(result.user));
+        if (!applyAuthUser(await toAuthUser(result.user))) return AUTH_INTERRUPTED;
         return { success: true };
       } catch (error) {
         return { success: false, error: getErrorMessage(error) };
       }
     },
-    []
+    [applyAuthUser]
   );
 
   const logout = useCallback(async () => {
     await signOut(firebaseAuth);
-    setUser(null);
+    // A new sign-in during the signOut await owns the state now.
+    if (!firebaseAuth.currentUser) {
+      authGuardRef.current.begin(null);
+      setUser(null);
+      setIsLoading(false); // never strand loading on sign-out (m4)
+    }
   }, []);
 
   const updateRole = useCallback(
     async (role: ClinicalRole) => {
       if (!user) return;
       try {
-        await setDoc(doc(firestore, "users", user.id), { role }, { merge: true });
+        if (shouldApplyAuthResult(user.id, firebaseAuth.currentUser?.uid))
+          await setDoc(doc(firestore, "users", user.id), { role }, { merge: true });
       } catch (error) {
         console.warn("[Auth] Role update could not be synced.", error);
       }
-      setUser({ ...user, role });
+      // Functional + uid-checked: a switch during the await must
+      // not stamp the old account's role onto the new user.
+      if (shouldApplyAuthResult(user.id, firebaseAuth.currentUser?.uid))
+        setUser((prev) => (prev && prev.id === user.id ? { ...prev, role } : prev));
     },
     [user]
   );
@@ -384,6 +438,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const profileRef = doc(firestore, "users", result.user.uid);
           const existing = await getDoc(profileRef);
+          if (shouldApplyAuthResult(result.user.uid, firebaseAuth.currentUser?.uid))
           await setDoc(
             profileRef,
             {
@@ -398,7 +453,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (error) {
           console.warn("[Auth] Google sign-in succeeded, but profile sync failed.", error);
         }
-        setUser(await toAuthUser(result.user));
+        if (!applyAuthUser(await toAuthUser(result.user))) return AUTH_INTERRUPTED;
         return { success: true };
       } catch (error) {
         const code =
@@ -415,7 +470,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: getErrorMessage(error) };
       }
     },
-    []
+    [applyAuthUser]
   );
 
   // Finish a redirect-based Google sign-in (mobile browsers) on return.
@@ -441,6 +496,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const profileRef = doc(firestore, "users", result.user.uid);
           const existing = await getDoc(profileRef);
+          if (shouldApplyAuthResult(result.user.uid, firebaseAuth.currentUser?.uid))
           await setDoc(
             profileRef,
             {
@@ -455,7 +511,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (error) {
           console.warn("[Auth] Google redirect sign-in succeeded, but profile sync failed.", error);
         }
-        setUser(await toAuthUser(result.user));
+        applyAuthUser(await toAuthUser(result.user));
       })
       .catch((error) => {
         // A redirect sign-in can fail AFTER Google sends the user back
@@ -469,7 +525,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             : "";
         if (code) stashAuthError(getErrorMessage(error));
       });
-  }, []);
+  }, [applyAuthUser]);
 
   return (
     <AuthContext.Provider

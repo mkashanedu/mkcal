@@ -127,11 +127,25 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
     if (state.step + 1 >= 4) setEnded(true);
   };
 
-  const ecgKind = c.kind === "jet" ? "tachy" : c.kind === "chb" ? (r.paced ? "paced" : "block") : "sinus";
+  // ECG reflects the actual state: JET controlled → sinus returning;
+  // AV-sequential pacing → paced strip (audit 07-F8).
+  const ecgKind =
+    c.kind === "jet"
+      ? r.avSynchrony
+        ? "paced"
+        : r.hr < 160
+          ? "sinus"
+          : "tachy"
+      : c.kind === "chb"
+        ? r.paced
+          ? "paced"
+          : "block"
+        : "sinus";
   const deviceAlarms: string[] = [];
   if (c.kind === "tamponade" && r.cvp >= 14 && r.drainMlKgHr < 2) deviceAlarms.push("TAMPONADE PICTURE — DRAIN STOPPED, CVP RISING, BP FALLING — CALL THE SURGEON");
   if (r.lactate >= 4) deviceAlarms.push(`SEVERE LACTIC ACIDOSIS — LACTATE ${r.lactate}`);
   if (r.map < 35) deviceAlarms.push(`SEVERE HYPOTENSION — MAP ${r.map}`);
+  if (r.map > c.mapHigh) deviceAlarms.push(`HYPERTENSION OVERSHOOT — MAP ${r.map} (case target ≤ ${c.mapHigh})`);
   if (c.kind === "pht" && r.spo2 < 88) deviceAlarms.push(`PHT CRISIS — SpO₂ ${r.spo2}% FALLING, CVP ${r.cvp} RISING`);
   if (c.kind === "chb" && !r.paced) deviceAlarms.push(`COMPLETE HEART BLOCK — HR ${r.hr}, NO EFFECTIVE PACING`);
   if (c.kind === "jet" && r.hr >= 175) deviceAlarms.push(`JET — RATE ${r.hr}, AV DISSOCIATION`);
@@ -201,7 +215,7 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
           <View style={{ flex: 1 }}>
             <Text style={{ color: HR_GREEN, fontSize: 10, fontWeight: "800" }}>HR — {r.rhythm}</Text>
             <Text style={{ color: HR_GREEN, fontSize: 27, fontWeight: "900", lineHeight: 30 }}>{r.hr}<Text style={{ fontSize: 10 }}> bpm</Text></Text>
-            <SweepTrace points={plethCycle()} color={SPO2_CYAN} tick={tick} height={30} min={0} max={80} cycleSec={60 / Math.max(30, r.hr)} windowSec={3.6} />
+            <SweepTrace points={plethCycle(r.spo2, r.map)} color={SPO2_CYAN} tick={tick} height={30} min={0} max={80} cycleSec={60 / Math.max(30, r.hr)} windowSec={3.6} />
             <Text style={{ color: SPO2_CYAN, fontSize: 10, fontWeight: "800" }}>SpO₂ PLETH</Text>
           </View>
           <View style={{ width: 104 }}>
@@ -213,12 +227,12 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
             <Text style={{ color: CVP_BLUE, fontSize: 24, fontWeight: "900", lineHeight: 27 }}>{r.cvp}<Text style={{ fontSize: 10 }}> mmHg</Text></Text>
           </View>
         </View>
-        <SweepTrace points={artCycle()} color={ART_RED} tick={tick} height={30} min={30} max={120} cycleSec={60 / Math.max(30, r.hr)} windowSec={3.6} />
+        <SweepTrace points={artCycle(r.map)} color={ART_RED} tick={tick} height={30} min={0} max={Math.max(80, r.map + 35)} scale cycleSec={60 / Math.max(30, r.hr)} windowSec={3.6} />
         <View style={{ borderTopWidth: 1, borderTopColor: "#1E293B", paddingTop: 7, gap: 3 }}>
           {[
             ["Lactate", `${r.lactate} mmol/L (target < 2 — ${c.hintCard})`],
-            ["ABG (simulated)", `pH ${r.ph.toFixed(2)} · PaCO₂ ${r.paco2} · PaO₂ ${r.pao2} · HCO₃ ${r.hco3}${c.kind === "pht" ? " — PHT card target pH 7.4–7.45" : ""}`],
-            ["Urine output", `${r.uop} mL/kg/hr${r.uop < 1 ? " — oliguria (< 1)" : ""}`],
+            ["ABG (simulated)", `pH ${r.ph.toFixed(2)} · PaCO₂ ${r.paco2} · PaO₂ ≈${r.pao2} (curve-derived from SpO₂, not measured) · HCO₃ ${r.hco3}${c.kind === "pht" ? " — PHT card target pH 7.4–7.45" : ""}`],
+            ["Urine output", `${r.uop} mL/kg/hr${r.uop < 1 ? " — oliguria for an infant (< 1)" : ""}`],
             ["Chest drain", `${r.drainMlKgHr} mL/kg/hr`],
             ["VIS", `${vis} (app VIS calculator)`],
             ["Sim time", `${state.step * 15} / 60 min`],
