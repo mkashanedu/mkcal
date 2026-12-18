@@ -3,7 +3,7 @@
  * based on the route param `id` (growth | vis | bundles | fluids |
  * electrolytes | gcs | scores | renal | pews | apgar).
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Platform,
   ScrollView,
@@ -22,14 +22,20 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import Colors from "@/constants/colors";
 import { useTheme } from "@/context/ThemeContext";
-import { useWeight } from "@/context/WeightContext";
+import { useWeight, useSyncedWeightText, usePatientChangeReset } from "@/context/WeightContext";
+import { convertAgeText } from "@/lib/patientContext";
 import { useFavorites } from "@/context/FavoritesContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { StarButton } from "@/components/StarButton";
 import { ProfessionalFooter } from "@/components/ProfessionalFooter";
 import { DRUGS } from "@/constants/allDrugs";
+import { LESIONS } from "@/constants/lesionPathways";
 import { matchesDrugQuery } from "@/lib/search";
+import { scorePhoenix, PHOENIX_WARNING } from "@/lib/phoenix";
+import { checkPreparedDose } from "@/lib/doseCheck";
+import { bigScore as calcBigScore, bigMortality, BIG_NOTE, visScore as calcVisScore, VIS_NOTE, nutritionClass, SAM_NOTE } from "@/lib/scores";
 import { BPGrowthCalc } from "@/components/BPGrowthCalc";
+import { enteredImplausibleWarning, interpolateAnchorRefs, isPlausibleWeightKg, inPlausibleRange, sipaExtremeVitals, strictNumber } from "@/lib/plausibility";
 import { VentilatorTool } from "@/components/VentilatorTool";
 import { PcicuHub } from "@/components/cardiac/PcicuHub";
 import { Handover } from "@/components/cardiac/Handover";
@@ -84,24 +90,20 @@ const WHO_W_GIRLS: Record<number, [number, number, number, number, number]> = {
   216:[49.0,57.0,65.0,77.0,88.0],
 };
 
-function findNearestAge(ageMonths: number, table: Record<number, [number,number,number,number,number]>): [number,number,number,number,number] {
-  const keys = Object.keys(table).map(Number).sort((a,b)=>a-b);
-  let nearest = keys[0];
-  for (const k of keys) { if (Math.abs(k-ageMonths) < Math.abs(nearest-ageMonths)) nearest = k; }
-  return table[nearest];
-}
-
 function estimatePercentile(val: number, refs: [number,number,number,number,number]) {
   const [p3,p15,p50,p85,p97] = refs;
   const sd = (p97-p3)/(2*1.88);
   const zscore = sd > 0 ? (val-p50)/sd : 0;
   const zRounded = Math.round(zscore*10)/10;
-  let nutritionStatus: string, nutritionColor: string, samAlert = false;
-  if (zscore<-3){nutritionStatus="Severe Acute Malnutrition (SAM)";nutritionColor="#DC2626";samAlert=true;}
-  else if (zscore<-2){nutritionStatus="Moderate Acute Malnutrition (MAM)";nutritionColor="#D97706";}
-  else if (zscore<=2){nutritionStatus="Normal";nutritionColor="#16A34A";}
-  else if (zscore<=3){nutritionStatus="Overweight";nutritionColor="#D97706";}
-  else{nutritionStatus="Obese";nutritionColor="#DC2626";}
+  // Weight-for-AGE defines underweight only — SAM/MAM need weight-for-height,
+  // MUAC (6-59 mo) or bilateral oedema (lib/scores nutritionClass, Nelson Ch.62/WHO).
+  let nutritionStatus: string, nutritionColor: string;
+  const samAlert = false;
+  if (zscore<-3){nutritionStatus="Severely underweight (weight-for-age)";nutritionColor="#DC2626";}
+  else if (zscore<-2){nutritionStatus="Underweight (weight-for-age)";nutritionColor="#D97706";}
+  else if (zscore<=2){nutritionStatus="Normal weight-for-age";nutritionColor="#16A34A";}
+  else if (zscore<=3){nutritionStatus="Above expected weight-for-age";nutritionColor="#D97706";}
+  else{nutritionStatus="Well above expected weight-for-age";nutritionColor="#DC2626";}
   let label:string,color:string,note:string,band:number;
   if (val<p3){label="<3rd percentile";color="#DC2626";note="Significantly below expected weight for age";band=0;}
   else if (val<p15){label="3rd–15th percentile";color="#D97706";note="Below average — monitor closely";band=1;}
@@ -113,32 +115,30 @@ function estimatePercentile(val: number, refs: [number,number,number,number,numb
 }
 
 
-// ─── VIS ─────────────────────────────────────────────────────────────────────
-function calcVIS(d:{dopa:string;dobu:string;epi:string;mil:string;vaso:string;norepi:string}) {
-  return +((parseFloat(d.dopa)||0)+(parseFloat(d.dobu)||0)+100*(parseFloat(d.epi)||0)+10*(parseFloat(d.mil)||0)+10000*(parseFloat(d.vaso)||0)+100*(parseFloat(d.norepi)||0)).toFixed(1);
-}
-function visInterpret(vis: number) {
-  if (vis===0) return {label:"No vasoactive support",color:"#16A34A"};
-  if (vis<=10) return {label:"Low vasoactive support",color:"#16A34A"};
-  if (vis<=20) return {label:"Moderate support",color:"#D97706"};
-  if (vis<=30) return {label:"High support",color:"#EA580C"};
-  return {label:"Very high — critical haemodynamic compromise",color:"#DC2626"};
-}
+// VIS logic lives in lib/scores.ts (visScore) — vasopressin entered in
+// units/kg/HR and converted /60; generic severity bands removed (VIS_NOTE).
 
 // ─── Holliday-Segar ───────────────────────────────────────────────────────────
 function hollidaySegar(wt: number) {
-  let daily = wt<=10 ? 100*wt : wt<=20 ? 1000+50*(wt-10) : 1500+20*(wt-20);
-  return {daily:Math.round(daily),hourly:+(daily/24).toFixed(1)};
+  const daily = wt<=10 ? 100*wt : wt<=20 ? 1000+50*(wt-10) : 1500+20*(wt-20);
+  // True 4-2-1 hourly (HL Table 11.1) differs from daily/24 — show both,
+  // labelled; never call daily/24 "4-2-1" (audit C-6).
+  const hourly421 = wt<=10 ? 4*wt : wt<=20 ? 40+2*(wt-10) : 60+(wt-20);
+  return {daily:Math.round(daily),hourly:+(daily/24).toFixed(1),hourly421:+hourly421.toFixed(1)};
 }
 
 // ─── GCS ─────────────────────────────────────────────────────────────────────
-const EYE_OPTIONS = [{val:4,label:"4 — Spontaneous"},{val:3,label:"3 — To voice"},{val:2,label:"2 — To pain"},{val:1,label:"1 — None"}];
-const VERBAL_OPTIONS = [{val:5,label:"5 — Alert / Babbling / Oriented words"},{val:4,label:"4 — Confused / Less than usual words"},{val:3,label:"3 — Inappropriate words / Cries to pain"},{val:2,label:"2 — Incomprehensible / Moans to pain"},{val:1,label:"1 — None"}];
-const MOTOR_OPTIONS = [{val:6,label:"6 — Obeys commands / Normal spontaneous"},{val:5,label:"5 — Localises pain"},{val:4,label:"4 — Withdraws to pain"},{val:3,label:"3 — Abnormal flexion (Decorticate)"},{val:2,label:"2 — Extension (Decerebrate)"},{val:1,label:"1 — None"}];
+// Harriet Lane 24e Table 1.9: standard GCS and modified infant scale are
+// SEPARATE columns — descriptors must not be merged (audit S-8).
+const EYE_OPTIONS = [{val:4,label:"4 — Spontaneous"},{val:3,label:"3 — To speech"},{val:2,label:"2 — To pain"},{val:1,label:"1 — None"}];
+const VERBAL_CHILD = [{val:5,label:"5 — Oriented"},{val:4,label:"4 — Confused"},{val:3,label:"3 — Inappropriate words"},{val:2,label:"2 — Nonspecific sounds"},{val:1,label:"1 — None"}];
+const VERBAL_INFANT = [{val:5,label:"5 — Coos or babbles"},{val:4,label:"4 — Irritable"},{val:3,label:"3 — Cries to pain"},{val:2,label:"2 — Moans to pain"},{val:1,label:"1 — None"}];
+const MOTOR_CHILD = [{val:6,label:"6 — Follows commands"},{val:5,label:"5 — Localises pain"},{val:4,label:"4 — Withdraws to pain"},{val:3,label:"3 — Abnormal flexion"},{val:2,label:"2 — Abnormal extension"},{val:1,label:"1 — None"}];
+const MOTOR_INFANT = [{val:6,label:"6 — Normal, spontaneous movements"},{val:5,label:"5 — Withdraws to touch"},{val:4,label:"4 — Withdraws to pain"},{val:3,label:"3 — Abnormal flexion"},{val:2,label:"2 — Abnormal extension"},{val:1,label:"1 — None"}];
 function gcsInterpret(total: number) {
-  if (total>=14) return {label:"Mild impairment",color:"#16A34A"};
-  if (total>=9) return {label:"Moderate impairment",color:"#D97706"};
-  return {label:"Severe impairment — consider intubation if GCS ≤8",color:"#DC2626"};
+  if (total>=13) return {label:"Mild (13–15)",color:"#16A34A"};
+  if (total>=9) return {label:"Moderate (9–12)",color:"#D97706"};
+  return {label:"Severe (≤8) — airway/intubation is a clinical decision (airway protection, gas exchange, trajectory), not an automatic score trigger",color:"#DC2626"};
 }
 
 // ─── Vitals Table ─────────────────────────────────────────────────────────────
@@ -164,7 +164,7 @@ const RENAL_DRUGS = [
   {drug:"Midazolam",adj:"Metabolite accumulates in renal failure. Reduce dose and monitor CNS depression.",alert:"moderate"},
   {drug:"Morphine",adj:"Active metabolite (M6G) accumulates. Avoid or reduce dose by 50% in CrCl <30.",alert:"high"},
   {drug:"Fentanyl",adj:"Preferred opioid in renal failure — minimal active metabolites. Titrate carefully.",alert:"low"},
-  {drug:"Ranitidine / Omeprazole",adj:"No significant renal adjustment required for standard doses.",alert:"low"},
+  {drug:"Omeprazole",adj:"No significant renal adjustment required for standard doses. (Ranitidine removed — withdrawn in many markets, no HL24e formulary entry.)",alert:"low"},
 ];
 const HEPATIC_DRUGS = [
   {drug:"Midazolam",adj:"Hepatic metabolism impaired — reduce dose 30–50%. Prolonged sedation risk.",alert:"high"},
@@ -177,10 +177,15 @@ const HEPATIC_DRUGS = [
   {drug:"Fluconazole",adj:"Use with caution — hepatotoxic in high doses. Reduce dose in severe dysfunction.",alert:"moderate"},
 ];
 function crclSeverity(v: number) {
-  if (v>=60) return {label:"Normal/Mild",color:"#16A34A"};
-  if (v>=30) return {label:"Moderate CKD",color:"#D97706"};
-  if (v>=15) return {label:"Severe CKD",color:"#EA580C"};
-  return {label:"Kidney Failure — adjust all renally-cleared drugs",color:"#DC2626"};
+  // CKD G-categories (KDIGO) — a category is NOT a CKD diagnosis: CKD also
+  // needs chronicity (>3 months) and cause/albuminuria assessment. eGFR is
+  // indexed (mL/min/1.73m²) and is NOT absolute CrCl (mL/min) for drug dosing.
+  if (v>=90) return {label:"G1 range (≥90) — CKD only if kidney damage + chronicity",color:"#16A34A"};
+  if (v>=60) return {label:"G2 range (60–89) — CKD only if kidney damage + chronicity",color:"#16A34A"};
+  if (v>=45) return {label:"G3a range (45–59)",color:"#D97706"};
+  if (v>=30) return {label:"G3b range (30–44)",color:"#D97706"};
+  if (v>=15) return {label:"G4 range (15–29) — severely decreased",color:"#EA580C"};
+  return {label:"G5 range (<15) — kidney failure range; adjust all renally-cleared drugs",color:"#DC2626"};
 }
 
 // ─── Care Bundles ──────────────────────────────────────────────────────────────
@@ -188,15 +193,15 @@ const FASTHUG_BUNDLE = [
   "Feeding — Enteral nutrition initiated within 24–48h if hemodynamically stable",
   "Analgesia — Assess pain (FLACC / VAS) every 4 hours; treat before sedation",
   "Sedation — Target RASS goal; avoid oversedation; daily SAT when feasible",
-  "Thromboembolic prophylaxis — DVT prophylaxis (pharmacologic + mechanical) per protocol",
+  "Thromboembolic prophylaxis — ADULT-derived item: assess VTE risk per paediatric/local protocol; routine pharmacologic prophylaxis is NOT standard for most children",
   "Head of Bed (HOB) elevation — 30–45° for all intubated patients",
-  "Ulcer prophylaxis — Stress ulcer prophylaxis for high-risk patients (mechanical ventilation + coagulopathy)",
-  "Glycemic control — Target 140–180 mg/dL; avoid hypoglycemia (<70 mg/dL)",
+  "Ulcer prophylaxis — ADULT-derived item: only for selected high-risk children per local protocol, not routine",
+  "Glycemic control — 140–180 mg/dL is an ADULT ICU target; use your paediatric unit target and avoid hypoglycaemia",
 ];
 const VAP_BUNDLE_UPDATED = [
-  "Head of bed elevated 30–45°","Daily sedation interruption (SAT) and assess readiness to extubate",
-  "Daily spontaneous breathing trial (SBT) when SAT successful","Peptic ulcer disease (PUD) prophylaxis — PPI or H2 blocker per protocol",
-  "DVT prophylaxis — SCDs + pharmacologic if no contraindication","Oral care with chlorhexidine 0.12% every 4–6 hours",
+  "Head of bed elevated 30–45°","Daily sedation review / interruption only if locally protocolised for children (adult SAT evidence) and assess readiness to extubate",
+  "Daily spontaneous breathing trial (SBT) when SAT successful","Peptic ulcer prophylaxis — adult-derived; only selected high-risk children per local protocol",
+  "VTE prophylaxis — adult-derived; paediatric risk-assess per local protocol","Oral care per local paediatric protocol (chlorhexidine 0.12% q4–6h is an adult VAP-bundle item — confirm local paediatric policy)",
   "Subglottic secretion suctioning (if ETT with subglottic port available)","Ventilator circuit: do NOT change routinely (change if soiled or malfunction)",
   "Hand hygiene before and after any airway manipulation","Cuff pressure maintained 20–30 cmH₂O; verify daily",
 ];
@@ -206,7 +211,7 @@ const CLABSI_BUNDLE_UPDATED = [
   "Strict aseptic technique for dressing changes — mask, sterile gloves, large drape",
   "Hub scrub — disinfect needleless connectors / hubs with 70% alcohol for ≥15 seconds",
   "Maximal sterile barrier precautions during insertion","Chlorhexidine skin antisepsis (>0.5% CHG in 70% alcohol)",
-  "Optimal catheter site selection (avoid femoral if possible; prefer subclavian)","Change IV tubing every 96 hours (blood / lipid lines: 24 hours)",
+  "Optimal catheter site selection per operator/paediatric guidance (adult subclavian preference does not transfer directly; femoral is commonly used in children)","Change IV tubing every 96 hours (blood / lipid lines: 24 hours)",
   "Sterile dressing changed every 5–7 days or when soiled / loose","No routine guidewire exchanges for suspected infection",
 ];
 const CAUTI_BUNDLE = [
@@ -214,7 +219,7 @@ const CAUTI_BUNDLE = [
   "Maintain closed sterile drainage system — do not break circuit unless necessary",
   "Keep drainage bag below bladder level at all times","Proper securement to prevent movement / traction — avoid urethral trauma",
   "Ensure unobstructed urine flow and prevent kinking of tubing","Hand hygiene before and after any catheter manipulation",
-  "Use aseptic technique for insertion and maintenance","Consider alternatives (condom catheter, intermittent catheterization) when appropriate",
+  "Use aseptic technique for insertion and maintenance","Consider alternatives (intermittent catheterisation; condom catheter only where age/size-appropriate) when appropriate",
 ];
 
 // ─── Advanced ICU Scores ──────────────────────────────────────────────────────
@@ -239,21 +244,21 @@ const FOUR_RESP = [
   {label:"0 — Breathes at ventilator rate or apnea",value:0},
 ];
 function sipaThreshold(ageMonths: number) {
-  // Acker et al., J Pediatr Surg 2015 — SIPA sirf 4-16 saal (blunt trauma) ke liye validated he.
+  // Acker et al., J Pediatr Surg 2015 — SIPA validated only for ages 4-16 yr (blunt trauma).
   if (ageMonths < 48 || ageMonths >= 204) return null;
   if (ageMonths < 84) return 1.22;
   if (ageMonths < 156) return 1.0;
   return 0.9;
 }
 const WAT1_PAST12 = [
-  {label:"Loose/watery stools",points:1},{label:"Vomiting / retching / gagging",points:1},{label:"Temperature > 37.8°C",points:1},
+  {label:"Loose/watery stools (past 12 hr)",points:1},{label:"Vomiting / retching / gagging (past 12 hr)",points:1},{label:"Temperature > 37.8°C for the majority of the previous 12 hr",points:1},
 ];
 const WAT1_OBS2MIN = [
-  {label:"State: Awake and distressed",points:1},{label:"Tremor",points:1},{label:"Sweating",points:1},
+  {label:"State: Awake and distressed",points:1},{label:"Tremor — moderate/severe",points:1},{label:"Sweating",points:1},
   {label:"Uncoordinated or repetitive movements",points:1},{label:"Yawning or sneezing > 1 time",points:1},
 ];
 const WAT1_STIMULUS = [
-  {label:"Startle to touch",points:1},{label:"Muscle tone increased",points:1},
+  {label:"Startle to touch — moderate/severe",points:1},{label:"Muscle tone increased",points:1},
 ];
 const WAT1_CALM_TIME = [
   {label:"< 2 min",points:0},{label:"2 – 5 min",points:1},{label:"> 5 min",points:2},
@@ -269,7 +274,7 @@ const FLACC_ITEMS: {name:string;options:string[]}[] = [
   {name:"Cry",options:["No cry (awake or asleep)","Moans or whimpers; occasional complaint","Crying steadily, screams or sobs, frequent complaints"]},
   {name:"Consolability",options:["Content, relaxed","Reassured by occasional touching, hugging or being talked to, distractible","Difficult to console or comfort"]},
 ];
-// COMFORT-B — Ista et al., Intensive Care Med 2005. Six items scored 1–5 after a
+// COMFORT-B — Ista et al., Pediatr Crit Care Med 2005 (audit S-9 citation fix). Six items scored 1–5 after a
 // 2-minute observation; total 6–30. Only ONE of Respiratory response / Crying is scored.
 const COMFORTB_FIXED: {name:string;options:string[]}[] = [
   {name:"Alertness",options:["Deeply asleep","Lightly asleep","Drowsy","Fully awake and alert","Hyperalert"]},
@@ -456,7 +461,7 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   // ── Ventilator & ABG Management ────────────────────────────────────────────
   "ventilator":{title:"Ventilator & ABG Management",icon:"wind",color:"#2563EB",subtitle:"PALICC 2023 · Harriet Lane · Hamilton C3"},
   "lab-scan":{title:"Lab Scan — Report Reader",icon:"file-text",color:"#0891B2",subtitle:"Photo or typed values · confirm → flags · history · calcs · X-Ray + ECG"},
-  "ai-assistant":{title:"PeadsCal Assistant — AI Chat",icon:"message-circle",color:"#7C3AED",subtitle:"Grounded answers · all app data · dose verify · gap list"},
+  "ai-assistant":{title:"PeadsCal Assistant",icon:"message-circle",color:"#7C3AED",subtitle:"App data answers · dose verify · gap list"},
   "dose-chart":{title:"Patient Dose Chart",icon:"file-text",color:"#0D9488",subtitle:"One patient · emergency drugs + infusions · share/print"},
   "quiz":{title:"Quiz Mode",icon:"help-circle",color:"#7C3AED",subtitle:"MCQs built from the formulary · offline practice"},
   "syringe-timer":{title:"Syringe Timer",icon:"clock",color:"#0891B2",subtitle:"How long the syringe will last — in-app estimate"},
@@ -474,7 +479,7 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   "humpty-dumpty":{title:"Humpty Dumpty — Falls Risk",icon:"alert-triangle",color:"#65A30D",subtitle:"Score 7–23 · ≥12 high risk · Falls prevention (AOP.02.00)"},
   // ── PCICU / Cardiac Surgery batch ──────────────────────────────────────────
   pcicu:{title:"PCICU · Cardiac Surgery",icon:"heart",color:"#E53E3E",subtitle:"Post-op cardiac hub · ICU Cardiac Information Folder"},
-  "lesion-pathways":{title:"Lesion Post-Op Pathways",icon:"heart",color:"#E53E3E",subtitle:"18 operations · SpO2 targets · ICU Cardiac Information Folder"},
+  "lesion-pathways":{title:"Lesion Post-Op Pathways",icon:"heart",color:"#E53E3E",subtitle:`${LESIONS.length} operations · SpO2 targets · ICU Cardiac Information Folder`},
   handover:{title:"STICH Handover",icon:"repeat",color:"#0D9488",subtitle:"Theatre → ICU handover · S.T.I.C.H. protocol"},
   jet:{title:"JET Protocol",icon:"activity",color:"#DC2626",subtitle:"Junctional ectopic tachycardia · post-op"},
   lcos:{title:"Low Cardiac Output (LCOS)",icon:"trending-down",color:"#EA580C",subtitle:"CO = HR × SV · recognise & first steps"},
@@ -534,11 +539,11 @@ function Chip({label,color,selected,onPress,isDark}:{label:string;color:string;s
 
 function ScenarioFluidPanel({scenario,kCl,isDark,textMuted,textPrimary}:{scenario:string;kCl:boolean;isDark:boolean;textMuted:string;textPrimary:string}) {
   const data:Record<string,{fluid:string;alert:string;alertColor:string;bg:string;border:string}> = {
-    neonatal:{fluid:"D10W or D10 0.2% NaCl",alert:"Monitor blood glucose periodically.",alertColor:"#7C3AED",bg:isDark?"#1A0A2E":"#F3E8FF",border:isDark?"#7C3AED":"#D8B4FE"},
-    maintenance:{fluid:`D5 0.45% NaCl or D5 0.9% NaCl${kCl?" + 20 mEq/L KCl":""}`,alert:"",alertColor:"#14B8A6",bg:isDark?"#041B16":"#EFF6FF",border:isDark?"#14B8A6":"#BFDBFE"},
-    dehydration:{fluid:`D5 0.45% NaCl or D5 0.9% NaCl${kCl?" + 20 mEq/L KCl":""}`,alert:"",alertColor:"#14B8A6",bg:isDark?"#041B16":"#EFF6FF",border:isDark?"#14B8A6":"#BFDBFE"},
-    resuscitation:{fluid:"0.9% NaCl or Ringer's Lactate (10–20 mL/kg bolus)",alert:"Caution: Check Serum Calcium if massive transfusion or blood products are running with RL.",alertColor:"#DC2626",bg:isDark?"#450A0A":"#FEE2E2",border:isDark?"#DC2626":"#FCA5A5"},
-    dka:{fluid:"0.9% NaCl",alert:"Avoid Dextrose initially.",alertColor:"#DC2626",bg:isDark?"#450A0A":"#FEE2E2",border:isDark?"#DC2626":"#FCA5A5"},
+    neonatal:{fluid:"Day-of-life / birth-weight based (HL Table 18.3 below) — Holliday-Segar is NOT suitable <14 days. Hypotonic fluid only <28 days per HL/AAP.",alert:"Monitor blood glucose; GIR term ≈3–5, preterm ≈5–6 mg/kg/min (HL Ch.18).",alertColor:"#7C3AED",bg:isDark?"#1A0A2E":"#F3E8FF",border:isDark?"#7C3AED":"#D8B4FE"},
+    maintenance:{fluid:`Isotonic maintenance: D5 0.9% NaCl (or isotonic balanced fluid with dextrose)${kCl?" + 20 mEq/L KCl":" — add 20 mEq/L KCl once urine output established"}`,alert:"AAP 2018 / HL Ch.11: isotonic maintenance for 28 days–18 yr. D5 0.45% NaCl is NOT a co-equal option (hyponatraemia risk); exceptions need specialist input. No KCl until urine output established / if hyperkalaemia or anuric renal failure.",alertColor:"#14B8A6",bg:isDark?"#041B16":"#EFF6FF",border:isDark?"#14B8A6":"#BFDBFE"},
+    dehydration:{fluid:`Isotonic fluid (0.9% NaCl / balanced crystalloid; add dextrose per protocol)${kCl?" + 20 mEq/L KCl once urine output established":""}`,alert:"Replace deficit over ~24 hr (half remaining deficit in first 8 hr incl. bolus, half over next 16 hr) + maintenance + ongoing losses (HL Table 11.7). Sodium-specific plans for dysnatraemia — check Na and correct at safe rates.",alertColor:"#14B8A6",bg:isDark?"#041B16":"#EFF6FF",border:isDark?"#14B8A6":"#BFDBFE"},
+    resuscitation:{fluid:"0.9% NaCl or Ringer's Lactate (10–20 mL/kg bolus)",alert:"Reassess after each bolus. Caution: check serum calcium if massive transfusion / blood products run with RL.",alertColor:"#DC2626",bg:isDark?"#450A0A":"#FEE2E2",border:isDark?"#DC2626":"#FCA5A5"},
+    dka:{fluid:"DKA (HL eFig 10.1 summary — full protocol, not this panel): 10–20 mL/kg NS over 1 hr, then maintenance + deficit over 48 hr (typically ~1.5× maintenance), two-bag system",alert:"Insulin 0.1 unit/kg/hr (consider 0.05 if <2 yr); hold K until voiding and K<5.5, then K acetate/phosphate per protocol; hourly glucose, 2-hourly gases/electrolytes; watch for cerebral oedema. Follow the full local/HL DKA protocol.",alertColor:"#DC2626",bg:isDark?"#450A0A":"#FEE2E2",border:isDark?"#DC2626":"#FCA5A5"},
   };
   const d=data[scenario]||data.maintenance;
   return (
@@ -559,7 +564,7 @@ function ScenarioFluidPanel({scenario,kCl,isDark,textMuted,textPrimary}:{scenari
 export default function ToolDetailScreen() {
   const { id, lesion } = useLocalSearchParams<{ id: string; lesion?: string }>();
   const { isDark } = useTheme();
-  const { weight } = useWeight();
+  const { weight, weightConfirmed, age: ctxAge, ageConfirmed: ctxAgeConfirmed } = useWeight();
   const { isFav, toggleFav } = useFavorites();
   const { textScale } = usePreferences();
   activeTextScale = textScale;
@@ -574,101 +579,260 @@ export default function ToolDetailScreen() {
   const meta = TOOL_META[id ?? ""] ?? { title:"Tool", icon:"tool", color:C.tint, subtitle:"" };
 
   // ── Growth state ──────────────────────────────────────────────────────────
-  const [growthSex, setGrowthSex] = useState<"M"|"F">("M");
+  const [growthSex, setGrowthSex] = useState<"M"|"F"|null>(null); // never pre-selected
   // ── Dose Double-Check (Point 3) ──
   const [dcQuery, setDcQuery] = useState("");
   const [dcDrugId, setDcDrugId] = useState<string>("");
   const [dcDoseIdx, setDcDoseIdx] = useState(0);
   const [dcAmount, setDcAmount] = useState("");
   const [dcUnit, setDcUnit] = useState("mg");
+  const [dcAgeMonths, setDcAgeMonths] = useState("");
+  const [dcDosesPerDay, setDcDosesPerDay] = useState("");
+  const [dcRoute, setDcRoute] = useState("");
+  const [dcCumulative, setDcCumulative] = useState("");
   const [growthAge, setGrowthAge] = useState("");
   const [growthAgeUnit, setGrowthAgeUnit] = useState<"months"|"years">("months");
-  const [growthWeight, setGrowthWeight] = useState(weight>0?weight.toString():"");
+  const [growthWeight, setGrowthWeight] = useState(weightConfirmed?weight.toString():"");
+  useSyncedWeightText(setGrowthWeight); // follow patient changes; clear on unconfirm (M1)
   const [growthEdema, setGrowthEdema] = useState(false);
+  const [growthMuac, setGrowthMuac] = useState("");
   type GrowthEntry = {id:string;date:string;ageMonths:number;weight:number;zscore:number;band:number;sex:"M"|"F"};
   const [growthEntries, setGrowthEntries] = useState<GrowthEntry[]>([]);
-  const growthAgeMonths = growthAgeUnit==="years" ? (parseFloat(growthAge)||0)*12 : parseFloat(growthAge)||0;
-  const growthWeightNum = parseFloat(growthWeight)||0;
+  const growthAgeMonths = growthAgeUnit==="years" ? (strictNumber(growthAge)||0)*12 : strictNumber(growthAge)||0;
+  const growthWeightNum = strictNumber(growthWeight)||0;
+  const growthAgeValid = growthAgeMonths>0 && growthAgeMonths<=216; // WHO table ends at 216 mo — a 25-yr-old must not get a centile vs the 216-mo anchor
   const growthTable = growthSex==="M" ? WHO_W_BOYS : WHO_W_GIRLS;
-  const growthRefs = growthAgeMonths>0 ? findNearestAge(growthAgeMonths,growthTable) : null;
-  const growthResult = growthRefs&&growthWeightNum>0 ? estimatePercentile(growthWeightNum,growthRefs) : null;
+  // Interpolated between anchor rows, anchors labelled (reaudit-
+  // loop4-2 M3) — never nearest-anchor scored as the entered age.
+  const growthInterp = growthSex!==null&&growthAgeValid ? interpolateAnchorRefs(growthAgeMonths,growthTable) : null;
+  const growthRefs = growthInterp?.refs ?? null;
+  const growthWtPlausible = isPlausibleWeightKg(growthWeightNum);
+  const growthResult = growthRefs&&growthWtPlausible ? estimatePercentile(growthWeightNum,growthRefs) : null;
+  const growthNutrition = nutritionClass({ muacMm: growthMuac ? strictNumber(growthMuac) : undefined, ageMonths: growthAgeMonths > 0 ? growthAgeMonths : undefined, bilateralOedema: growthEdema });
+  // MUAC entered but unusable (reaudit-loop5-2 M5): cm entry (11.5),
+  // age blank, or age outside 6-59 mo rendered NOTHING — silent like
+  // "assessed, not malnourished" beside a green weight-for-age.
+  const growthMuacWarning = growthMuac.trim() === "" ? null
+    : !inPlausibleRange(strictNumber(growthMuac), 50, 300)
+      ? `MUAC "${growthMuac.trim()}" is not a plausible MUAC in mm (50–300) — 11.5 is cm; enter mm (e.g. 115). SAM/MAM was NOT assessed from this entry.`
+      : !(growthAgeMonths >= 6 && growthAgeMonths <= 59)
+        ? `MUAC entered but age ${growthAge.trim() === "" ? "is blank" : `(${Math.round(growthAgeMonths)} mo) is outside 6–59 months`} — MUAC SAM/MAM criteria apply only at 6–59 mo. SAM/MAM was NOT assessed; this is not a "not malnourished" result.`
+        : null;
   const lastEntry = growthEntries.length>0 ? growthEntries[growthEntries.length-1] : null;
-  const fttAlert = !!(lastEntry&&growthResult&&lastEntry.sex===growthSex&&(lastEntry.band-growthResult.band)>=1);
-  const zTrend = lastEntry&&growthResult ? growthResult.zscore-lastEntry.zscore : null;
+  // Saved entries are not patient-bound (persisted-chart census):
+  // trend/FTT vs the last saved entry could compare two different
+  // children. Require explicit same-child confirmation (default off
+  // every mount) + same sex + chronological age before any trend.
+  const [growthSameChild,setGrowthSameChild] = useState(false);
+  const growthTrendOk = growthSameChild&&!!lastEntry&&lastEntry.sex===growthSex&&lastEntry.ageMonths<=growthAgeMonths;
+  const fttAlert = !!(growthTrendOk&&growthResult&&(lastEntry!.band-growthResult.band)>=1);
+  const zTrend = growthTrendOk&&growthResult ? growthResult.zscore-lastEntry!.zscore : null;
 
+  const growthClearedBeforeLoadRef = useRef(false);
+  // Save-before-load (loop12-2 m2): persisting the launch-window
+  // list alone overwrote stored entries depending on read/write
+  // order. Persist is deferred until the load merge lands.
+  const growthLoadedRef = useRef(false);
+  const growthDirtyBeforeLoadRef = useRef(false);
+  // Read-failure guard (loop15-2 M-B): ordinary persists after a
+  // failed read suppress + retry-merge until the stored entries
+  // are actually read — suppression never expires after one
+  // write. Explicit clear wins whole.
+  const growthPersistSuppressRef = useRef(false);
+  const growthRetryInFlightRef = useRef(false);
+  const growthEntriesRef = useRef<GrowthEntry[]>([]);
+  const parseGrowthStored = (raw:string|null):GrowthEntry[] => {
+    if (!raw) return [];
+    try{ const arr=JSON.parse(raw); if(Array.isArray(arr)) return arr.filter((e:any)=>e&&typeof e.date==="string"&&Number.isFinite(e.ageMonths)&&e.ageMonths>=0&&e.ageMonths<=216&&isPlausibleWeightKg(e.weight)&&Number.isFinite(e.zscore)&&Math.abs(e.zscore)<=6&&Number.isFinite(e.band)&&(e.sex==="M"||e.sex==="F")); }catch{}
+    return [];
+  };
+  // Retry-merge (M-B): stored entries union with session saves
+  // (by id); failure keeps suppression for the next save.
+  const retryGrowthRead = () => {
+    if (!growthPersistSuppressRef.current || growthRetryInFlightRef.current) return;
+    growthRetryInFlightRef.current = true;
+    AsyncStorage.getItem("growth_entries_v1").then(raw=>{
+      if (!growthPersistSuppressRef.current || growthClearedBeforeLoadRef.current) return; // clear won
+      const stored = parseGrowthStored(raw);
+      const merged = [...stored.filter((e:any)=>!growthEntriesRef.current.some(x=>x.id===e.id)),...growthEntriesRef.current].slice(-8);
+      growthPersistSuppressRef.current = false;
+      growthEntriesRef.current = merged;
+      setGrowthEntries(merged);
+      AsyncStorage.setItem("growth_entries_v1",JSON.stringify(merged)).catch(()=>{});
+    }).catch(()=>{ /* still unread: keep suppressing */ })
+      .finally(()=>{ growthRetryInFlightRef.current = false; });
+  };
   useEffect(()=>{
     AsyncStorage.getItem("growth_entries_v1").then(raw=>{
-      if (raw) { try{setGrowthEntries(JSON.parse(raw));}catch{} }
+      let merged = growthEntriesRef.current;
+      if (raw && !growthClearedBeforeLoadRef.current) { const stored=parseGrowthStored(raw);
+        // Load merge (census): an entry saved in the launch window
+        // is kept, never overwritten by the stored list.
+        merged = growthEntriesRef.current.length?[...stored.filter((e:any)=>!growthEntriesRef.current.some(x=>x.id===e.id)),...growthEntriesRef.current].slice(-8):stored; }
+      growthEntriesRef.current = merged;
+      setGrowthEntries(merged);
+      growthLoadedRef.current = true;
+      // Clear-then-save before load (loop13-2 m1): merged already
+      // excludes the cleared stored list, so a dirty save after
+      // the clear must persist — the old !cleared condition left
+      // the new entry in state only, lost on next launch.
+      if (growthDirtyBeforeLoadRef.current)
+        AsyncStorage.setItem("growth_entries_v1",JSON.stringify(merged)).catch(()=>{});
+    }).catch(()=>{
+      growthLoadedRef.current = true;
+      // Failed read (M-B): persisting the save-only list would
+      // erase unread stored entries. Only clear-then-save (stored
+      // already removed by the explicit clear) persists here;
+      // otherwise suppression stands + retry-merge is attempted,
+      // however many saves happen before a read succeeds.
+      if (growthClearedBeforeLoadRef.current) {
+        if (growthDirtyBeforeLoadRef.current)
+          AsyncStorage.setItem("growth_entries_v1",JSON.stringify(growthEntriesRef.current)).catch(()=>{});
+      } else {
+        growthPersistSuppressRef.current = true;
+        if (growthDirtyBeforeLoadRef.current) { growthDirtyBeforeLoadRef.current = false; retryGrowthRead(); }
+      }
     });
   },[]);
 
   const saveGrowthEntry = async () => {
-    if (!growthResult||growthWeightNum<=0||growthAgeMonths<=0) return;
-    const entry:GrowthEntry = {id:Date.now().toString(),date:new Date().toLocaleDateString("en-GB"),ageMonths:Math.round(growthAgeMonths),weight:growthWeightNum,zscore:growthResult.zscore,band:growthResult.band,sex:growthSex};
-    const updated=[...growthEntries,entry].slice(-8);
+    if (!growthResult||growthSex===null||growthWeightNum<=0||!growthAgeValid) return;
+    const entry:GrowthEntry = {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),date:new Date().toLocaleDateString("en-GB"),ageMonths:Math.round(growthAgeMonths),weight:growthWeightNum,zscore:growthResult.zscore,band:growthResult.band,sex:growthSex};
+    const updated=[...growthEntriesRef.current,entry].slice(-8);
+    growthEntriesRef.current = updated;
     setGrowthEntries(updated);
+    if (!growthLoadedRef.current) { growthDirtyBeforeLoadRef.current = true; return; }
+    if (growthPersistSuppressRef.current && !growthClearedBeforeLoadRef.current) {
+      retryGrowthRead(); // M-B: suppress + retry-merge, never expire after one save
+      return;
+    }
     await AsyncStorage.setItem("growth_entries_v1",JSON.stringify(updated));
   };
   const clearGrowthEntries = async () => {
+    growthClearedBeforeLoadRef.current = true; // clear-before-load never resurrects
+    growthPersistSuppressRef.current = false; // explicit clear wins (M-B)
+    growthEntriesRef.current = [];
     setGrowthEntries([]);
     await AsyncStorage.removeItem("growth_entries_v1");
   };
 
   // ── VIS state ────────────────────────────────────────────────────────────
   const [vis, setVis] = useState({dopa:"",dobu:"",epi:"",mil:"",vaso:"",norepi:""});
-  const visScore = calcVIS(vis);
-  const visResult = visInterpret(visScore);
+  const visNum = (s: string) => (s.trim() === "" ? undefined : strictNumber(s));
+  const visScoreValue = calcVisScore({ dopamine: visNum(vis.dopa), dobutamine: visNum(vis.dobu), epinephrine: visNum(vis.epi), milrinone: visNum(vis.mil), vasopressinUnitsKgHr: visNum(vis.vaso), norepinephrine: visNum(vis.norepi) });
+  const visResult = visScoreValue === null
+    ? { label: "Invalid/implausible input — check doses (negative or decimal/unit slip); no VIS calculated", color: "#DC2626" }
+    : visScoreValue === 0
+      ? { label: "No vasoactive support entered", color: "#16A34A" }
+      : visScoreValue >= 20
+        ? { label: "≥20 — 'high' maximum VIS in the first-24-hr post infant cardiac surgery derivation context", color: "#EA580C" }
+        : { label: "Below 20 (derivation-context threshold — see note)", color: "#D97706" };
 
   // ── Fluids state ──────────────────────────────────────────────────────────
-  const [fluidWt,setFluidWt] = useState(weight>0?weight.toString():"");
-  const [dehydPct,setDehydPct] = useState<5|10|15>(5);
+  const [fluidWt,setFluidWt] = useState(weightConfirmed?weight.toString():"");
+  useSyncedWeightText(setFluidWt); // follow patient changes; clear on unconfirm (M1)
+  const [dehydPct,setDehydPct] = useState<5|10|15|null>(null); // severity is assessed, never pre-selected
   const [maintTarget,setMaintTarget] = useState<100|75|66|50>(100);
   const [scenario,setScenario] = useState<"maintenance"|"neonatal"|"dehydration"|"resuscitation"|"dka">("maintenance");
   const [kClToggle,setKClToggle] = useState(false);
-  const fluidWtNum = Math.min(parseFloat(fluidWt)||0,100);
-  const rawMaint = fluidWtNum>0 ? hollidaySegar(fluidWtNum) : null;
+  const [urineEstablished,setUrineEstablished] = useState(false);
+  const [kclBlockedMsg,setKclBlockedMsg] = useState(false);
+  const [bolusGiven,setBolusGiven] = useState("");
+  const [neoDay,setNeoDay] = useState("");
+  const [neoBirthWt,setNeoBirthWt] = useState("");
+  const fluidWtRaw = strictNumber(fluidWt)||0;
+  const fluidWtNum = fluidWtRaw; // never silently cap (audit C-6)
+  // Absurd weight blocks (reaudit-loop4-2 M5 sweep): 1000 kg printed a
+  // huge maintenance rate with only a warning. 100-150 still warns
+  // below; outside 0.5-150 no volumes are calculated.
+  const fluidWtPlausible = isPlausibleWeightKg(fluidWtNum);
+  const rawMaint = fluidWtPlausible ? hollidaySegar(fluidWtNum) : null;
   const multiplier = maintTarget/100;
-  const maintenance = rawMaint ? {daily:Math.round(rawMaint.daily*multiplier),hourly:+(rawMaint.hourly*multiplier).toFixed(1)} : null;
-  const deficit = fluidWtNum>0 ? Math.round((dehydPct/100)*fluidWtNum*1000) : 0;
-  const total48h = maintenance ? Math.round(maintenance.daily+deficit/2) : 0;
+  const maintenance = rawMaint ? {daily:Math.round(rawMaint.daily*multiplier),hourly:+(rawMaint.hourly*multiplier).toFixed(1),hourly421:+(rawMaint.hourly421*multiplier).toFixed(1)} : null;
+  const deficit = fluidWtPlausible&&dehydPct!==null ? Math.round((dehydPct/100)*fluidWtNum*1000) : 0;
+  const bolusNum = Math.max(0,strictNumber(bolusGiven)||0);
+  const remainingDeficit = Math.max(0,deficit-bolusNum);
+  const deficitFirst8Rate = maintenance ? +((remainingDeficit/2)/8+maintenance.hourly).toFixed(1) : 0;
+  const deficitNext16Rate = maintenance ? +((remainingDeficit/2)/16+maintenance.hourly).toFixed(1) : 0;
+  const neoDayNum = strictNumber(neoDay)||0, neoBirthWtNum = strictNumber(neoBirthWt)||0;
+  // Absolute mL/day only from a VALIDATED weight cross-checked against
+  // birthweight (reaudit-loop5-2 M2): birthweight 1200 g + fluid
+  // weight 100 kg printed 14,000 mL/day; 1000 kg printed 140,000.
+  // Current weight must be plausible AND within 0.7x-1.6x birthweight
+  // (neonatal loss/gain over 28 days); otherwise per-kg range only.
+  const neoWtKg = fluidWtNum;
+  const neoBirthKg = neoBirthWtNum / 1000;
+  const neoWtConsistent = fluidWtPlausible && neoBirthKg > 0 && neoWtKg >= neoBirthKg * 0.7 && neoWtKg <= neoBirthKg * 1.6;
+  const neoEnteredInvalid = (neoDay.trim() !== "" && !inPlausibleRange(neoDayNum, 1, 28))
+    || (neoBirthWt.trim() !== "" && !inPlausibleRange(neoBirthWtNum, 300, 6000));
+  const neoRange = inPlausibleRange(neoDayNum,1,28)&&inPlausibleRange(neoBirthWtNum,300,6000) ? (()=>{ const bands=[[100,140,120,160,140,200,140,160],[100,120,100,140,130,180,140,160],[80,100,100,120,120,160,150,150],[60,80,80,120,120,160,150,150]]; const b=neoBirthWtNum<750?0:neoBirthWtNum<=1000?1:neoBirthWtNum<=1500?2:3; const c=neoDayNum<=1?0:neoDayNum<=2?2:neoDayNum<=6?4:6; return {lo:bands[b][c],hi:bands[b][c+1]}; })() : null;
 
   // ── GCS state ─────────────────────────────────────────────────────────────
-  const [eye,setEye] = useState(4);
-  const [verbal,setVerbal] = useState(5);
-  const [motor,setMotor] = useState(6);
-  const gcsTotal = eye+verbal+motor;
-  const gcsResult = gcsInterpret(gcsTotal);
+  const [gcsMode,setGcsMode] = useState<"child"|"infant"|null>(null); // scale never assumed (age-default census; screen text already promised this)
+  const [eye,setEye] = useState<number|null>(null);
+  const [verbal,setVerbal] = useState<number|null>(null);
+  const [motor,setMotor] = useState<number|null>(null);
+  const gcsTotal = gcsMode!==null&&eye!==null&&verbal!==null&&motor!==null ? eye+verbal+motor : null;
+  const gcsResult = gcsTotal!==null ? gcsInterpret(gcsTotal) : null;
 
   // ── Advanced scores state ─────────────────────────────────────────────────
   const [scoreTab,setScoreTab] = useState<"four"|"osi"|"sipa"|"wat1">("four");
-  const [fourEye,setFourEye] = useState(4);
-  const [fourMotor,setFourMotor] = useState(4);
-  const [fourBrainstem,setFourBrainstem] = useState(4);
-  const [fourResp,setFourResp] = useState(4);
-  const fourTotal = fourEye+fourMotor+fourBrainstem+fourResp;
-  const fourInterpret = fourTotal>=13?{label:"Awake / Coma recovery",color:"#16A34A"}:fourTotal>=7?{label:"Coma — moderate brainstem involvement",color:"#D97706"}:{label:"Coma — severe brainstem involvement",color:"#DC2626"};
+  const [fourEye,setFourEye] = useState<number|null>(null);
+  const [fourMotor,setFourMotor] = useState<number|null>(null);
+  const [fourBrainstem,setFourBrainstem] = useState<number|null>(null);
+  const [fourResp,setFourResp] = useState<number|null>(null);
+  const fourTotal = fourEye!==null&&fourMotor!==null&&fourBrainstem!==null&&fourResp!==null ? fourEye+fourMotor+fourBrainstem+fourResp : null;
+  // No validated paediatric FOUR interpretation bands — the old >=13/7-12/<=6
+  // bands were removed as unsourced (audit S-8). Report the total only.
+  const fourInterpret = {label:"Total only — no validated paediatric FOUR bands; adult-derived score, interpret with neurology/ICU team",color:"#0D9488"};
   const [osiMap,setOsiMap] = useState(""); const [osiFio2,setOsiFio2] = useState(""); const [osiSpo2,setOsiSpo2] = useState("");
-  const osiVal = osiMap&&osiFio2&&osiSpo2 ? +((parseFloat(osiMap)||0)*(parseFloat(osiFio2)||0)/(parseFloat(osiSpo2)||1)).toFixed(2) : null;
-  const osiInterp = osiVal===null?null:osiVal>=12.4?{label:"Severe ARDS (OSI ≥ 12.4)",color:"#DC2626"}:osiVal>=7.5?{label:"Moderate ARDS (OSI 7.5–12.3)",color:"#D97706"}:osiVal>=5?{label:"Mild ARDS (OSI 5.0–7.4)",color:"#F59E0B"}:{label:"Normal (OSI < 5)",color:"#16A34A"};
+  const osiFio2Raw = strictNumber(osiFio2)||0;
+  const osiFio2Pct = osiFio2Raw>0&&osiFio2Raw<=1 ? osiFio2Raw*100 : osiFio2Raw; // fraction guard
+  // Plausibility gate (reaudit-loop4-2 m2): MAP 0/-10, FiO2 200,
+  // SpO2 200 computed OSI numbers. MAP 10-150, FiO2 21-100%, SpO2
+  // 50-100% (OSI needs SpO2 <=97% to be meaningful — above that the
+  // saturation curve is flat; PALICC OSI uses SpO2 <=97%).
+  const osiMapNum = strictNumber(osiMap), osiSpo2Num = strictNumber(osiSpo2);
+  const osiPlausible = inPlausibleRange(osiMapNum,10,150)&&inPlausibleRange(osiFio2Pct,21,100)&&inPlausibleRange(osiSpo2Num,50,97);
+  const osiEntered = osiMap.trim()!==""||osiFio2.trim()!==""||osiSpo2.trim()!=="";
+  const osiVal = osiPlausible ? +(osiMapNum*osiFio2Pct/osiSpo2Num).toFixed(2) : null;
+  const osiInterp = osiVal===null?null:osiVal>=12?{label:"OSI ≥12 — PALICC-2 severe PARDS range (assess at ≥4 hr, with OI/OSI criteria in full)",color:"#DC2626"}:{label:"Below the PALICC-2 severe OSI threshold (≥12) — no mild/moderate OSI band is asserted here",color:"#D97706"};
   const [sipaAge,setSipaAge] = useState(""); const [sipaAgeUnit,setSipaAgeUnit] = useState<"months"|"years">("years");
   const [sipaHR,setSipaHR] = useState(""); const [sipaSBP,setSipaSBP] = useState("");
-  const sipaAgeMonths = sipaAgeUnit==="years"?(parseFloat(sipaAge)||0)*12:parseFloat(sipaAge)||0;
-  const sipaHrNum=parseFloat(sipaHR)||0, sipaSbpNum=parseFloat(sipaSBP)||0;
-  const sipaSi = sipaSbpNum>0 ? +(sipaHrNum/sipaSbpNum).toFixed(2) : null;
+  const sipaAgeMonths = sipaAgeUnit==="years"?(strictNumber(sipaAge)||0)*12:strictNumber(sipaAge)||0;
+  const sipaHrNum=strictNumber(sipaHR)||0, sipaSbpNum=strictNumber(sipaSBP)||0;
+  // HR is REQUIRED and plausible (reaudit-loop4-2 W2): blank/0 HR
+  // printed SIPA 0.00 green "within normal limits". HR 30-250,
+  // SBP 40-260 (same BP plausibility as bpClass13Plus).
+  const sipaInputsPlausible = inPlausibleRange(sipaHrNum,30,250)&&inPlausibleRange(sipaSbpNum,40,260);
+  // Compare UNROUNDED (loop12-2 m1): true 1.224 rounds to 1.22 and
+  // read "below" a 1.22 threshold. Display rounds to 3 dp.
+  const sipaSiRaw = sipaInputsPlausible ? sipaHrNum/sipaSbpNum : null;
+  const sipaSi = sipaSiRaw!==null ? +sipaSiRaw.toFixed(2) : null;
   const sipaThresholdVal = sipaAgeMonths>0 ? sipaThreshold(sipaAgeMonths) : null;
-  const sipaAlert = sipaSi!==null&&sipaThresholdVal!==null&&sipaSi>sipaThresholdVal;
-  const [wat1Past12,setWat1Past12] = useState<boolean[]>(WAT1_PAST12.map(()=>false));
-  const [wat1Obs2,setWat1Obs2] = useState<boolean[]>(WAT1_OBS2MIN.map(()=>false));
-  const [wat1Stim,setWat1Stim] = useState<boolean[]>(WAT1_STIMULUS.map(()=>false));
-  const [wat1CalmTime,setWat1CalmTime] = useState(0);
-  const wat1Score = wat1Past12.filter(Boolean).length+wat1Obs2.filter(Boolean).length+wat1Stim.filter(Boolean).length+wat1CalmTime;
-  const wat1Interpret = wat1Score<=2?{label:"Minimal / No Withdrawal",color:"#16A34A"}:{label:"Significant Withdrawal — Intervention may be needed",color:"#FF4C60"};
+  const sipaAlert = sipaSiRaw!==null&&sipaThresholdVal!==null&&sipaSiRaw>sipaThresholdVal;
+  // Extreme-vitals override (reaudit-loop6-2 M5): HR 30/SBP 260 and
+  // HR 250/SBP 260 printed green "within normal limits" on ratio
+  // alone. Abnormal vitals force amber/red whatever the ratio.
+  const sipaExtreme = sipaInputsPlausible ? sipaExtremeVitals(sipaHrNum,sipaSbpNum,sipaAgeMonths/12) : null;
+  // WAT-1 items start UNASSESSED (null) — starting at 0 printed
+  // "Minimal / No Withdrawal" before anything was assessed.
+  const [wat1Past12,setWat1Past12] = useState<(boolean|null)[]>(WAT1_PAST12.map(()=>null));
+  const [wat1Obs2,setWat1Obs2] = useState<(boolean|null)[]>(WAT1_OBS2MIN.map(()=>null));
+  const [wat1Stim,setWat1Stim] = useState<(boolean|null)[]>(WAT1_STIMULUS.map(()=>null));
+  const [wat1CalmTime,setWat1CalmTime] = useState<number|null>(null);
+  const wat1Complete = wat1CalmTime!==null && [...wat1Past12,...wat1Obs2,...wat1Stim].every(v=>v!==null);
+  const wat1Score = wat1Complete ? wat1Past12.filter(Boolean).length+wat1Obs2.filter(Boolean).length+wat1Stim.filter(Boolean).length+(wat1CalmTime??0) : null;
+  const wat1Interpret = wat1Score===null?{label:"Assess every item — no score yet",color:"#D97706"}:wat1Score<=2?{label:"Minimal / No Withdrawal",color:"#16A34A"}:{label:"Significant Withdrawal — Intervention may be needed",color:"#FF4C60"};
 
   // ── Renal state ───────────────────────────────────────────────────────────
   const [renalTab,setRenalTab] = useState<"renal"|"hepatic">("renal");
   const [crclCr,setCrclCr] = useState(""); const [crclHt,setCrclHt] = useState("");
-  const crclCrNum=parseFloat(crclCr)||0, crclHtNum=parseFloat(crclHt)||0;
-  const schwartz = crclCrNum>0&&crclHtNum>0 ? +(0.413*crclHtNum/crclCrNum).toFixed(1) : null;
+  const crclCrNum=strictNumber(crclCr)||0, crclHtNum=strictNumber(crclHt)||0;
+  // Plausibility (reaudit-loop4-2 M5): height 900 cm / Cr 0.01 gave
+  // eGFR 37,170 "G1" green. Height 30-210 cm, Cr 0.1-15 mg/dL.
+  const schwartzPlausible = inPlausibleRange(crclHtNum,30,210)&&inPlausibleRange(crclCrNum,0.1,15);
+  const schwartz = schwartzPlausible ? +(0.413*crclHtNum/crclCrNum).toFixed(1) : null;
 
   // ── Bundles state ─────────────────────────────────────────────────────────
   const [bundleTab,setBundleTab] = useState<"fasthug"|"vap"|"clabsi"|"cauti">("fasthug");
@@ -680,6 +844,128 @@ export default function ToolDetailScreen() {
   const vapPct=Math.round((vapChecked.filter(Boolean).length/VAP_BUNDLE_UPDATED.length)*100);
   const clabsiPct=Math.round((clabsiChecked.filter(Boolean).length/CLABSI_BUNDLE_UPDATED.length)*100);
   const cautiPct=Math.round((cautiChecked.filter(Boolean).length/CAUTI_BUNDLE.length)*100);
+  const [bundlesLoaded,setBundlesLoaded] = useState(false);
+  // Dirty indices (loop12-2 m2): untick/reset before load must not
+  // be OR-resurrected by the stored checklist landing over it.
+  const bundleDirtyRef = useRef<Record<string,Map<number,boolean>>>({fasthug:new Map(),vap:new Map(),clabsi:new Map(),cauti:new Map()});
+  // Net-zero pre-load toggle (loop13-2 m6 family): tick-then-untick
+  // of an index the user never saw stored must not delete the
+  // stored tick — only an explicit reset (or patient-change reset)
+  // forces false over stored. Tick-untick after a reset stays false.
+  const bundleResetRef = useRef<Set<string>>(new Set());
+  // Read-failure guard (loop15-2 M-B family): persists suppress +
+  // retry-merge until today's stored checklist is actually read;
+  // explicit reset of ALL bundles wins whole, a single-list reset
+  // wins for that list in the merge. Never expires after one write.
+  const bundlesLoadFailedRef = useRef(false);
+  const bundleReadFailedBaseRef = useRef<boolean[][]>([]);
+  const bundleExplicitResetRef = useRef<Set<string>>(new Set());
+  const bundleRetryInFlightRef = useRef(false);
+  const [bundlesStaleNotice,setBundlesStaleNotice] = useState(false);
+  const markBundleDirty = (list:string,idx:number,val:boolean)=>{
+    setBundlesStaleNotice(false); // m8: notice clears on first tick of the new day
+    if(bundlesLoaded) return;
+    if(val || bundleResetRef.current.has(list)) bundleDirtyRef.current[list].set(idx,val);
+    else bundleDirtyRef.current[list].delete(idx);
+  };
+  const markBundleReset = (list:string,len:number)=>{
+    setBundlesStaleNotice(false); // m8: notice clears on reset
+    bundleExplicitResetRef.current.add(list);
+    if(!bundlesLoaded){ bundleResetRef.current.add(list); for(let i=0;i<len;i++) bundleDirtyRef.current[list].set(i,false); }
+  };
+  // Date binding (loop14-2 M3): the checklist date is captured in
+  // state, not recomputed per render — a screen left mounted past
+  // midnight used to write yesterday's ticks under today's date
+  // on any re-render. The 60 s clock tick also re-derives the
+  // I/O chart's today-string so a bound chart's UOP verdict goes
+  // stale at midnight without waiting for an interaction
+  // (DrainTracker precedent).
+  const [bundleDateStr,setBundleDateStr] = useState(()=>new Date().toDateString());
+  const bundleDateRef = useRef(bundleDateStr);
+  const bundleChecksRef = useRef<boolean[][]>([]);
+  bundleChecksRef.current = [fasthugChecked,vapChecked,clabsiChecked,cautiChecked];
+  const [,setClockTick] = useState(0);
+  useEffect(()=>{
+    const t = setInterval(()=>{
+      setClockTick(n=>n+1);
+      const today = new Date().toDateString();
+      if (today === bundleDateRef.current) return;
+      // Midnight rollover while mounted: yesterday's ticks reset
+      // with a stale notice instead of reading as today's 100%.
+      const hadTicks = bundleChecksRef.current.some(list=>list.some(Boolean));
+      bundleDateRef.current = today;
+      setBundleDateStr(today);
+      bundleDirtyRef.current = {fasthug:new Map(),vap:new Map(),clabsi:new Map(),cauti:new Map()};
+      bundleResetRef.current = new Set();
+      bundleExplicitResetRef.current = new Set();
+      bundleReadFailedBaseRef.current = [];
+      setFasthugChecked(FASTHUG_BUNDLE.map(()=>false)); setVapChecked(VAP_BUNDLE_UPDATED.map(()=>false));
+      setClabsiChecked(CLABSI_BUNDLE_UPDATED.map(()=>false)); setCautiChecked(CAUTI_BUNDLE.map(()=>false));
+      if (hadTicks) setBundlesStaleNotice(true);
+    },60000);
+    return ()=>clearInterval(t);
+  },[]);
+  useEffect(()=>{
+    AsyncStorage.getItem("picu_bundles_v1").then(raw=>{
+      if(raw){ try{ const b=JSON.parse(raw);
+        // Date-bound (persisted-chart census): yesterday's checklist
+        // (or an undated legacy one) must not read as today's patient
+        // at 100%. Only today's dated checklist is restored.
+        // Fresh date at load-landing time: a load resolving after
+        // midnight must not restore yesterday's checklist (M3).
+        if(b.date!==new Date().toDateString()){ setBundlesStaleNotice(true); setBundlesLoaded(true); return; }
+        // Dirty-index merge (m2): launch-window ticks AND unticks
+        // win per index; untouched indices take the stored value.
+        const dirtyMerge=(list:string,stored:any[],len:number)=>(prev:boolean[])=>stored.length===len?prev.map((v,i)=>bundleDirtyRef.current[list].has(i)?bundleDirtyRef.current[list].get(i)!:Boolean(stored[i])):prev;
+        if(Array.isArray(b.fasthug)) setFasthugChecked(dirtyMerge("fasthug",b.fasthug,FASTHUG_BUNDLE.length));
+        if(Array.isArray(b.vap)) setVapChecked(dirtyMerge("vap",b.vap,VAP_BUNDLE_UPDATED.length));
+        if(Array.isArray(b.clabsi)) setClabsiChecked(dirtyMerge("clabsi",b.clabsi,CLABSI_BUNDLE_UPDATED.length));
+        if(Array.isArray(b.cauti)) setCautiChecked(dirtyMerge("cauti",b.cauti,CAUTI_BUNDLE.length));
+      }catch{} }
+      setBundlesLoaded(true);
+    }).catch(()=>{ bundlesLoadFailedRef.current = true; bundleReadFailedBaseRef.current = bundleChecksRef.current.map(l=>[...l]); setBundlesLoaded(true); });
+  },[]);
+  useEffect(()=>{
+    if(!bundlesLoaded) return;
+    // Failed read (M-B): persisting the blank/dirty-only state
+    // would erase the unread stored checklist, on the first AND
+    // every later ordinary write. Suppress + retry-merge (delta
+    // since the failure per index; explicit-reset lists take the
+    // visible blank) until today's stored checklist is read. A
+    // previous day's stored checklist is stale and does not
+    // merge; resetting ALL bundles wins whole immediately.
+    if(bundlesLoadFailedRef.current){
+      if(bundleExplicitResetRef.current.size>=4){ bundlesLoadFailedRef.current = false; }
+      else {
+        if(!bundleRetryInFlightRef.current){
+          bundleRetryInFlightRef.current = true;
+          AsyncStorage.getItem("picu_bundles_v1").then(raw=>{
+            if(!bundlesLoadFailedRef.current) return; // reset-all won meanwhile
+            let storedLists:any[]|null = null;
+            if(raw){ try{ const b=JSON.parse(raw);
+              if(b.date===bundleDateRef.current) storedLists=[b.fasthug,b.vap,b.clabsi,b.cauti];
+            }catch{} }
+            const names=["fasthug","vap","clabsi","cauti"];
+            const setters=[setFasthugChecked,setVapChecked,setClabsiChecked,setCautiChecked];
+            const cur=bundleChecksRef.current, base=bundleReadFailedBaseRef.current;
+            bundlesLoadFailedRef.current = false;
+            setters.forEach((setter,i)=>{
+              const stored=storedLists?.[i];
+              setter(cur[i].map((v,j)=>{
+                if(bundleExplicitResetRef.current.has(names[i])) return v;
+                if(base[i]?.[j] && !v) return false; // unticked since failure wins
+                const storedVal=Array.isArray(stored)&&stored.length===cur[i].length?Boolean(stored[j]):false;
+                return v || storedVal; // launch/post-failure ticks union with stored
+              }));
+            }); // persist effect re-runs and writes the merged checklist
+          }).catch(()=>{ /* still unread: keep suppressing, retry next toggle */ })
+            .finally(()=>{ bundleRetryInFlightRef.current = false; });
+        }
+        return;
+      }
+    }
+    AsyncStorage.setItem("picu_bundles_v1",JSON.stringify({date:bundleDateStr,fasthug:fasthugChecked,vap:vapChecked,clabsi:clabsiChecked,cauti:cautiChecked})).catch(()=>{});
+  },[bundlesLoaded,fasthugChecked,vapChecked,clabsiChecked,cautiChecked,bundleDateStr]);
 
   // ── APGAR state ───────────────────────────────────────────────────────────
   const [apgarA,setApgarA] = useState<number|null>(null);
@@ -687,7 +973,8 @@ export default function ToolDetailScreen() {
   const [apgarG,setApgarG] = useState<number|null>(null);
   const [apgarAc,setApgarAc] = useState<number|null>(null);
   const [apgarR,setApgarR] = useState<number|null>(null);
-  const apgarTotal = (apgarA??0)+(apgarP??0)+(apgarG??0)+(apgarAc??0)+(apgarR??0);
+  const apgarComplete = [apgarA,apgarP,apgarG,apgarAc,apgarR].every(v=>v!==null);
+  const apgarTotal = apgarComplete ? (apgarA??0)+(apgarP??0)+(apgarG??0)+(apgarAc??0)+(apgarR??0) : null;
   const apgarItems = [
     {key:"Appearance",setter:setApgarA,value:apgarA,options:[{score:0,label:"Pale / Blue"},{score:1,label:"Pink body, Blue extremities"},{score:2,label:"Completely Pink"}]},
     {key:"Pulse",setter:setApgarP,value:apgarP,options:[{score:0,label:"Absent"},{score:1,label:"< 100 bpm"},{score:2,label:"> 100 bpm"}]},
@@ -699,125 +986,399 @@ export default function ToolDetailScreen() {
   // ── GIR state ─────────────────────────────────────────────────────────────
   const [girRate,setGirRate] = useState("");
   const [girDextrose,setGirDextrose] = useState("");
-  const [girWeight,setGirWeight] = useState(weight>0?weight.toString():"");
-  const girRateNum=parseFloat(girRate)||0, girDexNum=parseFloat(girDextrose)||0, girWtNum=parseFloat(girWeight)||0;
-  const girResult = girRateNum>0&&girDexNum>0&&girWtNum>0 ? +((girRateNum*girDexNum)/(girWtNum*6)).toFixed(2) : null;
-  const girInterpret = girResult===null?null:girResult<4?{label:"Low — may need ↑ glucose supplementation",color:"#D97706"}:girResult<=8?{label:"Normal neonatal/infant range",color:"#16A34A"}:girResult<=12?{label:"Acceptable — monitor glucose closely",color:"#D97706"}:{label:"High — hyperglycaemia risk",color:"#DC2626"};
+  const [girWeight,setGirWeight] = useState(weightConfirmed?weight.toString():"");
+  useSyncedWeightText(setGirWeight); // follow patient changes; clear on unconfirm (M1)
+  const girRateNum=strictNumber(girRate)||0, girDexNum=strictNumber(girDextrose)||0, girWtNum=strictNumber(girWeight)||0;
+  // Plausibility (reaudit-loop4-2 M5): rate 1000/D50/3 kg printed GIR
+  // 2777. Rate 0.1-200 mL/hr, dextrose 1-50%, plausible weight.
+  const girPlausible = inPlausibleRange(girRateNum,0.1,200)&&inPlausibleRange(girDexNum,1,50)&&isPlausibleWeightKg(girWtNum);
+  const girResult = girPlausible ? +((girRateNum*girDexNum)/(girWtNum*6)).toFixed(2) : null;
+  const [girBand,setGirBand] = useState<"term"|"preterm"|"older"|null>(null); // band never assumed (age-default census)
+  const girRange = girBand==="term"?{lo:3,hi:5,label:"term neonate ≈3–5 mg/kg/min (HL Ch.18)"}:girBand==="preterm"?{lo:5,hi:6,label:"preterm neonate ≈5–6 mg/kg/min (HL Ch.18)"}:null;
+  const girInterpret = girResult===null?null:girBand===null?{label:"Select Term / Preterm / Older child above — no GIR range is assumed for this child",color:"#D97706"}:girRange===null?{label:"Older child: HL gives no GIR 'normal range' — judge against glucose, nutrition plan and local protocol (the old 4–8 label was too broad)",color:"#D97706"}:girResult<girRange.lo?{label:`Below ${girRange.label} — hypoglycaemia risk, review`,color:"#D97706"}:girResult<=girRange.hi?{label:`Within ${girRange.label}`,color:"#16A34A"}:{label:`Above ${girRange.label} — hyperglycaemia risk, monitor glucose`,color:"#DC2626"};
   const [girTarget,setGirTarget] = useState("");
-  const girTargetNum=parseFloat(girTarget)||0;
-  const girReqRate = girTargetNum>0&&girDexNum>0&&girWtNum>0 ? +((girTargetNum*girWtNum*60)/(girDexNum*10)).toFixed(1) : null;
+  const girTargetNum=strictNumber(girTarget)||0;
+  const girReqRate = inPlausibleRange(girTargetNum,0.5,25)&&inPlausibleRange(girDexNum,1,50)&&isPlausibleWeightKg(girWtNum) ? +((girTargetNum*girWtNum*60)/(girDexNum*10)).toFixed(1) : null;
 
   // ── BIG Score state ────────────────────────────────────────────────────────
   const [bigBD,setBigBD] = useState("");
   const [bigINR,setBigINR] = useState("");
-  const [bigGCS,setBigGCS] = useState("15");
-  const bigBDNum=parseFloat(bigBD)||0, bigINRNum=parseFloat(bigINR)||0, bigGCSNum=parseInt(bigGCS)||15;
-  const bigScore = bigBD&&bigINR ? +(bigBDNum+(2.5*bigINRNum)+(15-bigGCSNum)).toFixed(1) : null;
-  const bigInterpret = bigScore===null?null:bigScore<16?{label:"Low predicted mortality (< 1%)",color:"#16A34A"}:bigScore<22?{label:"Intermediate mortality risk (~10%)",color:"#D97706"}:bigScore<25?{label:"High mortality risk (> 25%)",color:"#EA580C"}:{label:"Very high predicted mortality (> 50%)",color:"#DC2626"};
+  const [bigGCS,setBigGCS] = useState("");
+  // strictNumber, NOT parseInt (reaudit-loop5-2 M3): parseInt truncated
+  // GCS 15.5 -> 15 / 3.9 -> 3 before bigScore's whole-number gate
+  // could reject it, silently scoring with a mortality %.
+  const bigBDNum=strictNumber(bigBD), bigINRNum=strictNumber(bigINR), bigGCSNum=strictNumber(bigGCS);
+  const bigScoreRaw = bigBD.trim() && bigINR.trim() && bigGCS.trim() ? calcBigScore(bigBDNum, bigINRNum, bigGCSNum) : null;
+  const bigScore = bigScoreRaw === null ? null : +bigScoreRaw.toFixed(1);
+  const bigMortalityPct = bigScore === null ? null : +(bigMortality(bigScore) * 100).toFixed(1);
+  const bigInterpret = bigScore===null||bigMortalityPct===null?null:{label:`Derivation-cohort predicted mortality ≈ ${bigMortalityPct}%`,color:bigMortalityPct<5?"#16A34A":bigMortalityPct<20?"#D97706":bigMortalityPct<40?"#EA580C":"#DC2626"};
 
-  // ── Phoenix Sepsis 2024 state ──────────────────────────────────────────────
-  const [phxIMV,setPhxIMV] = useState(false);
+  // ── Phoenix Sepsis 2024 state — scoring in lib/phoenix.ts ONLY ──────────
+  const [phxAgeMonths,setPhxAgeMonths] = useState("");
+  const [phxInfection,setPhxInfection] = useState<boolean|null>(null); // not pre-selected
+  const [phxSupport,setPhxSupport] = useState<"none"|"any"|"imv"|null>(null); // not pre-selected
   const [phxPFRatio,setPhxPFRatio] = useState("");
   const [phxSFRatio,setPhxSFRatio] = useState("");
-  const [phxVasoCount,setPhxVasoCount] = useState(0);
+  const [phxSpO2,setPhxSpO2] = useState("");
+  const [phxVasoCount,setPhxVasoCount] = useState<number|null>(null); // not pre-selected
   const [phxLactate,setPhxLactate] = useState("");
-  const [phxMAPLow,setPhxMAPLow] = useState(false);
-  const [phxPHLow,setPhxPHLow] = useState(false);
+  const [phxMAP,setPhxMAP] = useState("");
   const [phxPlatelets,setPhxPlatelets] = useState("");
-  const [phxINRHigh,setPhxINRHigh] = useState(false);
-  const [phxFibLow,setPhxFibLow] = useState(false);
-  const [phxGCSLow,setPhxGCSLow] = useState(false);
-  const [phxPupilsFixed,setPhxPupilsFixed] = useState(false);
-  // Phoenix domain scores
-  const phxPFNum=parseFloat(phxPFRatio)||0, phxSFNum=parseFloat(phxSFRatio)||0;
-  let phxResp=0;
-  if(phxIMV){if((phxPFNum>0&&phxPFNum<100)||(phxSFNum>0&&phxSFNum<148))phxResp=3;else if((phxPFNum>=100&&phxPFNum<200)||(phxSFNum>=148&&phxSFNum<264))phxResp=2;else phxResp=1;}
-  const phxLacNum=parseFloat(phxLactate)||0;
-  let phxCardio=Math.min(phxVasoCount,2)+(phxMAPLow?1:0)+(phxPHLow?1:0)+(phxLacNum>=11?2:phxLacNum>=5?1:0);
-  phxCardio=Math.min(phxCardio,6);
-  const phxPlatNum=parseFloat(phxPlatelets)||0;
-  let phxCoag=0;
-  if(phxPlatNum>0&&phxPlatNum<100)phxCoag+=1;
-  if(phxINRHigh||phxFibLow||(phxPlatNum>0&&phxPlatNum<50))phxCoag=Math.min(phxCoag+1,2);
-  const phxNeuro=(phxGCSLow?1:0)+(phxPupilsFixed?1:0);
-  const phxTotal=phxResp+phxCardio+phxCoag+phxNeuro;
-  const phxShock=phxCardio>=1;
+  const [phxINR,setPhxINR] = useState("");
+  const [phxDDimer,setPhxDDimer] = useState("");
+  const [phxFibrinogen,setPhxFibrinogen] = useState("");
+  const [phxGCS,setPhxGCS] = useState("");
+  const [phxPupilsFixed,setPhxPupilsFixed] = useState<boolean|null>(null); // not pre-selected
+  const phxNum = (s: string) => { const n = strictNumber(s); return s.trim() && Number.isFinite(n) ? n : undefined; };
+  const phxAgeNum = phxNum(phxAgeMonths);
+  const phx = phxAgeNum === undefined ? null : scorePhoenix({
+    ageMonths: phxAgeNum,
+    suspectedInfection: phxInfection ?? undefined,
+    support: phxSupport ?? undefined,
+    pfRatio: phxNum(phxPFRatio),
+    sfRatio: phxNum(phxSFRatio),
+    spo2: phxNum(phxSpO2),
+    vasoactiveCount: phxVasoCount ?? undefined,
+    lactate: phxNum(phxLactate),
+    map: phxNum(phxMAP),
+    platelets: phxNum(phxPlatelets),
+    inr: phxNum(phxINR),
+    dDimer: phxNum(phxDDimer),
+    fibrinogen: phxNum(phxFibrinogen),
+    gcs: phxNum(phxGCS),
+    fixedBilateralPupils: phxPupilsFixed ?? undefined,
+  });
 
   // ── Pain & Sedation state ─────────────────────────────────────────────────
   const [psTab,setPsTab] = useState<"flacc"|"comfortb"|"sas"|"faces">("flacc");
-  const [flacc,setFlacc] = useState<number[]>([0,0,0,0,0]);
-  const flaccTotal = flacc.reduce((a,b)=>a+b,0);
-  const flaccResult = flaccTotal===0?{label:"Relaxed and comfortable",sub:"Routine reassessment",color:"#16A34A"}:flaccTotal<=3?{label:"Mild discomfort",sub:"Comfort measures, reassess",color:"#F59E0B"}:flaccTotal<=6?{label:"Moderate pain",sub:"Analgesic intervention per protocol, reassess",color:"#EA580C"}:{label:"Severe pain / discomfort",sub:"Prompt analgesia, notify prescriber, close reassessment",color:"#DC2626"};
-  const [comfortVent,setComfortVent] = useState(true);
-  const [comfort,setComfort] = useState<number[]>([1,1,1,1,1,1]);
-  const comfortItems = [COMFORTB_FIXED[0],COMFORTB_FIXED[1],{name:comfortVent?"Respiratory response":"Crying",options:comfortVent?COMFORTB_RESP:COMFORTB_CRYING},COMFORTB_REST[0],COMFORTB_REST[1],COMFORTB_REST[2]];
-  const comfortTotal = comfort.reduce((a,b)=>a+b,0);
-  const comfortResult = comfortTotal<=10?{label:"Possible over-sedation",sub:"Review sedation depth and infusion rates",color:"#D97706"}:comfortTotal<=22?{label:"Indeterminate (grey zone)",sub:"Interpret with clinical judgement (NISS) alongside the score",color:"#0284C7"}:{label:"Possible under-sedation",sub:"Assess pain / distress and review the sedation plan",color:"#DC2626"};
+  const [flacc,setFlacc] = useState<(number|null)[]>([null,null,null,null,null]);
+  const flaccTotal = flacc.every(v=>v!==null) ? flacc.reduce((a,b)=>a+(b??0),0) : null;
+  const flaccResult = flaccTotal===null?null:flaccTotal===0?{label:"Relaxed and comfortable",sub:"Routine reassessment",color:"#16A34A"}:flaccTotal<=3?{label:"Mild discomfort",sub:"Comfort measures, reassess",color:"#F59E0B"}:flaccTotal<=6?{label:"Moderate pain",sub:"Analgesic intervention per protocol, reassess",color:"#EA580C"}:{label:"Severe pain / discomfort",sub:"Prompt analgesia, notify prescriber, close reassessment",color:"#DC2626"};
+  // Ventilated NOT pre-selected (reaudit-loop6-2 m4): it changes
+  // which descriptor set is scored, so it is assessed, never assumed.
+  const [comfortVent,setComfortVent] = useState<boolean|null>(null);
+  const [comfort,setComfort] = useState<(number|null)[]>([null,null,null,null,null,null]);
+  const comfortItems = [COMFORTB_FIXED[0],COMFORTB_FIXED[1],{name:comfortVent===null?"Respiratory response / Crying — select Ventilated or Not ventilated above first":comfortVent?"Respiratory response":"Crying",options:comfortVent===null?[]:comfortVent?COMFORTB_RESP:COMFORTB_CRYING},COMFORTB_REST[0],COMFORTB_REST[1],COMFORTB_REST[2]];
+  const comfortTotal = comfortVent!==null&&comfort.every(v=>v!==null) ? comfort.reduce((a,b)=>a+(b??0),0) : null;
+  // Switching descriptor set invalidates the breathing item score.
+  const chooseComfortVent = (v:boolean) => { if (comfortVent!==v) setComfort(prev=>prev.map((x,j)=>j===2?null:x)); setComfortVent(v); };
+  const comfortResult = comfortTotal===null?null:comfortTotal<=10?{label:"Possible over-sedation",sub:"Review sedation depth and infusion rates",color:"#D97706"}:comfortTotal<=22?{label:"Indeterminate (grey zone)",sub:"Interpret with clinical judgement (NISS) alongside the score",color:"#0284C7"}:{label:"Possible under-sedation",sub:"Assess pain / distress and review the sedation plan",color:"#DC2626"};
   const [sasLevel,setSasLevel] = useState<number|null>(null);
   const sasSelected = sasLevel!==null ? SAS_LEVELS.find(l=>l.score===sasLevel) : undefined;
   const [facesScore,setFacesScore] = useState<number|null>(null);
   const facesSelected = facesScore!==null ? WONGBAKER_FACES.find(f=>f.score===facesScore) : undefined;
 
   // ── Braden Q & Humpty Dumpty state ────────────────────────────────────────
-  const [braden,setBraden] = useState<number[]>([4,4,4,4,4,4,4]);
-  const bradenTotal = braden.reduce((a,b)=>a+b,0);
-  const bradenAtRisk = bradenTotal<=16;
-  const hdfsDefaults = HDFS_PARAMS.map(p=>Math.min(...p.options.map(o=>o.points)));
-  const [hdfs,setHdfs] = useState<number[]>(hdfsDefaults);
-  const hdfsTotal = hdfs.reduce((a,b)=>a+b,0);
-  const hdfsHigh = hdfsTotal>=12;
+  const [braden,setBraden] = useState<(number|null)[]>([null,null,null,null,null,null,null]);
+  const bradenTotal = braden.every(v=>v!==null) ? braden.reduce((a,b)=>a+(b??0),0) : null;
+  const bradenAtRisk = bradenTotal!==null&&bradenTotal<=16;
+  const [hdfs,setHdfs] = useState<(number|null)[]>(HDFS_PARAMS.map(()=>null));
+  const hdfsTotal = hdfs.every(v=>v!==null) ? hdfs.reduce((a,b)=>a+(b??0),0) : null;
+  const hdfsHigh = hdfsTotal!==null&&hdfsTotal>=12;
+  // Streptokinase (local protocol) inputs
+  const [strepAge,setStrepAge] = useState("");
+  const [strepWt,setStrepWt] = useState(weightConfirmed?weight.toString():"");
+  useSyncedWeightText(setStrepWt); // follow patient changes; clear on unconfirm (M1)
+  const strepAgeNum = strictNumber(strepAge), strepWtNum = strictNumber(strepWt)||0;
+  const strepPerKg = inPlausibleRange(strepAgeNum,0,18) ? (strepAgeNum<1?10000:20000) : null;
+
+  // Patient-change reset (loop8-2 M1): local age/sex fields re-seed
+  // from the NEW confirmed age or clear — never weight-new+age-old.
+  usePatientChangeReset(() => {
+    // Census-wide reset (M1): every patient-bound local field on
+    // this screen — growth, dose-check, VIS, fluids, GCS/FOUR/OSI/
+    // SIPA/WAT-1, renal, bundles, APGAR, GIR, BIG, Phoenix, pain/
+    // sedation, Braden/HDFS, streptokinase. Age fields re-seed
+    // from the NEW confirmed age; assessments clear.
+    const ageTxt = ctxAgeConfirmed ? String(ctxAge) : "";
+    const ageMo = ctxAgeConfirmed ? String(+(ctxAge * 12).toFixed(1)) : "";
+    setGrowthAge(ageMo); setGrowthAgeUnit("months"); setGrowthSex(null);
+    setGrowthSameChild(false); setGrowthEdema(false); setGrowthMuac("");
+    setDcQuery(""); setDcDrugId(""); setDcDoseIdx(0); setDcAmount("");
+    setDcUnit("mg"); setDcAgeMonths(ageMo); setDcDosesPerDay("");
+    setDcRoute(""); setDcCumulative("");
+    setVis({dopa:"",dobu:"",epi:"",mil:"",vaso:"",norepi:""});
+    setDehydPct(null); setMaintTarget(100); setScenario("maintenance");
+    setKClToggle(false); setUrineEstablished(false); setKclBlockedMsg(false);
+    setBolusGiven(""); setNeoDay(""); setNeoBirthWt("");
+    setGcsMode(null); setEye(null); setVerbal(null); setMotor(null);
+    setFourEye(null); setFourMotor(null); setFourBrainstem(null); setFourResp(null);
+    setOsiMap(""); setOsiFio2(""); setOsiSpo2("");
+    setSipaAge(ageTxt); setSipaAgeUnit("years"); setSipaHR(""); setSipaSBP("");
+    setWat1Past12(WAT1_PAST12.map(()=>null)); setWat1Obs2(WAT1_OBS2MIN.map(()=>null));
+    setWat1Stim(WAT1_STIMULUS.map(()=>null)); setWat1CalmTime(null);
+    setCrclCr(""); setCrclHt("");
+    markBundleReset("fasthug",FASTHUG_BUNDLE.length); markBundleReset("vap",VAP_BUNDLE_UPDATED.length);
+    markBundleReset("clabsi",CLABSI_BUNDLE_UPDATED.length); markBundleReset("cauti",CAUTI_BUNDLE.length);
+    setFasthugChecked(FASTHUG_BUNDLE.map(()=>false)); setVapChecked(VAP_BUNDLE_UPDATED.map(()=>false));
+    setClabsiChecked(CLABSI_BUNDLE_UPDATED.map(()=>false)); setCautiChecked(CAUTI_BUNDLE.map(()=>false));
+    setApgarA(null); setApgarP(null); setApgarG(null); setApgarAc(null); setApgarR(null);
+    setGirRate(""); setGirDextrose(""); setGirBand(null); setGirTarget("");
+    setBigBD(""); setBigINR(""); setBigGCS("");
+    setPhxAgeMonths(ageMo); setPhxInfection(null); setPhxSupport(null);
+    setPhxPFRatio(""); setPhxSFRatio(""); setPhxSpO2(""); setPhxVasoCount(null);
+    setPhxLactate(""); setPhxMAP(""); setPhxPlatelets(""); setPhxINR("");
+    setPhxDDimer(""); setPhxFibrinogen(""); setPhxGCS(""); setPhxPupilsFixed(null);
+    setFlacc([null,null,null,null,null]); setComfortVent(null);
+    setComfort([null,null,null,null,null,null]); setSasLevel(null); setFacesScore(null);
+    setBraden([null,null,null,null,null,null,null]); setHdfs(HDFS_PARAMS.map(()=>null));
+    setStrepAge(ageTxt);
+  });
+  const strepTotalRaw = strepPerKg!==null&&isPlausibleWeightKg(strepWtNum) ? strepPerKg*strepWtNum : null;
+  const strepTotal = strepTotalRaw!==null ? Math.min(strepTotalRaw,250000) : null;
 
   // ── Fluid Balance (I/O chart) state ───────────────────────────────────────
-  const [ioWt,setIoWt] = useState(weight>0?weight.toString():"");
+  // Patient/date/bound-weight binding like DrainTracker (reaudit-
+  // loop6-2 M4): v1 entries loaded unbound, so yesterday's urine +
+  // today's prefilled weight/hours printed a live UOP verdict and
+  // exported it. v2 binds label + weight + chart date at the first
+  // entry; a stale (previous-day) or unbound (legacy v1) chart
+  // prints NO live verdict and cannot share until the clinician
+  // confirms it is the same patient or clears it. Hours has no
+  // seeded default (m4 census) — the period is entered.
+  const [ioWt,setIoWt] = useState(weightConfirmed?weight.toString():"");
+  const [ioPatientLabel,setIoPatientLabel] = useState("");
+  const [ioBoundLabel,setIoBoundLabel] = useState("");
+  const [ioBoundWeight,setIoBoundWeight] = useState("");
+  const [ioBoundDate,setIoBoundDate] = useState(""); // toDateString of chart start
+  const [ioLegacyUnbound,setIoLegacyUnbound] = useState(false);
+  const [ioDiscarded,setIoDiscarded] = useState(0);
+  const [ioEntryError,setIoEntryError] = useState("");
   const [ioEntries,setIoEntries] = useState<IOEntry[]>([]);
-  const [ioHours,setIoHours] = useState("12");
+  const [ioHours,setIoHours] = useState("");
   const [ioKind,setIoKind] = useState<"in"|"out">("in");
   const [ioType,setIoType] = useState<string>(IO_INTAKE_TYPES[0]);
   const [ioVolume,setIoVolume] = useState("");
   const [ioTime,setIoTime] = useState("");
   const [ioLoaded,setIoLoaded] = useState(false);
+  // Cleared-before-load (loop13-2 M4): clear in the launch window
+  // wins whole over the stored chart; read-failure guard keeps the
+  // persist gate from erasing the unread stored chart (sweep).
+  const ioClearedBeforeLoadRef = useRef(false);
+  const ioLoadedRef = useRef(false);
+  const ioLoadFailedRef = useRef(false);
+  const ioRetryInFlightRef = useRef(false);
+  // Held stored+new state (loop16-2 m-b): retry found a stored
+  // chart while new entries exist and surfaced the held error.
+  // Deleting the last new entry in this state must behave like
+  // the instructed clear (discard stored), not resurrect it.
+  const ioHeldStoredRef = useRef(false);
+  const ioEntriesRef = useRef<IOEntry[]>([]);
+  ioEntriesRef.current = ioEntries;
+  const [ioNoUrineKey,setIoNoUrineKey] = useState(""); // confirm binds label+date (M3)
+  const ioNoUrineConfirmed = ioNoUrineKey !== "" && ioNoUrineKey === `${(ioBoundLabel||ioPatientLabel).trim()}|${new Date().toDateString()}` && (ioBoundLabel||ioPatientLabel).trim() !== "";
+  const setIoNoUrineConfirmed = (v:boolean) => setIoNoUrineKey(v ? `${(ioBoundLabel||ioPatientLabel).trim()}|${new Date().toDateString()}` : "");
+  useSyncedWeightText(setIoWt, ioEntries.length===0); // bound chart owns its weight; unbound follows patient
+  usePatientChangeReset(() => {
+    // Unbound I/O label/hours/confirm belong to previous patient;
+    // a BOUND chart stays bound to its own label (visible, locked).
+    if (ioEntries.length === 0) { setIoPatientLabel(""); setIoHours(""); setIoNoUrineKey(""); setIoVolume(""); setIoTime(""); setIoKind("in"); setIoType(IO_INTAKE_TYPES[0]); }
+    else setIoNoUrineKey(""); // confirm never survives identity change
+  });
+  const ioTodayStr = new Date().toDateString();
   useEffect(()=>{
     let alive = true;
-    AsyncStorage.getItem("picu_io_chart_v1")
-      .then(val=>{
+    const validEntry = (e:any) => e && typeof e.id==="string" && (e.kind==="in"||e.kind==="out") && typeof e.type==="string" && Number.isFinite(e.volume) && e.volume>=0.1 && e.volume<=5000;
+    (async()=>{
+      try{
+        const val = await AsyncStorage.getItem("picu_io_chart_v2");
         if(!alive) return;
+        if(ioClearedBeforeLoadRef.current){ ioLoadedRef.current = true; setIoLoaded(true); return; } // M4 clear wins
         if(val){
-          try{
-            const parsed = JSON.parse(val);
-            if(parsed&&Array.isArray(parsed.entries)) setIoEntries(parsed.entries);
-            if(parsed&&typeof parsed.hours==="string") setIoHours(parsed.hours);
-          }catch{}
+          const parsed = JSON.parse(val);
+          if(parsed&&Array.isArray(parsed.entries)){
+            const kept = parsed.entries.filter(validEntry);
+            setIoDiscarded(parsed.entries.length-kept.length);
+            // Load merge (loop11-2 m5): entries/fields entered in
+            // the launch window are never overwritten by the load.
+            const storedEntries = kept.map((e:any)=>({id:e.id,kind:e.kind,type:e.type,volume:e.volume,time:typeof e.time==="string"?e.time:""}));
+            setIoEntries(prev=>prev.length?[...storedEntries.filter((e:any)=>!prev.some(x=>x.id===e.id)),...prev]:storedEntries);
+            // Stored chart wins WHOLE over launch-window field
+            // edits (loop13-2 M4): a typed label/hours/weight must
+            // not composite with stored entries/binding (typed
+            // hours alone would drive a UOP verdict on the stored
+            // urine). Persisted UNBOUND label/hours/binding (no
+            // entries) never arm the next chart (M3).
+            if(kept.length>0){
+              setIoHours(typeof parsed.hours==="string"?parsed.hours:"");
+              setIoPatientLabel(typeof parsed.patientLabel==="string"?parsed.patientLabel:"");
+              setIoBoundLabel(typeof parsed.boundLabel==="string"?parsed.boundLabel:"");
+              setIoBoundDate(typeof parsed.boundDate==="string"?parsed.boundDate:"");
+              // Absurd stored bound weight never dilutes UOP (m6 family).
+              const bw = typeof parsed.boundWeight==="string" ? strictNumber(parsed.boundWeight) : NaN;
+              if(isPlausibleWeightKg(bw)){ setIoBoundWeight(parsed.boundWeight); setIoWt(parsed.boundWeight); }
+              else setIoBoundWeight("");
+            }
+          }
+          ioLoadedRef.current = true; setIoLoaded(true); return;
         }
-        setIoLoaded(true);
-      })
-      .catch(()=>{ if(alive) setIoLoaded(true); });
+        // Legacy v1: restore entries as UNBOUND — visible, but no
+        // verdict/share/add until bound to a patient or cleared.
+        const legacy = await AsyncStorage.getItem("picu_io_chart_v1");
+        if(!alive) return;
+        if(ioClearedBeforeLoadRef.current){ ioLoadedRef.current = true; setIoLoaded(true); return; } // M4
+        if(legacy){
+          const parsed = JSON.parse(legacy);
+          if(parsed&&Array.isArray(parsed.entries)&&parsed.entries.length>0){
+            const kept = parsed.entries.filter(validEntry);
+            setIoDiscarded(parsed.entries.length-kept.length);
+            const legacyEntries = kept.map((e:any)=>({id:e.id,kind:e.kind,type:e.type,volume:e.volume,time:typeof e.time==="string"?e.time:""}));
+            setIoEntries(prev=>prev.length?[...legacyEntries.filter((e:any)=>!prev.some(x=>x.id===e.id)),...prev]:legacyEntries);
+            // Legacy entries are unbound: a launch-window typed
+            // label/hours must not bind/drive them (M4 family).
+            if(kept.length>0){ setIoPatientLabel(""); setIoHours(typeof parsed.hours==="string"?parsed.hours:""); }
+            setIoLegacyUnbound(kept.length>0);
+          }
+        }
+      }catch{ ioLoadFailedRef.current = true; }
+      if(alive){ ioLoadedRef.current = true; setIoLoaded(true); }
+    })();
     return ()=>{ alive=false; };
   },[]);
   useEffect(()=>{
     if(!ioLoaded) return;
-    AsyncStorage.setItem("picu_io_chart_v1",JSON.stringify({entries:ioEntries,hours:ioHours})).catch(()=>{});
-  },[ioEntries,ioHours,ioLoaded]);
-  const ioWtNum = parseFloat(ioWt)||0;
-  const ioHoursNum = parseFloat(ioHours)||0;
+    // Failed read (loop15-2 M-B family): ordinary persists
+    // suppress + retry until the stored chart is actually read —
+    // charting a first entry must not erase the unread chart
+    // either. Retry success: stored chart restores whole when
+    // nothing was charted; no stored chart clears the guard; a
+    // stored chart PLUS new entries never composites and never
+    // clobbers — suppression stands (surfaced) until the explicit
+    // clear wins whole.
+    if(ioLoadFailedRef.current && !ioClearedBeforeLoadRef.current){
+      if(!ioRetryInFlightRef.current){
+        ioRetryInFlightRef.current = true;
+        (async()=>{
+          try{
+            const val = await AsyncStorage.getItem("picu_io_chart_v2");
+            const legacy = val ? null : await AsyncStorage.getItem("picu_io_chart_v1");
+            if(!ioLoadFailedRef.current || ioClearedBeforeLoadRef.current) return;
+            const validEntry = (e:any) => e && typeof e.id==="string" && (e.kind==="in"||e.kind==="out") && typeof e.type==="string" && Number.isFinite(e.volume) && e.volume>=0.1 && e.volume<=5000;
+            let storedEntries:any[] = [], parsed:any = null;
+            const raw = val ?? legacy;
+            if(raw){ try{ parsed=JSON.parse(raw);
+              if(parsed&&Array.isArray(parsed.entries)) storedEntries=parsed.entries.filter(validEntry);
+            }catch{} }
+            if(storedEntries.length===0){ ioLoadFailedRef.current = false; ioHeldStoredRef.current = false; setIoEntries(prev=>[...prev]); return; }
+            if(ioEntriesRef.current.length>0){
+              ioHeldStoredRef.current = true; // m-b: held state entered
+              setIoEntryError("A stored I/O chart could not be read at launch and new entries exist — entries are held on screen only, not saved over the stored chart. Clear the chart (or delete all new entries) to discard the stored chart and save anew.");
+              return;
+            }
+            ioLoadFailedRef.current = false;
+            ioHeldStoredRef.current = false;
+            setIoEntries(storedEntries.map((e:any)=>({id:e.id,kind:e.kind,type:e.type,volume:e.volume,time:typeof e.time==="string"?e.time:""})));
+            if(val){
+              setIoHours(typeof parsed.hours==="string"?parsed.hours:"");
+              setIoPatientLabel(typeof parsed.patientLabel==="string"?parsed.patientLabel:"");
+              setIoBoundLabel(typeof parsed.boundLabel==="string"?parsed.boundLabel:"");
+              setIoBoundDate(typeof parsed.boundDate==="string"?parsed.boundDate:"");
+              const bw = typeof parsed.boundWeight==="string" ? strictNumber(parsed.boundWeight) : NaN;
+              if(isPlausibleWeightKg(bw)){ setIoBoundWeight(parsed.boundWeight); setIoWt(parsed.boundWeight); }
+              else setIoBoundWeight("");
+            } else {
+              setIoPatientLabel(""); setIoHours(typeof parsed.hours==="string"?parsed.hours:"");
+              setIoLegacyUnbound(true);
+            }
+          }catch{ /* still unread: keep suppressing, retry next change */ }
+          finally{ ioRetryInFlightRef.current = false; }
+        })();
+      }
+      return;
+    }
+    AsyncStorage.setItem("picu_io_chart_v2",JSON.stringify({entries:ioEntries,hours:ioHours,patientLabel:ioPatientLabel,boundLabel:ioBoundLabel,boundWeight:ioBoundWeight,boundDate:ioBoundDate})).catch(()=>{});
+    if(!ioLegacyUnbound) AsyncStorage.removeItem("picu_io_chart_v1").catch(()=>{});
+  },[ioEntries,ioHours,ioPatientLabel,ioBoundLabel,ioBoundWeight,ioBoundDate,ioLoaded,ioLegacyUnbound]);
+  const ioWtNum = strictNumber(ioWt)||0;
+  const ioBoundWtNum = strictNumber(ioBoundWeight)||0;
+  const ioChartBound = ioEntries.length>0 && ioBoundLabel.trim()!=="" && isPlausibleWeightKg(ioBoundWtNum) && ioBoundDate!=="";
+  const ioStale = ioChartBound && ioBoundDate!==ioTodayStr;
+  // Effective weight: bound weight once charting; entered field before.
+  const ioEffWtNum = ioEntries.length>0 && ioBoundWtNum>0 ? ioBoundWtNum : ioWtNum;
+  const ioWtImplausible = ioWt.trim()!=="" && !isPlausibleWeightKg(ioWtNum);
+  const ioHoursNum = strictNumber(ioHours)||0;
   const ioTotalIn = ioEntries.filter(e=>e.kind==="in").reduce((a,e)=>a+e.volume,0);
   const ioTotalOut = ioEntries.filter(e=>e.kind==="out").reduce((a,e)=>a+e.volume,0);
   const ioUrine = ioEntries.filter(e=>e.kind==="out"&&e.type==="Urine").reduce((a,e)=>a+e.volume,0);
   const ioNet = ioTotalIn-ioTotalOut;
-  const ioUop = ioWtNum>0&&ioHoursNum>0 ? +(ioUrine/(ioWtNum*ioHoursNum)).toFixed(2) : null;
+  // No-entry is NOT measured-zero (reaudit-loop5-2 M4). UOP verdict
+  // requires >=1 urine entry OR explicit no-urine confirm, AND a
+  // bound, non-stale chart (M4) — stale/unbound never prints live.
+  const ioHasUrineEntry = ioEntries.some(e=>e.kind==="out"&&e.type==="Urine");
+  const ioVerdictAllowed = ioChartBound && !ioStale;
+  const ioUop = ioVerdictAllowed&&(ioHasUrineEntry||ioNoUrineConfirmed)&&isPlausibleWeightKg(ioEffWtNum)&&inPlausibleRange(ioHoursNum,0.1,72) ? +(ioUrine/(ioEffWtNum*ioHoursNum)).toFixed(2) : null;
+  const ioNetPerKg = ioVerdictAllowed&&isPlausibleWeightKg(ioEffWtNum) ? +(ioNet/ioEffWtNum).toFixed(1) : null;
+  const ioVolumeNum = strictNumber(ioVolume);
+  const ioVolumeInvalid = ioVolume.trim() !== "" && !inPlausibleRange(ioVolumeNum, 0.1, 5000);
   const switchIoKind = (k:"in"|"out") => { setIoKind(k); setIoType(k==="in"?IO_INTAKE_TYPES[0]:IO_OUTPUT_TYPES[0]); };
   const [ioEditId,setIoEditId] = useState<string|null>(null);
+  const bindIoChart = (): boolean => {
+    // Returns true when the chart is bound (or binds it now).
+    if(ioChartBound) return true;
+    if(!ioPatientLabel.trim()){ setIoEntryError("Enter the patient label (bed / initials) first — the chart must be bound to one patient before any entry."); return false; }
+    if(!isPlausibleWeightKg(ioWtNum)){ setIoEntryError("Enter a plausible patient weight (0.5–150 kg) first — mL/kg figures are meaningless without it."); return false; }
+    if (ioEntries.length > 0 && ioBoundLabel.trim() !== ioPatientLabel.trim()) setIoNoUrineConfirmed(false); // binding existing entries under a new label = new patient; same label+date confirm stands via key (M3)
+    setIoBoundLabel(ioPatientLabel.trim());
+    setIoBoundWeight(ioWt);
+    setIoBoundDate(ioTodayStr);
+    setIoLegacyUnbound(false);
+    return true;
+  };
   const addIoEntry = () => {
-    const v = parseFloat(ioVolume)||0;
-    if(v<=0) return;
+    // m5: entry add is gated on load like persist already was —
+    // charting into a not-yet-loaded chart composited two charts.
+    if(!ioLoaded){ setIoEntryError("Chart is still loading from this device — wait a moment, then add the entry."); return; }
+    const v = strictNumber(ioVolume)||0;
+    if(!inPlausibleRange(v,0.1,5000)) return; // absurd volume never charts; warning below explains
+    if(!bindIoChart()) return;
+    if(ioStale){ setIoEntryError("This chart is from a previous day — confirm it is the same patient (button above) or clear it before charting."); return; }
+    setIoEntryError("");
     if(ioEditId){
-      // Editing an existing entry: replace it in place, keep its id.
       setIoEntries(prev=>prev.map(e=>e.id===ioEditId?{...e,kind:ioKind,type:ioType,volume:v,time:ioTime.trim()}:e));
       setIoEditId(null);
     } else {
-      setIoEntries(prev=>[...prev,{id:Date.now().toString(),kind:ioKind,type:ioType,volume:v,time:ioTime.trim()}]);
+      setIoEntries(prev=>[...prev,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind:ioKind,type:ioType,volume:v,time:ioTime.trim()}]);
     }
     setIoVolume("");
     setIoTime("");
+  };
+  const deleteIoEntry = (id:string) => {
+    // Loop16-2 m-b: delete-last in the held stored+new state
+    // behaves like the instructed clear — discarding the
+    // stored chart — instead of reaching zero entries and
+    // letting the persist-effect retry resurrect it whole.
+    if(ioHeldStoredRef.current &&
+       ioEntriesRef.current.filter(x=>x.id!==id).length===0){
+      ioHeldStoredRef.current = false;
+      ioClearedBeforeLoadRef.current = true; // explicit clear wins whole (M-B)
+      ioLoadFailedRef.current = false;
+    }
+    setIoEntries(prev=>{
+      const next = prev.filter(x=>x.id!==id);
+      if(next.length===0&&prev.length>0){
+        // Last entry deleted: unbind so the old patient/weight/date
+        // is not armed for the next chart (drain m5 family) — and the
+        // no-urine confirm belongs to that patient, never the next (M4).
+        setIoBoundLabel(""); setIoBoundWeight(""); setIoBoundDate(""); setIoLegacyUnbound(false);
+        setIoNoUrineConfirmed(false);
+        setIoWt(""); setIoPatientLabel(""); setIoHours(""); // W3/m5: old weight/label/hours never arm the next chart; hook resyncs current patient
+        setIoVolume(""); setIoTime(""); setIoKind("in"); setIoType(IO_INTAKE_TYPES[0]); setIoEntryError(""); // m3: volume/time/kind/type never inherit
+      }
+      return next;
+    });
+    if(ioEditId===id) cancelIoEdit();
+  };
+  const confirmIoSamePatient = () => { setIoBoundDate(ioTodayStr); setIoHours(""); setIoNoUrineConfirmed(false); setIoEntryError(""); }; // M3: yesterday's hours AND no-urine confirm never carry into today
+  const clearIoChart = () => {
+    ioClearedBeforeLoadRef.current = true; // M4/M-B: explicit clear wins whole, incl. after a failed read
+    ioLoadFailedRef.current = false;
+    setIoEntries([]); setIoNoUrineConfirmed(false); setIoEditId(null);
+    ioHeldStoredRef.current = false; // m-b: held state resolved by clear
+    setIoPatientLabel(""); setIoBoundLabel(""); setIoBoundWeight(""); setIoBoundDate("");
+    setIoLegacyUnbound(false); setIoDiscarded(0); setIoEntryError("");
+    setIoWt(""); setIoHours(""); setIoVolume(""); setIoTime("");
+    setIoKind("in"); setIoType(IO_INTAKE_TYPES[0]);
+    AsyncStorage.removeItem("picu_io_chart_v1").catch(()=>{});
   };
   const startIoEdit = (e:IOEntry) => {
     setIoEditId(e.id);
@@ -833,9 +1394,11 @@ export default function ToolDetailScreen() {
     return [...m.entries()];
   };
   const shareIoSummary = async () => {
+    if(!ioVerdictAllowed) return; // stale/unbound charts never export a live summary
     const lines = [
       "PeadsCal — Fluid Balance (I/O) Shift Summary",
-      `Weight: ${ioWtNum>0?ioWtNum+" kg":"—"} · Period: ${ioHoursNum>0?ioHoursNum+" h":"—"}`,
+      `Patient: ${ioBoundLabel} · Chart date: ${ioBoundDate}`,
+      `Weight: ${ioEffWtNum} kg (bound) · Period: ${ioHoursNum>0?ioHoursNum+" h":"—"}`,
       "",
       "INTAKE",
       ...ioByType("in").map(([t,v])=>`• ${t}: ${v} mL`),
@@ -845,8 +1408,8 @@ export default function ToolDetailScreen() {
       ...ioByType("out").map(([t,v])=>`• ${t}: ${v} mL`),
       `Total OUT: ${ioTotalOut} mL`,
       "",
-      `Net balance: ${ioNet>0?"+":""}${ioNet} mL${ioWtNum>0?` (${+(ioNet/ioWtNum).toFixed(1)} mL/kg)`:""}`,
-      `Urine output: ${ioUop!==null?ioUop+" mL/kg/hr":"—"}`,
+      `Net balance: ${ioNet>0?"+":""}${ioNet} mL${ioNetPerKg!==null?` (${ioNetPerKg} mL/kg)`:""}`,
+      `Urine output: ${ioUop!==null?ioUop+" mL/kg/hr"+(ioNoUrineConfirmed&&!ioHasUrineEntry?" (clinician-confirmed: no urine this period)":""):"not assessed — no urine entry charted (not measured zero)"}`,
       "",
       "Entries:",
       ...ioEntries.map(e=>`${e.time?e.time+" — ":""}${e.type}: ${e.kind==="in"?"+":"−"}${e.volume} mL`),
@@ -860,7 +1423,7 @@ export default function ToolDetailScreen() {
   function renderContent() {
     switch (id) {
       // ── GROWTH CHARTS ─────────────────────────────────────────────────────
-      // ── DOSE DOUBLE-CHECK ─────────────────────────────────────────────
+      // ── DOSE DOUBLE-CHECK — lib/doseCheck.ts (never false-pass) ───────────
       case "dose-check": {
         const c = {
           card: { backgroundColor: card, borderRadius: 14, borderWidth: 1, borderColor: border, padding: 14 },
@@ -871,38 +1434,46 @@ export default function ToolDetailScreen() {
         const dcDrug = DRUGS.find(d=>d.id===dcDrugId) || null;
         const dcMatches = dcQuery.trim() ? DRUGS.filter(d=>matchesDrugQuery([d.name, d.genericName ?? ""], dcQuery)).slice(0,8) : [];
         const dcDose = dcDrug ? dcDrug.doses[Math.min(dcDoseIdx, dcDrug.doses.length-1)] : null;
+        // Prepared amount is a TOTAL (e.g. mg), while formulary rows carry
+        // units like "mg/kg/dose" — normalise the row unit to its base unit
+        // at this boundary so lib/doseCheck compares like with like. The
+        // perKg flag (verified consistent with the unit) drives scaling.
         const dcBaseUnit = dcDose ? dcDose.unit.split("/")[0].trim() : "";
         const massToMg: Record<string, number> = { mg: 1, mcg: 0.001, g: 1000 };
-        let dcLo: number | null = null, dcHi: number | null = null, dcVerdict: string | null = null, dcColor = "#059669";
-        if (dcDose && weight > 0) {
-          const perKgDose = dcDose.perKg || dcDose.unit.includes("/kg");
-          const lo0 = dcDose.min ?? dcDose.value ?? 0;
-          const hi0 = dcDose.max ?? dcDose.value ?? lo0;
-          dcLo = perKgDose ? lo0 * weight : lo0;
-          dcHi = perKgDose ? hi0 * weight : hi0;
-          const caps = [dcDose.maxSingleDose_num, dcDose.adultMaxDose_num].filter((x): x is number => typeof x === "number");
-          if (caps.length) dcHi = Math.min(dcHi, Math.min(...caps));
-          const amt = parseFloat(dcAmount);
-          if (Number.isFinite(amt) && amt > 0) {
-            let amtBase: number | null = null;
-            if (massToMg[dcUnit] !== undefined && massToMg[dcBaseUnit] !== undefined) amtBase = (amt * massToMg[dcUnit]) / massToMg[dcBaseUnit];
-            else if (dcUnit === dcBaseUnit) amtBase = amt;
-            if (amtBase === null) { dcVerdict = "Units do not match — check the dose in " + dcBaseUnit + "."; dcColor = "#D97706"; }
-            else if (amtBase < dcLo * 0.995) { dcVerdict = "✗ TOO LOW — below the correct range"; dcColor = "#DC2626"; }
-            else if (amtBase > dcHi * 1.005) { dcVerdict = "✗ TOO HIGH — DANGER, recalculate"; dcColor = "#DC2626"; }
-            else { dcVerdict = "✓ WITHIN THE CORRECT RANGE"; dcColor = "#059669"; }
-          }
+        const dcAmt = strictNumber(dcAmount);
+        let dcAmtBase: number | null = null;
+        if (Number.isFinite(dcAmt) && dcAmt > 0) {
+          if (dcUnit === dcBaseUnit) dcAmtBase = dcAmt;
+          else if (massToMg[dcUnit] !== undefined && massToMg[dcBaseUnit] !== undefined) dcAmtBase = (dcAmt * massToMg[dcUnit]) / massToMg[dcBaseUnit];
         }
-        const fmtN = (n: number) => n >= 100 ? Math.round(n).toString() : n >= 10 ? (+n.toFixed(1)).toString() : (+n.toFixed(2)).toString();
+        const dcResult = dcDose && dcAmtBase !== null
+          ? checkPreparedDose({
+              row: { ...dcDose, unit: dcBaseUnit },
+              preparedDose: dcAmtBase,
+              preparedUnit: dcBaseUnit,
+              weightKg: weightConfirmed ? weight : 0,
+              ageMonths: dcAgeMonths.trim() ? strictNumber(dcAgeMonths) : undefined,
+              routePrepared: dcRoute,
+              dosesPerDay: dcDosesPerDay.trim() ? strictNumber(dcDosesPerDay) : undefined,
+              cumulativeAlreadyGiven: dcCumulative.trim() ? strictNumber(dcCumulative) : undefined,
+            })
+          : dcDose && Number.isFinite(dcAmt) && dcAmt > 0
+            ? { verdict: "cannot-verify" as const, reasons: [`Unit mismatch: prepared in ${dcUnit}, formulary row is in ${dcBaseUnit}. Convert and re-check — never compare across units.`] }
+            : null;
+        const dcColor = dcResult?.verdict === "pass" ? "#059669" : dcResult?.verdict === "fail" ? "#DC2626" : "#D97706";
+        const dcVerdictLabel = dcResult?.verdict === "pass" ? "✓ WITHIN RANGE" : dcResult?.verdict === "fail" ? "✗ OUT OF RANGE — DO NOT GIVE, RECALCULATE" : "⚠ CANNOT VERIFY — do not treat as a pass";
+        const fmtN = (n: number) => n >= 100 ? Math.round(n).toString() : n >= 10 ? (+n.toFixed(1)).toString() : (+n.toFixed(3)).toString();
+        const dcRoutes = dcDrug ? [...new Set(dcDrug.doses.map(d=>d.route))] : [];
+        const dcUnitOptions = dcBaseUnit ? [...new Set([dcBaseUnit, ...(massToMg[dcBaseUnit] !== undefined ? ["mg","mcg","g"] : [])])] : ["mg","mcg","g","units","mL"];
         return (
           <View style={{gap:12}}>
-            <View style={c.card}><Text style={c.cardTitle}>Dose Double-Check — {weight} kg</Text>
-              <Text style={c.note}>Enter the dose that was prepared — the app will tell you whether it is in the correct range at this weight. First choose the drug:</Text>
+            <View style={c.card}><Text style={c.cardTitle}>Dose Double-Check — {weightConfirmed ? `${weight} kg` : "set patient weight first"}</Text>
+              <Text style={c.note}>Choose the drug and the exact use/route row, confirm the route you prepared for, then enter the prepared TOTAL dose. Per-day rows need doses/day that matches the row frequency; fixed, absolute (non-weight-based) rows without a structured age/weight band, non-calculable, infusion-rate and unrecorded-basis rows can never pass here. Enter age so weight-for-age plausibility is cross-checked.</Text>
               <TextInput style={inputStyle} value={dcQuery} onChangeText={(t)=>{setDcQuery(t);}} placeholder="Type the drug name…" placeholderTextColor={tm} />
               {dcMatches.length>0 && (
                 <View style={{gap:6, marginTop:8}}>
                   {dcMatches.map(d=>(
-                    <TouchableOpacity key={d.id} onPress={()=>{setDcDrugId(d.id); setDcDoseIdx(0); setDcQuery(d.name);}} style={{padding:10, borderRadius:10, borderWidth:1, borderColor: dcDrugId===d.id ? "#059669" : border, backgroundColor: dcDrugId===d.id ? "#05966918" : "transparent"}}>
+                    <TouchableOpacity key={d.id} onPress={()=>{setDcDrugId(d.id); setDcDoseIdx(0); setDcRoute(""); setDcQuery(d.name);}} style={{padding:10, borderRadius:10, borderWidth:1, borderColor: dcDrugId===d.id ? "#059669" : border, backgroundColor: dcDrugId===d.id ? "#05966918" : "transparent"}}>
                       <Text style={{color:tp, fontWeight:"700", fontSize: Math.round(13.5 * activeTextScale)}}>{d.name}</Text>
                     </TouchableOpacity>
                   ))}
@@ -913,28 +1484,59 @@ export default function ToolDetailScreen() {
               <View style={c.card}><Text style={c.cardTitle}>{dcDrug.name} — choose the use</Text>
                 <View style={{flexDirection:"row", flexWrap:"wrap", gap:6}}>
                   {dcDrug.doses.map((dd,i)=>(
-                    <TouchableOpacity key={i} onPress={()=>setDcDoseIdx(i)} style={{paddingHorizontal:10, paddingVertical:7, borderRadius:999, borderWidth:1, borderColor: dcDoseIdx===i ? "#059669" : border, backgroundColor: dcDoseIdx===i ? "#059669" : "transparent"}}>
+                    <TouchableOpacity key={i} onPress={()=>{setDcDoseIdx(i); setDcUnit(dd.unit.split("/")[0].trim());}} style={{paddingHorizontal:10, paddingVertical:7, borderRadius:999, borderWidth:1, borderColor: dcDoseIdx===i ? "#059669" : border, backgroundColor: dcDoseIdx===i ? "#059669" : "transparent"}}>
                       <Text style={{color: dcDoseIdx===i ? "#FFFFFF" : tp, fontWeight:"700", fontSize: Math.round(11.5 * activeTextScale)}}>{dd.label || dd.route || ("Dose " + (i+1))}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
-                <Text style={[c.note, {marginTop:8}]}>Correct range at this weight: <Text style={{fontWeight:"800", color:tp}}>{dcLo!==null && dcHi!==null ? fmtN(dcLo) + " – " + fmtN(dcHi) + " " + dcBaseUnit : "—"}</Text> ({dcDose.min ?? dcDose.value}–{dcDose.max ?? dcDose.value} {dcDose.unit})</Text>
-                <View style={{flexDirection:"row", gap:8, marginTop:6}}>
-                  <TextInput style={[inputStyle, {flex:1}]} value={dcAmount} onChangeText={setDcAmount} keyboardType="decimal-pad" placeholder="Prepared dose" placeholderTextColor={tm} />
+                <Text style={[c.note, {marginTop:8}]}>
+                  Selected row: <Text style={{fontWeight:"800", color:tp}}>{dcDose.label ? dcDose.label + " · " : ""}{dcDose.route} · {dcDose.min ?? dcDose.value}{dcDose.max !== undefined && dcDose.max !== (dcDose.min ?? dcDose.value) ? `–${dcDose.max}` : ""} {dcDose.unit}</Text>
+                  {dcDose.doseBasis ? ` · basis: ${dcDose.doseBasis}` : " · basis not recorded"}
+                  {dcDose.calculable === false ? " · NOT CALCULABLE" : ""}
+                  {dcDose.frequency ? ` · ${dcDose.frequency}` : ""}
+                </Text>
+                <Text style={[c.note, {marginTop:10, fontWeight:"700"}]}>Route you prepared for (must match the row):</Text>
+                <View style={{flexDirection:"row", flexWrap:"wrap", gap:6, marginTop:6}}>
+                  {dcRoutes.map(r=>(
+                    <TouchableOpacity key={r} onPress={()=>setDcRoute(r)} style={{paddingHorizontal:10, paddingVertical:7, borderRadius:999, borderWidth:1, borderColor: dcRoute===r ? "#059669" : border, backgroundColor: dcRoute===r ? "#059669" : "transparent"}}>
+                      <Text style={{color: dcRoute===r ? "#FFFFFF" : tp, fontWeight:"700", fontSize: Math.round(11.5 * activeTextScale)}}>{r}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={{flexDirection:"row", gap:8, marginTop:10}}>
+                  <TextInput style={[inputStyle, {flex:1}]} value={dcAgeMonths} onChangeText={setDcAgeMonths} keyboardType="decimal-pad" placeholder="Age (months) — for plausibility check" placeholderTextColor={tm} />
+                  {dcDose.doseBasis === "per-day" && (
+                    <TextInput style={[inputStyle, {flex:1}]} value={dcDosesPerDay} onChangeText={setDcDosesPerDay} keyboardType="decimal-pad" placeholder="Doses per day (required)" placeholderTextColor={tm} />
+                  )}
+                </View>
+                {dcDose.maxCumulativeDose_num !== undefined && (
+                  <TextInput style={[inputStyle, {marginTop:8}]} value={dcCumulative} onChangeText={setDcCumulative} keyboardType="decimal-pad" placeholder={`Total already given (${dcBaseUnit}) — cumulative max ${dcDose.maxCumulativeDose_num} ${dcBaseUnit}`} placeholderTextColor={tm} />
+                )}
+                <View style={{flexDirection:"row", gap:8, marginTop:8}}>
+                  <TextInput style={[inputStyle, {flex:1}]} value={dcAmount} onChangeText={setDcAmount} keyboardType="decimal-pad" placeholder="Prepared total dose" placeholderTextColor={tm} />
                   <View style={{flexDirection:"row", gap:4}}>
-                    {["mg","mcg","g","units","mL"].map(u=>(
+                    {dcUnitOptions.map(u=>(
                       <TouchableOpacity key={u} onPress={()=>setDcUnit(u)} style={{paddingHorizontal:9, paddingVertical:10, borderRadius:10, borderWidth:1, borderColor: dcUnit===u ? "#059669" : border, backgroundColor: dcUnit===u ? "#059669" : "transparent"}}>
                         <Text style={{color: dcUnit===u ? "#FFFFFF" : tp, fontWeight:"700", fontSize:12}}>{u}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
                 </View>
-                {dcVerdict && (
+                {dcAmtBase !== null && dcUnit !== dcBaseUnit && (
+                  <Text style={[c.note, {marginTop:6}]}>Entered {dcAmt} {dcUnit} = {fmtN(dcAmtBase)} {dcBaseUnit} — checked in {dcBaseUnit}.</Text>
+                )}
+                {dcResult && (
                   <View style={{marginTop:10, borderRadius:10, padding:12, backgroundColor: dcColor + "1A", borderWidth:1, borderColor: dcColor}}>
-                    <Text style={{color: dcColor, fontWeight:"800", fontSize: Math.round(15 * activeTextScale)}}>{dcVerdict}</Text>
+                    <Text style={{color: dcColor, fontWeight:"800", fontSize: Math.round(15 * activeTextScale)}}>{dcVerdictLabel}</Text>
+                    {dcResult.expectedLow !== undefined && dcResult.expectedHigh !== undefined && (
+                      <Text style={{color: tp, fontWeight:"700", fontSize: Math.round(13 * activeTextScale), marginTop:4}}>Expected: {fmtN(dcResult.expectedLow)} – {fmtN(dcResult.expectedHigh)} {dcBaseUnit} at {weight} kg</Text>
+                    )}
+                    {dcResult.reasons.map((r,i)=>(
+                      <Text key={i} style={{color: tp, fontSize: Math.round(12.5 * activeTextScale), marginTop:4, lineHeight: Math.round(17 * activeTextScale)}}>{r}</Text>
+                    ))}
                   </View>
                 )}
-                <Text style={c.ref}>Reference: PeadsCal dataset — Harriet Lane 24e. This is only a check; the final decision always rests on clinical judgement and a second nurse's verification.</Text>
+                <Text style={c.ref}>Reference: PeadsCal dataset — Harriet Lane 24e / Nelson. This is only a check; the final decision always rests on clinical judgement and a second nurse's verification.</Text>
               </View>
             )}
           </View>
@@ -951,7 +1553,7 @@ export default function ToolDetailScreen() {
           </View>
           <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Weight-for-Age · Z-score (SD) · Nutritional Status Classification</Text>
 
-          <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>Sex</Text>
+          <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>Sex (select — not assumed)</Text>
           <View style={{flexDirection:"row",gap:8}}>
             {(["M","F"] as const).map(s=>(
               <TouchableOpacity key={s} onPress={()=>setGrowthSex(s)} style={{flex:1,paddingVertical:10,borderRadius:10,alignItems:"center",backgroundColor:growthSex===s?(s==="M"?"#0D9488":"#7C3AED"):isDark?"#1E293B":"#F1F5F9",borderWidth:2,borderColor:growthSex===s?(s==="M"?"#0D9488":"#7C3AED"):isDark?"#334155":"#CBD5E1"}}>
@@ -964,7 +1566,7 @@ export default function ToolDetailScreen() {
           <View style={{flexDirection:"row",gap:8}}>
             <TextInput style={[inputStyle,{flex:1}]} value={growthAge} onChangeText={setGrowthAge} keyboardType="decimal-pad" placeholder="e.g. 18" placeholderTextColor={tm}/>
             {(["months","years"] as const).map(u=>(
-              <TouchableOpacity key={u} onPress={()=>setGrowthAgeUnit(u)} style={{paddingHorizontal:12,paddingVertical:10,borderRadius:10,justifyContent:"center",backgroundColor:growthAgeUnit===u?"#0D9488":isDark?"#1E293B":"#F1F5F9",borderWidth:2,borderColor:growthAgeUnit===u?"#0D9488":isDark?"#334155":"#CBD5E1"}}>
+              <TouchableOpacity key={u} onPress={()=>{ setGrowthAge((cur)=>convertAgeText(cur,growthAgeUnit,u)); setGrowthAgeUnit(u); }} style={{paddingHorizontal:12,paddingVertical:10,borderRadius:10,justifyContent:"center",backgroundColor:growthAgeUnit===u?"#0D9488":isDark?"#1E293B":"#F1F5F9",borderWidth:2,borderColor:growthAgeUnit===u?"#0D9488":isDark?"#334155":"#CBD5E1"}}>
                 <Text style={{fontWeight:"700",fontSize: Math.round(13 * activeTextScale),color:growthAgeUnit===u?"#FFFFFF":tm}}>{u==="months"?"Months":"Years"}</Text>
               </TouchableOpacity>
             ))}
@@ -978,16 +1580,23 @@ export default function ToolDetailScreen() {
               {growthEdema&&<Feather name="check" size={13} color="#FFFFFF"/>}
             </View>
             <View style={{flex:1}}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:growthEdema?"#92400E":tp}}>Edema Detected?</Text>
-              <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,marginTop:1}}>Tick if pitting edema is present — affects weight interpretation</Text>
+              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:growthEdema?"#92400E":tp}}>Bilateral pitting oedema?</Text>
+              <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,marginTop:1}}>Bilateral pitting oedema = SAM criterion; also falsely elevates weight</Text>
             </View>
           </TouchableOpacity>
 
+          <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>MUAC (mm, 6–59 months — for SAM/MAM)</Text>
+          <TextInput style={inputStyle} value={growthMuac} onChangeText={setGrowthMuac} keyboardType="decimal-pad" placeholder="e.g. 118" placeholderTextColor={tm}/>
+          {growthMuacWarning&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ {growthMuacWarning}</Text>}
+          {growthMuac.trim()!==""&&!growthMuacWarning&&growthNutrition==="not-acute-malnutrition"&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#16A34A",fontWeight:"700"}}>MUAC assessed (6–59 mo): not SAM/MAM by MUAC{ growthEdema ? " — but bilateral oedema defines SAM, see banner" : ""}.</Text>}
+          {(growthNutrition==="SAM"||growthNutrition==="MAM")&&<View style={{backgroundColor:growthNutrition==="SAM"?"#FEE2E2":"#FEF9C3",borderColor:growthNutrition==="SAM"?"#DC2626":"#FDE047",borderWidth:2,borderRadius:10,padding:12}}><Text style={{color:growthNutrition==="SAM"?"#DC2626":"#92400E",fontWeight:"800",fontSize: Math.round(13 * activeTextScale)}}>{growthNutrition==="SAM"?"CRITICAL: Severe Acute Malnutrition (SAM)":"Moderate Acute Malnutrition (MAM)"}</Text><Text style={{color:tm,fontSize: Math.round(12 * activeTextScale),marginTop:2}}>{growthNutrition==="SAM"?"Refer to Dietitian — Initiate SAM Protocol. ":""}{SAM_NOTE}</Text></View>}
+
+          {(!growthSex||(growthAgeMonths>216))&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#D97706",fontWeight:"700"}}>{growthAgeMonths>216?"Age is beyond the WHO weight-for-age table (max 216 months / 18 years) — no centile is shown.":"Select the child's sex to see the centile — sex is never assumed."}</Text>}
+          {growthWeight.trim()!==""&&!growthWtPlausible&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Weight {growthWeight} kg is outside the plausible paediatric range (0.5–150 kg) — re-check the entry; no centile is shown.</Text>}
           {growthResult&&growthRefs&&(
             <View style={{gap:10}}>
-              {growthEdema&&<View style={{backgroundColor:"#FEF9C3",borderColor:"#FDE047",borderWidth:1.5,borderRadius:10,padding:10,flexDirection:"row",alignItems:"flex-start",gap:8}}><Feather name="droplet" size={16} color="#B45309"/><Text style={{flex:1,fontSize: Math.round(12 * activeTextScale),color:"#92400E",fontWeight:"600"}}>Weight may be falsely elevated due to fluid overload. Z-score may underestimate severity.{"\n"}<Text style={{fontStyle:"italic",fontWeight:"400"}}>Ref: Nelson's Pediatric Nutrition</Text></Text></View>}
+              {growthEdema&&<View style={{backgroundColor:"#FEF9C3",borderColor:"#FDE047",borderWidth:1.5,borderRadius:10,padding:10,flexDirection:"row",alignItems:"flex-start",gap:8}}><Feather name="droplet" size={16} color="#B45309"/><Text style={{flex:1,fontSize: Math.round(12 * activeTextScale),color:"#92400E",fontWeight:"600"}}>Weight may be falsely elevated due to fluid overload. Z-score may underestimate severity.{"\n"}<Text style={{fontStyle:"italic",fontWeight:"400"}}>Note: bilateral oedema itself defines SAM (Nelson Ch.62/WHO) — see nutrition banner</Text></Text></View>}
               {fttAlert&&<View style={{backgroundColor:"#FEE2E2",borderColor:"#DC2626",borderWidth:2,borderRadius:10,padding:12,flexDirection:"row",alignItems:"center",gap:8}}><Feather name="trending-down" size={18} color="#DC2626"/><View style={{flex:1}}><Text style={{color:"#DC2626",fontWeight:"800",fontSize: Math.round(13 * activeTextScale)}}>Warning: Potential Growth Failure</Text><Text style={{color:"#B91C1C",fontSize: Math.round(12 * activeTextScale),marginTop:2}}>Percentile has crossed a major centile line since last saved entry.</Text></View></View>}
-              {growthResult.samAlert&&<View style={{backgroundColor:"#FEE2E2",borderColor:"#DC2626",borderWidth:2,borderRadius:10,padding:12,flexDirection:"row",alignItems:"center",gap:8}}><Feather name="alert-triangle" size={20} color="#DC2626"/><View style={{flex:1}}><Text style={{color:"#DC2626",fontWeight:"800",fontSize: Math.round(13 * activeTextScale)}}>CRITICAL: Severe Acute Malnutrition</Text><Text style={{color:"#B91C1C",fontSize: Math.round(12 * activeTextScale),marginTop:2}}>Refer to Dietitian — Initiate SAM Protocol</Text></View></View>}
               <View style={{flexDirection:"row",gap:8}}>
                 <View style={{flex:1,backgroundColor:growthResult.color+"18",borderColor:growthResult.color+"50",borderWidth:1.5,borderRadius:10,padding:12,alignItems:"center"}}>
                   <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontWeight:"600",marginBottom:2}}>Z-SCORE (SD)</Text>
@@ -1000,7 +1609,7 @@ export default function ToolDetailScreen() {
                 </View>
               </View>
               <View style={{backgroundColor:growthResult.nutritionColor+"15",borderColor:growthResult.nutritionColor+"60",borderWidth:1.5,borderRadius:10,padding:12}}>
-                <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontWeight:"600",marginBottom:2}}>NUTRITIONAL STATUS</Text>
+                <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontWeight:"600",marginBottom:2}}>WEIGHT-FOR-AGE STATUS (not SAM/MAM)</Text>
                 <Text style={{fontSize: Math.round(15 * activeTextScale),fontWeight:"800",color:growthResult.nutritionColor}}>{growthResult.nutritionStatus}</Text>
                 <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:3}}>{growthResult.note}</Text>
               </View>
@@ -1008,17 +1617,19 @@ export default function ToolDetailScreen() {
                 <Feather name="save" size={15} color="#FFFFFF"/>
                 <Text style={{color:"#FFFFFF",fontWeight:"700",fontSize: Math.round(14 * activeTextScale)}}>Save This Entry</Text>
               </TouchableOpacity>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Reference at {Math.round(growthAgeMonths)} mo ({growthSex==="M"?"Boys":"Girls"}): P3 = {growthRefs[0]} kg · P50 = {growthRefs[2]} kg · P97 = {growthRefs[4]} kg</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Reference for {Math.round(growthAgeMonths)} mo ({growthSex==="M"?"Boys":"Girls"}){growthInterp?.interpolated?` — interpolated between the ${growthInterp.anchorLowMonths}-mo and ${growthInterp.anchorHighMonths}-mo anchor rows`:""}: P3 = {growthRefs[0]} kg · P50 = {growthRefs[2]} kg · P97 = {growthRefs[4]} kg</Text>
             </View>
           )}
 
           {growthEntries.length>0&&(
             <View style={{backgroundColor:isDark?"#0F172A":"#F0FDF4",borderColor:isDark?"#1A3A2A":"#BBF7D0",borderWidth:1,borderRadius:10,padding:12}}>
               <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-                <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"800",color:"#16A34A"}}>Z-Score Trend ({growthEntries.length} saved)</Text>
+                <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"800",color:"#16A34A"}}>Z-Score Trend ({growthEntries.length} saved — not patient-bound)</Text>
                 <TouchableOpacity onPress={clearGrowthEntries}><Text style={{fontSize: Math.round(11 * activeTextScale),color:"#DC2626",fontWeight:"600"}}>Clear</Text></TouchableOpacity>
               </View>
-              <View style={{flexDirection:"row",alignItems:"flex-end",gap:6,marginBottom:8}}>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginBottom:6}}>Saved on this device with dates/ages below. Clear before charting a different child — trend and growth-failure alerts compare against the last saved entry only after you confirm it is the same child.</Text>
+              <Chip label={growthSameChild?"Last saved entry IS this child ✓ (tap to undo)":"Confirm: last saved entry is THIS child"} color="#0D9488" selected={growthSameChild} onPress={()=>setGrowthSameChild(!growthSameChild)} isDark={isDark}/>
+              <View style={{flexDirection:"row",alignItems:"flex-end",gap:6,marginBottom:8,marginTop:8}}>
                 {growthEntries.map((entry)=>{
                   const dc=entry.zscore<-3?"#DC2626":entry.zscore<-2?"#F59E0B":"#16A34A";
                   const bh=Math.max(8,Math.min(40,24+entry.zscore*6));
@@ -1036,9 +1647,9 @@ export default function ToolDetailScreen() {
           <View style={{flexDirection:"row",justifyContent:"flex-end"}}>
             <StarButton isFav={isFav("tool-vis")} onToggle={()=>toggleFav({id:"tool-vis",type:"tool",label:"VIS / Cardiac",color:"#E53E3E"})} size={18} color="#E53E3E"/>
           </View>
-          <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Vasoactive-Inotropic Score (Wernovsky et al. 1995){"\n"}VIS = Dopa + Dobu + 100×Epi + 10×Milrinone + 10000×Vaso + 100×Norepi</Text>
+          <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Vasoactive-Inotropic Score (Wernovsky et al. 1995){"\n"}VIS = Dopa + Dobu + 100×Epi + 10×Milrinone + 10000×Vaso (units/kg/min) + 100×Norepi — vasopressin below is entered in units/kg/HR and converted (÷60)</Text>
           {(["dopa","dobu","epi","mil","vaso","norepi"] as const).map(key=>{
-            const labels:Record<string,string>={dopa:"Dopamine (mcg/kg/min)",dobu:"Dobutamine (mcg/kg/min)",epi:"Epinephrine (mcg/kg/min)",mil:"Milrinone (mcg/kg/min)",vaso:"Vasopressin (units/kg/min)",norepi:"Norepinephrine (mcg/kg/min)"};
+            const labels:Record<string,string>={dopa:"Dopamine (mcg/kg/min)",dobu:"Dobutamine (mcg/kg/min)",epi:"Epinephrine (mcg/kg/min)",mil:"Milrinone (mcg/kg/min)",vaso:"Vasopressin (units/kg/HR — converted ÷60)",norepi:"Norepinephrine (mcg/kg/min)"};
             return(
               <View key={key}>
                 <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>{labels[key]}</Text>
@@ -1047,8 +1658,9 @@ export default function ToolDetailScreen() {
             );
           })}
           <View style={{backgroundColor:visResult.color+"15",borderColor:visResult.color+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
-            <Text style={{fontSize: Math.round(24 * activeTextScale),fontWeight:"900",color:visResult.color}}>VIS = {visScore}</Text>
-            <Text style={{fontSize: Math.round(13 * activeTextScale),color:tm,marginTop:4}}>{visResult.label}</Text>
+            <Text style={{fontSize: Math.round(24 * activeTextScale),fontWeight:"900",color:visResult.color}}>VIS = {visScoreValue === null ? "—" : +visScoreValue.toFixed(1)}</Text>
+            <Text style={{fontSize: Math.round(13 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>{visResult.label}</Text>
+            <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:6,textAlign:"center"}}>{VIS_NOTE}</Text>
           </View>
 
           {/* BP & Growth Calculator */}
@@ -1077,6 +1689,8 @@ export default function ToolDetailScreen() {
       // ── CARE BUNDLES ──────────────────────────────────────────────────────
       case "bundles": return (
         <View style={{gap:10}}>
+          <Text style={{fontSize: Math.round(11.5 * activeTextScale),color:"#D97706",fontWeight:"700"}}>⚠ These bundles are largely ADULT-derived (FASTHUG/VAP/CLABSI/CAUTI) and are not in Harriet Lane 24e. Adult-only items are labelled in-line — apply only per your paediatric unit protocol. Ticks are saved on this device for TODAY only ({bundleDateStr}); a previous day's checklist is not restored. Reset for each new patient.</Text>
+          {bundlesStaleNotice&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ A checklist from a previous day (or undated) was found and NOT restored — today's bundles start unticked. Do not read yesterday's ticks as this patient's.</Text>}
           <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
             <Chip label={`FASTHUG (${fasthugPct}%)`} color="#0D9488" selected={bundleTab==="fasthug"} onPress={()=>setBundleTab("fasthug")} isDark={isDark}/>
             <Chip label={`VAP (${vapPct}%)`} color="#E53E3E" selected={bundleTab==="vap"} onPress={()=>setBundleTab("vap")} isDark={isDark}/>
@@ -1089,12 +1703,12 @@ export default function ToolDetailScreen() {
               <View style={{height:6,borderRadius:3,backgroundColor:isDark?"#1D5243":"#E2E8F0"}}><View style={{height:6,borderRadius:3,width:`${fasthugPct}%` as any,backgroundColor:fasthugPct===100?"#16A34A":"#0D9488"}}/></View>
               <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm}}>{fasthugChecked.filter(Boolean).length}/{FASTHUG_BUNDLE.length} complete</Text>
               {FASTHUG_BUNDLE.map((item,i)=>(
-                <TouchableOpacity key={i} onPress={()=>setFasthugChecked(p=>p.map((v,j)=>j===i?!v:v))} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
+                <TouchableOpacity key={i} onPress={()=>{markBundleDirty("fasthug",i,!fasthugChecked[i]);setFasthugChecked(p=>p.map((v,j)=>j===i?!v:v));}} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
                   <View style={{width:22,height:22,borderRadius:6,borderWidth:2,justifyContent:"center",alignItems:"center",backgroundColor:fasthugChecked[i]?"#16A34A":"transparent",borderColor:fasthugChecked[i]?"#16A34A":isDark?"#3D5470":"#CBD5E1"}}>{fasthugChecked[i]&&<Feather name="check" size={12} color="#FFF"/>}</View>
                   <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:fasthugChecked[i]?tm:tp,textDecorationLine:fasthugChecked[i]?"line-through":"none"}}>{item}</Text>
                 </TouchableOpacity>
               ))}
-              <TouchableOpacity onPress={()=>setFasthugChecked(FASTHUG_BUNDLE.map(()=>false))} style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:8}}><Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset checklist</Text></TouchableOpacity>
+              <TouchableOpacity onPress={()=>{markBundleReset("fasthug",FASTHUG_BUNDLE.length);setFasthugChecked(FASTHUG_BUNDLE.map(()=>false));}} style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:8}}><Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset checklist</Text></TouchableOpacity>
             </>
           )}
           {bundleTab==="vap"&&(
@@ -1102,12 +1716,12 @@ export default function ToolDetailScreen() {
               <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:"#E53E3E"}}>Ventilator-Associated Pneumonia (VAP) Prevention</Text>
               <View style={{height:6,borderRadius:3,backgroundColor:isDark?"#1D5243":"#E2E8F0"}}><View style={{height:6,borderRadius:3,width:`${vapPct}%` as any,backgroundColor:vapPct===100?"#16A34A":"#E53E3E"}}/></View>
               {VAP_BUNDLE_UPDATED.map((item,i)=>(
-                <TouchableOpacity key={i} onPress={()=>setVapChecked(p=>p.map((v,j)=>j===i?!v:v))} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
+                <TouchableOpacity key={i} onPress={()=>{markBundleDirty("vap",i,!vapChecked[i]);setVapChecked(p=>p.map((v,j)=>j===i?!v:v));}} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
                   <View style={{width:22,height:22,borderRadius:6,borderWidth:2,justifyContent:"center",alignItems:"center",backgroundColor:vapChecked[i]?"#16A34A":"transparent",borderColor:vapChecked[i]?"#16A34A":isDark?"#3D5470":"#CBD5E1"}}>{vapChecked[i]&&<Feather name="check" size={12} color="#FFF"/>}</View>
                   <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:vapChecked[i]?tm:tp,textDecorationLine:vapChecked[i]?"line-through":"none"}}>{item}</Text>
                 </TouchableOpacity>
               ))}
-              <TouchableOpacity onPress={()=>setVapChecked(VAP_BUNDLE_UPDATED.map(()=>false))} style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:8}}><Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset checklist</Text></TouchableOpacity>
+              <TouchableOpacity onPress={()=>{markBundleReset("vap",VAP_BUNDLE_UPDATED.length);setVapChecked(VAP_BUNDLE_UPDATED.map(()=>false));}} style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:8}}><Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset checklist</Text></TouchableOpacity>
             </>
           )}
           {bundleTab==="clabsi"&&(
@@ -1115,12 +1729,12 @@ export default function ToolDetailScreen() {
               <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:"#7C3AED"}}>CLABSI Prevention (Central Line Bundle)</Text>
               <View style={{height:6,borderRadius:3,backgroundColor:isDark?"#1D5243":"#E2E8F0"}}><View style={{height:6,borderRadius:3,width:`${clabsiPct}%` as any,backgroundColor:clabsiPct===100?"#16A34A":"#7C3AED"}}/></View>
               {CLABSI_BUNDLE_UPDATED.map((item,i)=>(
-                <TouchableOpacity key={i} onPress={()=>setClabsiChecked(p=>p.map((v,j)=>j===i?!v:v))} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
+                <TouchableOpacity key={i} onPress={()=>{markBundleDirty("clabsi",i,!clabsiChecked[i]);setClabsiChecked(p=>p.map((v,j)=>j===i?!v:v));}} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
                   <View style={{width:22,height:22,borderRadius:6,borderWidth:2,justifyContent:"center",alignItems:"center",backgroundColor:clabsiChecked[i]?"#16A34A":"transparent",borderColor:clabsiChecked[i]?"#16A34A":isDark?"#3D5470":"#CBD5E1"}}>{clabsiChecked[i]&&<Feather name="check" size={12} color="#FFF"/>}</View>
                   <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:clabsiChecked[i]?tm:tp,textDecorationLine:clabsiChecked[i]?"line-through":"none"}}>{item}</Text>
                 </TouchableOpacity>
               ))}
-              <TouchableOpacity onPress={()=>setClabsiChecked(CLABSI_BUNDLE_UPDATED.map(()=>false))} style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:8}}><Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset checklist</Text></TouchableOpacity>
+              <TouchableOpacity onPress={()=>{markBundleReset("clabsi",CLABSI_BUNDLE_UPDATED.length);setClabsiChecked(CLABSI_BUNDLE_UPDATED.map(()=>false));}} style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:8}}><Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset checklist</Text></TouchableOpacity>
             </>
           )}
           {bundleTab==="cauti"&&(
@@ -1128,18 +1742,18 @@ export default function ToolDetailScreen() {
               <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:"#F59E0B"}}>CAUTI Prevention (Urinary Catheter Bundle)</Text>
               <View style={{height:6,borderRadius:3,backgroundColor:isDark?"#1D5243":"#E2E8F0"}}><View style={{height:6,borderRadius:3,width:`${cautiPct}%` as any,backgroundColor:cautiPct===100?"#16A34A":"#F59E0B"}}/></View>
               {CAUTI_BUNDLE.map((item,i)=>(
-                <TouchableOpacity key={i} onPress={()=>setCautiChecked(p=>p.map((v,j)=>j===i?!v:v))} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
+                <TouchableOpacity key={i} onPress={()=>{markBundleDirty("cauti",i,!cautiChecked[i]);setCautiChecked(p=>p.map((v,j)=>j===i?!v:v));}} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
                   <View style={{width:22,height:22,borderRadius:6,borderWidth:2,justifyContent:"center",alignItems:"center",backgroundColor:cautiChecked[i]?"#16A34A":"transparent",borderColor:cautiChecked[i]?"#16A34A":isDark?"#3D5470":"#CBD5E1"}}>{cautiChecked[i]&&<Feather name="check" size={12} color="#FFF"/>}</View>
                   <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:cautiChecked[i]?tm:tp,textDecorationLine:cautiChecked[i]?"line-through":"none"}}>{item}</Text>
                 </TouchableOpacity>
               ))}
-              <TouchableOpacity onPress={()=>setCautiChecked(CAUTI_BUNDLE.map(()=>false))} style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:8}}><Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset checklist</Text></TouchableOpacity>
+              <TouchableOpacity onPress={()=>{markBundleReset("cauti",CAUTI_BUNDLE.length);setCautiChecked(CAUTI_BUNDLE.map(()=>false));}} style={{flexDirection:"row",alignItems:"center",gap:6,paddingVertical:8}}><Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset checklist</Text></TouchableOpacity>
             </>
           )}
-          <TouchableOpacity onPress={()=>{setFasthugChecked(FASTHUG_BUNDLE.map(()=>false));setVapChecked(VAP_BUNDLE_UPDATED.map(()=>false));setClabsiChecked(CLABSI_BUNDLE_UPDATED.map(()=>false));setCautiChecked(CAUTI_BUNDLE.map(()=>false));}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1A0505":"#FEE2E2",marginTop:8}}>
+          <TouchableOpacity onPress={()=>{markBundleReset("fasthug",FASTHUG_BUNDLE.length);markBundleReset("vap",VAP_BUNDLE_UPDATED.length);markBundleReset("clabsi",CLABSI_BUNDLE_UPDATED.length);markBundleReset("cauti",CAUTI_BUNDLE.length);setFasthugChecked(FASTHUG_BUNDLE.map(()=>false));setVapChecked(VAP_BUNDLE_UPDATED.map(()=>false));setClabsiChecked(CLABSI_BUNDLE_UPDATED.map(()=>false));setCautiChecked(CAUTI_BUNDLE.map(()=>false));}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1A0505":"#FEE2E2",marginTop:8}}>
             <Feather name="rotate-ccw" size={14} color="#DC2626"/><Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#DC2626"}}>Reset All Bundles</Text>
           </TouchableOpacity>
-        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: FASTHUG — Vincent, Crit Care 2005 · VAP / CLABSI / CAUTI bundles — IHI & Solutions for Patient Safety (SPS)</Text>
+        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: FASTHUG — Vincent, Crit Care 2005 (adult) · VAP / CLABSI / CAUTI bundles — IHI & Solutions for Patient Safety (SPS); paediatric adaptation per local protocol</Text>
         </View>
       );
 
@@ -1149,50 +1763,80 @@ export default function ToolDetailScreen() {
           <View style={{flexDirection:"row",justifyContent:"flex-end"}}>
             <StarButton isFav={isFav("tool-fluids")} onToggle={()=>toggleFav({id:"tool-fluids",type:"tool",label:"IV Fluids",color:"#14B8A6"})} size={18} color="#14B8A6"/>
           </View>
-          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Holliday-Segar · Harriet Lane 24e · Nelson 22e</Text>
+          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Holliday-Segar · Harriet Lane 24e Ch.11 (fluids) / Ch.18 (neonatal) · AAP 2018 isotonic maintenance</Text>
           <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>Patient Weight (kg)</Text>
           <TextInput style={inputStyle} value={fluidWt} onChangeText={setFluidWt} keyboardType="decimal-pad" placeholder="e.g. 15" placeholderTextColor={tm}/>
+          {fluidWt.trim()!==""&&!fluidWtPlausible&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Weight {fluidWt} kg is outside the plausible paediatric range (0.5–150 kg) — re-check for a decimal/unit slip; no fluid volumes are calculated.</Text>}
           <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>Clinical Scenario</Text>
           <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
             {[{key:"maintenance",label:"Maintenance"},{key:"neonatal",label:"Neonatal"},{key:"dehydration",label:"Dehydration"},{key:"resuscitation",label:"Resuscitation"},{key:"dka",label:"DKA / Metabolic"}].map(s=>(
               <Chip key={s.key} label={s.label} color={s.key==="resuscitation"||s.key==="dka"?"#DC2626":s.key==="neonatal"?"#7C3AED":"#14B8A6"} selected={scenario===s.key as any} onPress={()=>setScenario(s.key as any)} isDark={isDark}/>
             ))}
           </View>
-          <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>Maintenance Target</Text>
+          <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>Maintenance Target (100% pre-selected — change if restricted)</Text>
           <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
-            {([{key:100,label:"100% (Full)"},{key:75,label:"75% (3/4)"},{key:66,label:"66% (2/3)"},{key:50,label:"50% (1/2)"}]).map(m=>(
+            {([{key:100,label:"100% (Full — default)"},{key:75,label:"75% (3/4)"},{key:66,label:"66% (2/3)"},{key:50,label:"50% (1/2)"}]).map(m=>(
               <Chip key={m.key} label={m.label} color="#0D9488" selected={maintTarget===m.key as any} onPress={()=>setMaintTarget(m.key as any)} isDark={isDark}/>
             ))}
           </View>
-          {maintenance&&(
+          <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+            <Chip label={urineEstablished?"Urine output established ✓":"Urine output established?"} color="#14B8A6" selected={urineEstablished} onPress={()=>{ const next=!urineEstablished; setUrineEstablished(next); if(!next) setKClToggle(false); }} isDark={isDark}/>
+            <Chip label={kClToggle&&urineEstablished?"Add KCl 20 mEq/L ✓":"Add KCl 20 mEq/L"} color="#14B8A6" selected={kClToggle&&urineEstablished} onPress={()=>{ if(!urineEstablished){ setKclBlockedMsg(true); return; } setKclBlockedMsg(false); setKClToggle(!kClToggle); }} isDark={isDark}/>
+          </View>
+          {(kclBlockedMsg||(kClToggle&&!urineEstablished))&&<Text style={{fontSize: Math.round(11.5 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>KCl NOT added: confirm urine output is established first (tap that chip yourself) — the app never asserts it for you (HL Ch.11).</Text>}
+          {scenario==="neonatal"&&(
+            <View style={{gap:8}}>
+              <View style={{flexDirection:"row",gap:8}}>
+                <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Day of life</Text><TextInput style={inputStyle} value={neoDay} onChangeText={setNeoDay} keyboardType="decimal-pad" placeholder="e.g. 2" placeholderTextColor={tm}/></View>
+                <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Birth weight (g)</Text><TextInput style={inputStyle} value={neoBirthWt} onChangeText={setNeoBirthWt} keyboardType="decimal-pad" placeholder="e.g. 1200" placeholderTextColor={tm}/></View>
+              </View>
+              {neoEnteredInvalid&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Day of life must be 1–28 and birth weight 300–6000 g — entered values outside this are not used; no neonatal estimate is shown.</Text>}
+              {neoRange&&<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tp,fontWeight:"700"}}>HL Table 18.3 estimate: {neoRange.lo}–{neoRange.hi} mL/kg/day{neoWtConsistent?` = ${Math.round(neoRange.lo*neoWtKg)}–${Math.round(neoRange.hi*neoWtKg)} mL/day at ${neoWtKg} kg`:""} (adjust for insensible losses, gestation, humidity, feeds and local neonatal protocol)</Text>}
+              {neoRange&&!neoWtConsistent&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ No mL/day total: patient weight {fluidWt.trim() === "" ? "is blank" : `${fluidWtNum} kg`} is implausible or contradicts birth weight {neoBirthWtNum} g (expected current weight roughly {+(neoBirthKg*0.7).toFixed(2)}–{+(neoBirthKg*1.6).toFixed(2)} kg) — re-check both weights (kg vs grams). Use the mL/kg/day range only until they agree.</Text>}
+            </View>
+          )}
+          {scenario==="neonatal"&&<ScenarioFluidPanel scenario={scenario} kCl={kClToggle&&urineEstablished} isDark={isDark} textMuted={tm} textPrimary={tp}/>}
+          {maintenance&&scenario!=="neonatal"&&(
             <>
-              {fluidWtNum>60&&(
-                <Text style={{fontSize: Math.round(11.5 * activeTextScale),color:"#D97706",fontWeight:"600"}}>⚠ Weight above 60 kg — Holliday-Segar is shown in full; many units cap total fluids in larger children. Confirm with your unit protocol.</Text>
+              {fluidWtNum>100&&(
+                <Text style={{fontSize: Math.round(11.5 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Entered weight {fluidWtNum} kg is used in full (no silent cap) — verify the weight; Holliday-Segar is not validated at this size.</Text>
+              )}
+              {maintenance.hourly421>120&&(
+                <Text style={{fontSize: Math.round(11.5 * activeTextScale),color:"#D97706",fontWeight:"600"}}>⚠ Rate exceeds the expert maintenance ceiling of ~120 mL/hr (HL Ch.11, absent cardiac/hepatic/renal pathology — lower if concerns). Cap per unit protocol.</Text>
               )}
               <View style={{backgroundColor:"#14B8A615",borderColor:"#14B8A640",borderWidth:1.5,borderRadius:12,padding:14}}>
                 <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#14B8A6",marginBottom:8}}>Maintenance Fluids {maintTarget<100?`(${maintTarget}% of Holliday-Segar)`:""}</Text>
                 <Row label="24-hour total" value={`${maintenance.daily} mL/day`} isDark={isDark}/>
-                <Row label="Hourly rate (4-2-1)" value={`${maintenance.hourly} mL/hr`} isDark={isDark}/>
+                <Row label="Hourly rate (daily ÷ 24)" value={`${maintenance.hourly} mL/hr`} isDark={isDark}/>
+                <Row label="Hourly rate (true 4-2-1)" value={`${maintenance.hourly421} mL/hr`} isDark={isDark}/>
+                <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:4}}>Daily÷24 and 4-2-1 differ slightly — prescribe ONE rate explicitly. Not suitable &lt;14 days old (use neonatal table).</Text>
               </View>
               <View style={{backgroundColor:"#DC262615",borderColor:"#DC262640",borderWidth:1.5,borderRadius:12,padding:14}}>
                 <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#DC2626",marginBottom:8}}>Resuscitation Bolus (crystalloid)</Text>
-                <Row label="10 mL/kg" value={`${Math.round(fluidWtNum*10)} mL`} isDark={isDark}/>
-                <Row label="20 mL/kg" value={`${Math.round(fluidWtNum*20)} mL`} isDark={isDark}/>
+                <Row label="10 mL/kg (max 1 L)" value={`${Math.min(Math.round(fluidWtNum*10),1000)} mL`} isDark={isDark}/>
+                <Row label="20 mL/kg (max 1 L)" value={`${Math.min(Math.round(fluidWtNum*20),1000)} mL`} isDark={isDark}/>
                 <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:6}}>Reassess after every bolus — perfusion, lungs, liver edge.</Text>
               </View>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>Dehydration Severity</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>Dehydration Severity (assess — not pre-selected)</Text>
               <View style={{flexDirection:"row",gap:8}}>
                 {([5,10,15] as const).map(pct=>(
                   <Chip key={pct} label={`${pct}% (${pct===5?"Mild":pct===10?"Moderate":"Severe"})`} color={pct===5?"#16A34A":pct===10?"#D97706":"#DC2626"} selected={dehydPct===pct} onPress={()=>setDehydPct(pct)} isDark={isDark}/>
                 ))}
               </View>
-              <View style={{backgroundColor:"#D9770615",borderColor:"#D9770640",borderWidth:1.5,borderRadius:12,padding:14}}>
-                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#D97706",marginBottom:8}}>Fluid Deficit</Text>
+              {dehydPct===null
+                ? <Text style={{fontSize: Math.round(12 * activeTextScale),color:"#D97706",fontWeight:"700"}}>Select the assessed dehydration severity above to calculate the deficit — no severity is assumed.</Text>
+                : <View style={{backgroundColor:"#D9770615",borderColor:"#D9770640",borderWidth:1.5,borderRadius:12,padding:14}}>
+                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#D97706",marginBottom:8}}>Fluid Deficit ({dehydPct}%) — replace over ~24 hr (HL Table 11.7)</Text>
                 <Row label="Deficit volume" value={`${deficit} mL`} isDark={isDark}/>
-                <Row label="Replace over 48h + maintenance" value={`${total48h} mL/day`} isDark={isDark}/>
-                <Row label="Total hourly rate" value={`${+(total48h/24).toFixed(1)} mL/hr`} isDark={isDark}/>
-              </View>
-              <ScenarioFluidPanel scenario={scenario} kCl={kClToggle} isDark={isDark} textMuted={tm} textPrimary={tp}/>
+                <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginTop:6,marginBottom:6}}>Bolus already given (mL) — subtracted from deficit</Text>
+                <TextInput style={inputStyle} value={bolusGiven} onChangeText={setBolusGiven} keyboardType="decimal-pad" placeholder="e.g. 300" placeholderTextColor={tm}/>
+                <Row label="Remaining deficit" value={`${remainingDeficit} mL`} isDark={isDark}/>
+                {bolusNum>deficit&&deficit>0&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Bolus already given ({bolusNum} mL) exceeds the calculated deficit ({deficit} mL) — remaining deficit is not negative; re-check severity/weight/bolus entries and reassess for fluid overload.</Text>}
+                <Row label="First 8 hr (½ deficit + maintenance)" value={`${deficitFirst8Rate} mL/hr`} isDark={isDark}/>
+                <Row label="Next 16 hr (½ deficit + maintenance)" value={`${deficitNext16Rate} mL/hr`} isDark={isDark}/>
+                <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:6}}>Plus ongoing losses: replace measured losses 1:1; if unmeasured, HL estimates 10 mL/kg per loose stool and 2 mL/kg per emesis. Mild–moderate dehydration: oral rehydration is an option. Check sodium — dysnatraemia needs a sodium-specific rate, not this generic schedule.</Text>
+              </View>}
+              <ScenarioFluidPanel scenario={scenario} kCl={kClToggle&&urineEstablished} isDark={isDark} textMuted={tm} textPrimary={tp}/>
             </>
           )}
         </View>
@@ -1218,19 +1862,29 @@ export default function ToolDetailScreen() {
       case "gcs": return (
         <View style={{gap:10}}>
           <View style={{flexDirection:"row",justifyContent:"flex-end"}}><StarButton isFav={isFav("tool-gcs")} onToggle={()=>toggleFav({id:"tool-gcs",type:"tool",label:"Pediatric GCS",color:"#16A34A"})} size={18} color="#16A34A"/></View>
-          <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Modified GCS for verbal children and infants (Reilly et al. 1988 / PALS 2025). Score range: 3–15.</Text>
-          <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>Eye Opening (E) — selected: {eye}</Text>
-          <GCSOption options={EYE_OPTIONS} selected={eye} onSelect={setEye} isDark={isDark}/>
-          <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>Verbal Response (V) — selected: {verbal}</Text>
-          <GCSOption options={VERBAL_OPTIONS} selected={verbal} onSelect={setVerbal} isDark={isDark}/>
-          <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>Motor Response (M) — selected: {motor}</Text>
-          <GCSOption options={MOTOR_OPTIONS} selected={motor} onSelect={setMotor} isDark={isDark}/>
-          <View style={{backgroundColor:gcsResult.color+"15",borderColor:gcsResult.color+"40",borderWidth:1.5,borderRadius:12,padding:16,alignItems:"center"}}>
-            <Text style={{fontSize: Math.round(28 * activeTextScale),fontWeight:"900",color:gcsResult.color}}>pGCS = {gcsTotal} / 15</Text>
-            <Text style={{fontSize: Math.round(13 * activeTextScale),color:tm,marginTop:4}}>E{eye} + V{verbal} + M{motor} = {gcsTotal}</Text>
-            <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:gcsResult.color,marginTop:4}}>{gcsResult.label}</Text>
+          <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Harriet Lane 24e Table 1.9 — standard GCS and modified infant scale are separate descriptor sets. Choose the scale first; nothing is pre-selected. Score range: 3–15. Record E/V/M components, not just the total (verbal cannot be scored normally if intubated — record as such).</Text>
+          <View style={{flexDirection:"row",gap:8}}>
+            <Chip label="Child (standard GCS)" color="#16A34A" selected={gcsMode==="child"} onPress={()=>setGcsMode("child")} isDark={isDark}/>
+            <Chip label="Infant (modified scale)" color="#16A34A" selected={gcsMode==="infant"} onPress={()=>setGcsMode("infant")} isDark={isDark}/>
           </View>
-          <TouchableOpacity onPress={()=>{setEye(4);setVerbal(5);setMotor(6);}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
+          <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>Eye Opening (E) — selected: {eye??"—"}</Text>
+          <GCSOption options={EYE_OPTIONS} selected={eye??0} onSelect={setEye} isDark={isDark}/>
+          {gcsMode===null
+            ? <Text style={{fontSize: Math.round(12.5 * activeTextScale),color:"#D97706",fontWeight:"700"}}>⚠ Choose Child (standard) or Infant (modified) scale above first — verbal/motor descriptors differ and no scale is assumed.</Text>
+            : (<>
+          <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>Verbal Response (V) — selected: {verbal??"—"}</Text>
+          <GCSOption options={gcsMode==="infant"?VERBAL_INFANT:VERBAL_CHILD} selected={verbal??0} onSelect={setVerbal} isDark={isDark}/>
+          <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>Motor Response (M) — selected: {motor??"—"}</Text>
+          <GCSOption options={gcsMode==="infant"?MOTOR_INFANT:MOTOR_CHILD} selected={motor??0} onSelect={setMotor} isDark={isDark}/>
+            </>)}
+          {gcsTotal!==null&&gcsResult?(
+          <View style={{backgroundColor:gcsResult.color+"15",borderColor:gcsResult.color+"40",borderWidth:1.5,borderRadius:12,padding:16,alignItems:"center"}}>
+            <Text style={{fontSize: Math.round(28 * activeTextScale),fontWeight:"900",color:gcsResult.color}}>GCS = {gcsTotal} / 15</Text>
+            <Text style={{fontSize: Math.round(13 * activeTextScale),color:tm,marginTop:4}}>E{eye} + V{verbal} + M{motor} = {gcsTotal} ({gcsMode} scale)</Text>
+            <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:gcsResult.color,marginTop:4,textAlign:"center"}}>{gcsResult.label}</Text>
+          </View>
+          ):<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Select E, V and M to see the total — no score is assumed.</Text>}
+          <TouchableOpacity onPress={()=>{setEye(null);setVerbal(null);setMotor(null);setGcsMode(null);}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
             <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset GCS</Text>
           </TouchableOpacity>
         </View>
@@ -1249,7 +1903,7 @@ export default function ToolDetailScreen() {
               <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Full Outline of UnResponsiveness (Wijdicks et al. 2005). Range 0–16.</Text>
               {[{label:"Eye Response",options:FOUR_EYE,value:fourEye,setter:setFourEye},{label:"Motor Response",options:FOUR_MOTOR,value:fourMotor,setter:setFourMotor},{label:"Brainstem Reflexes",options:FOUR_BRAINSTEM,value:fourBrainstem,setter:setFourBrainstem},{label:"Respiration",options:FOUR_RESP,value:fourResp,setter:setFourResp}].map(section=>(
                 <View key={section.label}>
-                  <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{section.label} — selected: {section.value}</Text>
+                  <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{section.label} — selected: {section.value??"—"}</Text>
                   <View style={{gap:6,marginBottom:8}}>
                     {section.options.map(opt=>(
                       <TouchableOpacity key={opt.value} onPress={()=>section.setter(opt.value)} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,borderRadius:10,borderWidth:1.5,backgroundColor:section.value===opt.value?"#0D948820":isDark?"#0F1F2E":"#F8FAFC",borderColor:section.value===opt.value?"#0D9488":border}}>
@@ -1260,60 +1914,66 @@ export default function ToolDetailScreen() {
                   </View>
                 </View>
               ))}
+              {fourTotal!==null?(
               <View style={{backgroundColor:fourInterpret.color+"15",borderColor:fourInterpret.color+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
                 <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:fourInterpret.color}}>FOUR = {fourTotal} / 16</Text>
-                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:fourInterpret.color,marginTop:4}}>{fourInterpret.label}</Text>
+                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:fourInterpret.color,marginTop:4,textAlign:"center"}}>{fourInterpret.label}</Text>
               </View>
-              <TouchableOpacity onPress={()=>{setFourEye(4);setFourMotor(4);setFourBrainstem(4);setFourResp(4);}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
+              ):<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Select all four components — no score is assumed. FOUR is adult-derived (Wijdicks 2005), not in Harriet Lane 24e.</Text>}
+              <TouchableOpacity onPress={()=>{setFourEye(null);setFourMotor(null);setFourBrainstem(null);setFourResp(null);}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
                 <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset FOUR Score</Text>
               </TouchableOpacity>
             </>
           )}
           {scoreTab==="osi"&&(
             <>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Oxygen Saturation Index (OSI) — PALICC / Khemani et al. 2015{"\n"}Formula: OSI = (MAP × FiO₂%) / SpO₂%</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Oxygen Saturation Index (OSI) — PALICC-2 severity uses OI/OSI (severe OSI ≥12 at ≥4 hr). FiO₂ may be entered as % or fraction.{"\n"}Formula: OSI = (MAP × FiO₂%) / SpO₂%</Text>
               <View style={{flexDirection:"row",gap:8}}>
-                <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>MAP (mmHg)</Text><TextInput style={inputStyle} value={osiMap} onChangeText={setOsiMap} keyboardType="decimal-pad" placeholder="e.g. 70" placeholderTextColor={tm}/></View>
+                <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>MAP (mmHg)</Text><TextInput style={inputStyle} value={osiMap} onChangeText={setOsiMap} keyboardType="decimal-pad" placeholder="mean airway P" placeholderTextColor={tm}/></View>
                 <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>FiO₂ (%)</Text><TextInput style={inputStyle} value={osiFio2} onChangeText={setOsiFio2} keyboardType="decimal-pad" placeholder="e.g. 40" placeholderTextColor={tm}/></View>
                 <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>SpO₂ (%)</Text><TextInput style={inputStyle} value={osiSpo2} onChangeText={setOsiSpo2} keyboardType="decimal-pad" placeholder="e.g. 95" placeholderTextColor={tm}/></View>
               </View>
+              {osiEntered&&!osiPlausible&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Enter MAP 10–150 mmHg, FiO₂ 21–100% (or 0.21–1.0) and SpO₂ 50–97% — implausible/incomplete entries are not scored (OSI needs SpO₂ ≤97%).</Text>}
               {osiVal!==null&&osiInterp&&<View style={{backgroundColor:osiInterp.color+"15",borderColor:osiInterp.color+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}><Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:osiInterp.color}}>OSI = {osiVal}</Text><Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:osiInterp.color,marginTop:4}}>{osiInterp.label}</Text></View>}
             </>
           )}
           {scoreTab==="sipa"&&(
             <>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Pediatric Age-Adjusted Shock Index (SIPA) — Acker et al., J Pediatr Surg 2015{"\n"}SI = HR / SBP · Validated sirf 4–16 saal (blunt trauma)</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Pediatric Age-Adjusted Shock Index (SIPA) — Acker et al., J Pediatr Surg 2015{"\n"}SI = HR / SBP · Validated only for ages 4–16 years (blunt trauma)</Text>
               <View style={{flexDirection:"row",gap:8}}>
                 <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Age</Text><TextInput style={inputStyle} value={sipaAge} onChangeText={setSipaAge} keyboardType="decimal-pad" placeholder="e.g. 5" placeholderTextColor={tm}/></View>
                 <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>HR (bpm)</Text><TextInput style={inputStyle} value={sipaHR} onChangeText={setSipaHR} keyboardType="decimal-pad" placeholder="e.g. 140" placeholderTextColor={tm}/></View>
                 <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>SBP (mmHg)</Text><TextInput style={inputStyle} value={sipaSBP} onChangeText={setSipaSBP} keyboardType="decimal-pad" placeholder="e.g. 80" placeholderTextColor={tm}/></View>
               </View>
-              <View style={{flexDirection:"row",gap:8}}><Chip label="Years" color="#D97706" selected={sipaAgeUnit==="years"} onPress={()=>setSipaAgeUnit("years")} isDark={isDark}/><Chip label="Months" color="#D97706" selected={sipaAgeUnit==="months"} onPress={()=>setSipaAgeUnit("months")} isDark={isDark}/></View>
-              {sipaSi!==null&&sipaAgeMonths>0&&(sipaThresholdVal===null?(<View style={{backgroundColor:"#F59E0B15",borderColor:"#F59E0B40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}><Text style={{fontSize: Math.round(17 * activeTextScale),fontWeight:"900",color:"#D97706"}}>SIPA = {sipaSi}</Text><Text style={{fontSize: Math.round(12.5 * activeTextScale),fontWeight:"700",color:"#D97706",marginTop:4,textAlign:"center"}}>SIPA is validated only for ages 4–16 years (Acker 2015) — no threshold applies at this age</Text></View>):(<View style={{backgroundColor:sipaAlert?"#FEE2E2":"#DCFCE715",borderColor:sipaAlert?"#FCA5A5":"#86EFAC40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}><Text style={{fontSize: Math.round(18 * activeTextScale),fontWeight:"900",color:sipaAlert?"#DC2626":"#16A34A"}}>SIPA = {sipaSi} (threshold: {sipaThresholdVal})</Text><Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:sipaAlert?"#DC2626":"#16A34A",marginTop:4}}>{sipaAlert?"SIPA ABOVE threshold — possible shock":"SIPA within normal limits"}</Text></View>))}
+              <View style={{flexDirection:"row",gap:8}}><Chip label="Years" color="#D97706" selected={sipaAgeUnit==="years"} onPress={()=>{ setSipaAge((cur)=>convertAgeText(cur,sipaAgeUnit,"years")); setSipaAgeUnit("years"); }} isDark={isDark}/><Chip label="Months" color="#D97706" selected={sipaAgeUnit==="months"} onPress={()=>{ setSipaAge((cur)=>convertAgeText(cur,sipaAgeUnit,"months")); setSipaAgeUnit("months"); }} isDark={isDark}/></View>
+              {(sipaHR.trim()!==""||sipaSBP.trim()!=="")&&!sipaInputsPlausible&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Enter HR (30–250/min) AND SBP (40–260 mmHg) — a blank/zero HR is never a normal SIPA.</Text>}
+              {sipaInputsPlausible&&sipaAge.trim()===""&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#D97706",fontWeight:"700"}}>⚠ Enter the child's age above — SIPA thresholds are age-banded (validated 4–16 yr); no verdict is shown without age.</Text>}
+              {sipaAge.trim()!==""&&!(sipaAgeMonths>0&&sipaAgeMonths<=216)&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Age entry is not a plausible paediatric age — re-check years vs months; no SIPA verdict is shown.</Text>}
+              {sipaSi!==null&&sipaAgeMonths>0&&sipaAgeMonths<=216&&(()=>{ const extremeColor = sipaExtreme?.level==="red"?"#DC2626":"#D97706"; const verdictColor = sipaAlert||sipaExtreme?.level==="red" ? "#DC2626" : sipaExtreme ? "#D97706" : sipaThresholdVal===null ? "#D97706" : "#16A34A"; return (<View style={{backgroundColor:verdictColor+"15",borderColor:verdictColor+"60",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}><Text style={{fontSize: Math.round(18 * activeTextScale),fontWeight:"900",color:verdictColor}}>SIPA = {sipaSiRaw!==null?sipaSiRaw.toFixed(3):sipaSi}{sipaThresholdVal!==null?` (threshold: ${sipaThresholdVal})`:""}</Text>{sipaThresholdVal===null&&<Text style={{fontSize: Math.round(12.5 * activeTextScale),fontWeight:"700",color:"#D97706",marginTop:4,textAlign:"center"}}>SIPA is validated only for ages 4–16 years (Acker 2015) — no threshold applies at this age</Text>}{sipaThresholdVal!==null&&<Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:verdictColor,marginTop:4,textAlign:"center"}}>{sipaAlert?"SIPA ABOVE threshold — possible shock":sipaExtreme?"SIPA ratio below threshold — but see vitals warning below":"SIPA below age threshold (ratio only — does not clear abnormal vitals)"}</Text>}{sipaExtreme&&<Text style={{fontSize: Math.round(12.5 * activeTextScale),fontWeight:"800",color:extremeColor,marginTop:6,textAlign:"center"}}>⚠ {sipaExtreme.label}</Text>}</View>); })()}
             </>
           )}
           {scoreTab==="wat1"&&(
             <>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>WAT-1 (Franck et al. 2012) · Range 0–12 · Score ≥3 = significant withdrawal</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>WAT-1 (Franck et al. 2008; validation 2012) · Range 0–12 · Score ≥3 = significant withdrawal</Text>
               <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>Section 1: Past 12 Hours</Text>
               {WAT1_PAST12.map((item,i)=>(
-                <TouchableOpacity key={item.label} onPress={()=>setWat1Past12(p=>p.map((v,j)=>j===i?!v:v))} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
-                  <View style={{width:22,height:22,borderRadius:6,borderWidth:2,justifyContent:"center",alignItems:"center",backgroundColor:wat1Past12[i]?"#FF4C60":"transparent",borderColor:wat1Past12[i]?"#FF4C60":isDark?"#3D5470":"#CBD5E1"}}>{wat1Past12[i]&&<Feather name="check" size={12} color="#FFF"/>}</View>
-                  <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:wat1Past12[i]?tm:tp}}>{item.label} <Text style={{color:tm,fontWeight:"700"}}>(+{item.points})</Text></Text>
+                <TouchableOpacity key={item.label} onPress={()=>setWat1Past12(p=>p.map((v,j)=>j===i?(v===null?true:!v):v))} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
+                  <View style={{width:22,height:22,borderRadius:6,borderWidth:2,justifyContent:"center",alignItems:"center",backgroundColor:wat1Past12[i]===true?"#FF4C60":wat1Past12[i]===false?(isDark?"#1E293B":"#E2E8F0"):"transparent",borderColor:wat1Past12[i]===true?"#FF4C60":wat1Past12[i]===null?"#D97706":isDark?"#3D5470":"#CBD5E1"}}>{wat1Past12[i]===true&&<Feather name="check" size={12} color="#FFF"/>}{wat1Past12[i]===false&&<Feather name="x" size={12} color={tm}/>}</View>
+                  <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:wat1Past12[i]===true?tm:tp}}>{item.label}{wat1Past12[i]===null?" — not assessed (tap = present, tap again = absent)":wat1Past12[i]===false?" — absent":""} <Text style={{color:tm,fontWeight:"700"}}>(+{item.points})</Text></Text>
                 </TouchableOpacity>
               ))}
               <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>Section 2: 2-Minute Observation</Text>
               {WAT1_OBS2MIN.map((item,i)=>(
-                <TouchableOpacity key={item.label} onPress={()=>setWat1Obs2(p=>p.map((v,j)=>j===i?!v:v))} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
-                  <View style={{width:22,height:22,borderRadius:6,borderWidth:2,justifyContent:"center",alignItems:"center",backgroundColor:wat1Obs2[i]?"#FF4C60":"transparent",borderColor:wat1Obs2[i]?"#FF4C60":isDark?"#3D5470":"#CBD5E1"}}>{wat1Obs2[i]&&<Feather name="check" size={12} color="#FFF"/>}</View>
-                  <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:wat1Obs2[i]?tm:tp}}>{item.label} <Text style={{color:tm,fontWeight:"700"}}>(+{item.points})</Text></Text>
+                <TouchableOpacity key={item.label} onPress={()=>setWat1Obs2(p=>p.map((v,j)=>j===i?(v===null?true:!v):v))} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
+                  <View style={{width:22,height:22,borderRadius:6,borderWidth:2,justifyContent:"center",alignItems:"center",backgroundColor:wat1Obs2[i]===true?"#FF4C60":wat1Obs2[i]===false?(isDark?"#1E293B":"#E2E8F0"):"transparent",borderColor:wat1Obs2[i]===true?"#FF4C60":wat1Obs2[i]===null?"#D97706":isDark?"#3D5470":"#CBD5E1"}}>{wat1Obs2[i]===true&&<Feather name="check" size={12} color="#FFF"/>}{wat1Obs2[i]===false&&<Feather name="x" size={12} color={tm}/>}</View>
+                  <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:wat1Obs2[i]===true?tm:tp}}>{item.label}{wat1Obs2[i]===null?" — not assessed (tap = present, tap again = absent)":wat1Obs2[i]===false?" — absent":""} <Text style={{color:tm,fontWeight:"700"}}>(+{item.points})</Text></Text>
                 </TouchableOpacity>
               ))}
               <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>Section 3: Stimulus Observation</Text>
               {WAT1_STIMULUS.map((item,i)=>(
-                <TouchableOpacity key={item.label} onPress={()=>setWat1Stim(p=>p.map((v,j)=>j===i?!v:v))} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
-                  <View style={{width:22,height:22,borderRadius:6,borderWidth:2,justifyContent:"center",alignItems:"center",backgroundColor:wat1Stim[i]?"#FF4C60":"transparent",borderColor:wat1Stim[i]?"#FF4C60":isDark?"#3D5470":"#CBD5E1"}}>{wat1Stim[i]&&<Feather name="check" size={12} color="#FFF"/>}</View>
-                  <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:wat1Stim[i]?tm:tp}}>{item.label} <Text style={{color:tm,fontWeight:"700"}}>(+{item.points})</Text></Text>
+                <TouchableOpacity key={item.label} onPress={()=>setWat1Stim(p=>p.map((v,j)=>j===i?(v===null?true:!v):v))} style={{flexDirection:"row",alignItems:"center",gap:10,paddingVertical:8}}>
+                  <View style={{width:22,height:22,borderRadius:6,borderWidth:2,justifyContent:"center",alignItems:"center",backgroundColor:wat1Stim[i]===true?"#FF4C60":wat1Stim[i]===false?(isDark?"#1E293B":"#E2E8F0"):"transparent",borderColor:wat1Stim[i]===true?"#FF4C60":wat1Stim[i]===null?"#D97706":isDark?"#3D5470":"#CBD5E1"}}>{wat1Stim[i]===true&&<Feather name="check" size={12} color="#FFF"/>}{wat1Stim[i]===false&&<Feather name="x" size={12} color={tm}/>}</View>
+                  <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:wat1Stim[i]===true?tm:tp}}>{item.label}{wat1Stim[i]===null?" — not assessed (tap = present, tap again = absent)":wat1Stim[i]===false?" — absent":""} <Text style={{color:tm,fontWeight:"700"}}>(+{item.points})</Text></Text>
                 </TouchableOpacity>
               ))}
               <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>Time to gain calm state</Text>
@@ -1326,11 +1986,11 @@ export default function ToolDetailScreen() {
                 ))}
               </View>
               <View style={{backgroundColor:wat1Interpret.color+"15",borderColor:wat1Interpret.color+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
-                <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:wat1Interpret.color}}>WAT-1 Score = {wat1Score} / 12</Text>
+                <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:wat1Interpret.color}}>{wat1Score===null?"WAT-1 — not yet scored":`WAT-1 Score = ${wat1Score} / 12`}</Text>
                 <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:wat1Interpret.color,marginTop:4}}>{wat1Interpret.label}</Text>
-                <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4}}>{wat1Score<=2?"Routine monitoring":"Consider weaning / sedation adjustment"}</Text>
+                {wat1Score!==null&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4}}>{wat1Score<=2?"Routine monitoring":"Consider weaning / sedation adjustment"}</Text>}
               </View>
-              <TouchableOpacity onPress={()=>{setWat1Past12(WAT1_PAST12.map(()=>false));setWat1Obs2(WAT1_OBS2MIN.map(()=>false));setWat1Stim(WAT1_STIMULUS.map(()=>false));setWat1CalmTime(0);}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
+              <TouchableOpacity onPress={()=>{setWat1Past12(WAT1_PAST12.map(()=>null));setWat1Obs2(WAT1_OBS2MIN.map(()=>null));setWat1Stim(WAT1_STIMULUS.map(()=>null));setWat1CalmTime(null);}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
                 <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset WAT-1</Text>
               </TouchableOpacity>
             </>
@@ -1349,14 +2009,16 @@ export default function ToolDetailScreen() {
             <>
               <View style={{backgroundColor:isDark?"#1C0A0A":"#FFF1F1",borderColor:isDark?"#4A1A1A":"#FCA5A5",borderWidth:1.5,borderRadius:12,padding:14}}>
                 <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#DC2626",marginBottom:4}}>Schwartz eGFR (Paediatric)</Text>
-                <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginBottom:10,fontStyle:"italic"}}>eGFR = 0.413 × Height(cm) / Serum Creatinine(mg/dL)</Text>
+                <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginBottom:10,fontStyle:"italic"}}>eGFR = 0.413 × Height(cm) / Serum Creatinine(mg/dL) — k=0.413 only for ENZYMATIC creatinine, ages 1–16 yr (HL Ch.19; HL prefers CKiD U25 for CKD ages 1–25). Use with caution in AKI, abnormal muscle mass, liver disease or prematurity — eGFR assumes steady state.</Text>
+                <Text style={{fontSize: Math.round(11.5 * activeTextScale),color:"#DC2626",fontWeight:"700",marginBottom:10}}>⚠ eGFR is indexed (mL/min/1.73m²) and is NOT absolute CrCl (mL/min). The drug table below is written in CrCl thresholds — do not plug this eGFR straight into it; convert/confirm with pharmacy, especially at extremes of size.</Text>
                 <View style={{flexDirection:"row",gap:8}}>
                   <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Height (cm)</Text><TextInput style={inputStyle} value={crclHt} onChangeText={setCrclHt} keyboardType="decimal-pad" placeholder="e.g. 90" placeholderTextColor={tm}/></View>
                   <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Creatinine (mg/dL)</Text><TextInput style={inputStyle} value={crclCr} onChangeText={setCrclCr} keyboardType="decimal-pad" placeholder="e.g. 0.5" placeholderTextColor={tm}/></View>
                 </View>
+                {(crclCr.trim()!==""||crclHt.trim()!=="")&&!schwartzPlausible&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Enter height 30–210 cm and creatinine 0.1–15 mg/dL — implausible entries are not calculated.</Text>}
                 {schwartz!==null&&<View style={{backgroundColor:crclSeverity(schwartz).color+"15",borderColor:crclSeverity(schwartz).color+"40",borderWidth:1.5,borderRadius:10,padding:12,alignItems:"center",marginTop:8}}><Text style={{fontSize: Math.round(18 * activeTextScale),fontWeight:"900",color:crclSeverity(schwartz).color}}>eGFR = {schwartz} mL/min/1.73m²</Text><Text style={{fontSize: Math.round(13 * activeTextScale),color:tm,marginTop:4}}>{crclSeverity(schwartz).label}</Text></View>}
               </View>
-              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:tp,marginTop:4}}>Drug Adjustments in Renal Failure</Text>
+              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:tp,marginTop:4}}>Drug Adjustments in Renal Failure (abbreviated — UNVERIFIED summary, confirm in formulary/pharmacy)</Text>
               {RENAL_DRUGS.map(d=>(
                 <View key={d.drug} style={{borderLeftWidth:3,borderLeftColor:d.alert==="high"?"#DC2626":d.alert==="moderate"?"#D97706":"#16A34A",backgroundColor:isDark?"#041B16":"#F8FAFC",borderRadius:8,padding:12,marginBottom:4}}>
                   <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:4}}>
@@ -1376,7 +2038,7 @@ export default function ToolDetailScreen() {
                 <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#D97706",marginBottom:6}}>Hepatic Failure — General Principles</Text>
                 <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,lineHeight:20}}>{"• Most sedatives, opioids, and antimicrobials are hepatically metabolised\n• Child-Pugh score guides severity: A (5–6), B (7–9), C (10–15)\n• Avoid nephrotoxic drugs — hepatorenal syndrome risk\n• Monitor coagulation (PT/INR) and ammonia regularly\n• Anticipate prolonged drug effect — titrate slowly"}</Text>
               </View>
-              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:tp,marginTop:4}}>Drug Adjustments in Hepatic Failure</Text>
+              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:tp,marginTop:4}}>Drug Adjustments in Hepatic Failure (abbreviated — UNVERIFIED summary, confirm in formulary/pharmacy)</Text>
               {HEPATIC_DRUGS.map(d=>(
                 <View key={d.drug} style={{borderLeftWidth:3,borderLeftColor:d.alert==="high"?"#DC2626":"#D97706",backgroundColor:isDark?"#041B16":"#F8FAFC",borderRadius:8,padding:12,marginBottom:4}}>
                   <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:4}}>
@@ -1390,7 +2052,7 @@ export default function ToolDetailScreen() {
               ))}
             </>
           )}
-        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: eGFR — bedside Schwartz, JASN 2009 · Renal / hepatic drug adjustments — Harriet Lane 24e · Nelson 22e</Text>
+        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: eGFR — Harriet Lane 24e Ch.19 (Schwartz k=0.413 enzymatic, ages 1–16; CKiD U25 preferred in CKD) · Renal/hepatic table below is an abbreviated unverified summary — verify each drug in the formulary</Text>
         </View>
       );
 
@@ -1412,7 +2074,7 @@ export default function ToolDetailScreen() {
       case "apgar": return (
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"flex-end"}}><StarButton isFav={isFav("tool-apgar")} onToggle={()=>toggleFav({id:"tool-apgar",type:"tool",label:"APGAR Score",color:"#EC4899"})} size={18} color="#EC4899"/></View>
-          <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Neonatal assessment at 1 and 5 minutes. Score range: 0–10.</Text>
+          <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Neonatal assessment at 1 and 5 minutes; if &lt;7 at 5 min, repeat every 5 min (HL Ch.18). Score range: 0–10. The score never delays resuscitation.</Text>
           {apgarItems.map(item=>(
             <View key={item.key}>
               <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:8}}>{item.key} — <Text style={{color:tm,fontWeight:"400"}}>selected: {item.value??'—'}</Text></Text>
@@ -1426,11 +2088,13 @@ export default function ToolDetailScreen() {
               </View>
             </View>
           ))}
+          {apgarTotal!==null?(
           <View style={{backgroundColor:apgarTotal>=7?"#16A34A15":apgarTotal>=4?"#F59E0B15":"#FEE2E2",borderColor:apgarTotal>=7?"#16A34A40":apgarTotal>=4?"#F59E0B40":"#FCA5A5",borderWidth:1.5,borderRadius:12,padding:16,alignItems:"center"}}>
             <Text style={{fontSize: Math.round(28 * activeTextScale),fontWeight:"900",color:apgarTotal>=7?"#16A34A":apgarTotal>=4?"#F59E0B":"#DC2626"}}>APGAR = {apgarTotal} / 10</Text>
-            <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:apgarTotal>=7?"#16A34A":apgarTotal>=4?"#F59E0B":"#DC2626",marginTop:4}}>{apgarTotal>=7?"Normal":apgarTotal>=4?"Moderately depressed":"Severely depressed"}</Text>
-            {apgarTotal<7&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4}}>If HR &lt; 100: PPV. If HR &lt; 60: CPR + Epi</Text>}
+            <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:apgarTotal>=7?"#16A34A":apgarTotal>=4?"#F59E0B":"#DC2626",marginTop:4}}>{apgarTotal>=7?"Reassuring range (7–10)":apgarTotal>=4?"Moderately depressed (4–6)":"Severely depressed (0–3)"}</Text>
+            <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>Resuscitation follows NRP/HR and breathing, not the score. If &lt;7 at 5 min, repeat q5 min.</Text>
           </View>
+          ):<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Score all five items — unselected items are not counted as 0.</Text>}
           <TouchableOpacity onPress={()=>{setApgarA(null);setApgarP(null);setApgarG(null);setApgarAc(null);setApgarR(null);}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
             <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset APGAR</Text>
           </TouchableOpacity>
@@ -1448,14 +2112,20 @@ export default function ToolDetailScreen() {
             </View>
             <StarButton isFav={isFav("tool-gir")} onToggle={()=>toggleFav({id:"tool-gir",type:"tool",label:"GIR Calculator",color:"#14B8A6"})} size={18} color="#14B8A6"/>
           </View>
-          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Normal neonatal range: 4–8 mg/kg/min. Premature neonates may require 6–10 mg/kg/min.</Text>
+          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Harriet Lane 24e Ch.18: term neonates ≈3–5, preterm ≈5–6 mg/kg/min. No HL range for older PICU children — select the band:</Text>
+          <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
+            <Chip label="Term neonate" color="#14B8A6" selected={girBand==="term"} onPress={()=>setGirBand("term")} isDark={isDark}/>
+            <Chip label="Preterm neonate" color="#14B8A6" selected={girBand==="preterm"} onPress={()=>setGirBand("preterm")} isDark={isDark}/>
+            <Chip label="Older child" color="#14B8A6" selected={girBand==="older"} onPress={()=>setGirBand("older")} isDark={isDark}/>
+          </View>
+          {girDexNum>12.5&&<Text style={{fontSize: Math.round(11.5 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Dextrose &gt;12.5% — check your local central-line policy before peripheral infusion.</Text>}
 
           {/* Weight */}
           <View>
             <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Patient Weight (kg)</Text>
             <View style={{flexDirection:"row",gap:8,alignItems:"center"}}>
               <TextInput style={[inputStyle,{flex:1}]} value={girWeight} onChangeText={setGirWeight} keyboardType="decimal-pad" placeholder="kg" placeholderTextColor={tm}/>
-              {weight>0&&<TouchableOpacity onPress={()=>setGirWeight(weight.toString())} style={{paddingHorizontal:10,paddingVertical:8,borderRadius:8,backgroundColor:"#14B8A615",borderWidth:1,borderColor:"#14B8A640"}}>
+              {weightConfirmed&&<TouchableOpacity onPress={()=>setGirWeight(weight.toString())} style={{paddingHorizontal:10,paddingVertical:8,borderRadius:8,backgroundColor:"#14B8A615",borderWidth:1,borderColor:"#14B8A640"}}>
                 <Text style={{fontSize: Math.round(11 * activeTextScale),color:"#14B8A6",fontWeight:"700"}}>Use {weight} kg</Text>
               </TouchableOpacity>}
             </View>
@@ -1481,6 +2151,7 @@ export default function ToolDetailScreen() {
           </View>
 
           {/* Result */}
+          {(girRate.trim()!==""||girDextrose.trim()!=="")&&!girPlausible&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Check entries: rate 0.1–200 mL/hr, dextrose 1–50%, weight 0.5–150 kg — implausible entries are not calculated.</Text>}
           {girResult!==null&&girInterpret&&(
             <View style={{backgroundColor:girInterpret.color+"15",borderColor:girInterpret.color+"50",borderWidth:2,borderRadius:14,padding:18,gap:6,alignItems:"center"}}>
               <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>GLUCOSE INFUSION RATE</Text>
@@ -1508,7 +2179,7 @@ export default function ToolDetailScreen() {
 
           {/* TPN / GIR Reference (ported verbatim from Protocols/Calcs) */}
           <View style={{backgroundColor:"#05966910",borderColor:"#05966930",borderWidth:1,borderRadius:10,padding:12}}>
-            <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"800",color:"#059669",marginBottom:6}}>TPN / GIR Reference</Text>
+            <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"800",color:"#059669",marginBottom:6}}>TPN / GIR Reference — UNVERIFIED summary (not HL-verified; confirm with dietitian/local TPN protocol)</Text>
             <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,lineHeight:20}}>{"• Neonates: start GIR 4–6, increase by 1–2 mg/kg/min/day\n• PICU: target GIR 3–5; avoid >8 mg/kg/min (risk of hepatic steatosis)\n• Amino acids: neonates 3–4 g/kg/day; PICU 1.5–2 g/kg/day\n• Lipids (20%): 1–3 g/kg/day; start low and increase\n• Monitor glucose q4–6h; target 5–8 mmol/L (90–145 mg/dL)"}</Text>
           </View>
 
@@ -1516,11 +2187,9 @@ export default function ToolDetailScreen() {
           <View style={{backgroundColor:isDark?"#0B352B":"#F8FAFC",borderRadius:10,padding:12,gap:5}}>
             <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm,marginBottom:4}}>Reference Ranges</Text>
             {([
-              {range:"< 4 mg/kg/min",label:"Low — supplementation needed",color:"#D97706"},
-              {range:"4–8 mg/kg/min",label:"Normal (term neonates/infants)",color:"#16A34A"},
-              {range:"6–10 mg/kg/min",label:"Normal (premature neonates)",color:"#16A34A"},
-              {range:"8–12 mg/kg/min",label:"Acceptable — monitor glucose",color:"#D97706"},
-              {range:"> 12 mg/kg/min",label:"High — hyperglycaemia risk",color:"#DC2626"},
+              {range:"3–5 mg/kg/min",label:"Term neonate requirement (HL Ch.18)",color:"#16A34A"},
+              {range:"5–6 mg/kg/min",label:"Preterm neonate requirement (HL Ch.18)",color:"#16A34A"},
+              {range:"Older child",label:"No HL 'normal range' — glucose + nutrition plan + local protocol",color:"#D97706"},
             ] as const).map(r=>(
               <View key={r.range} style={{flexDirection:"row",gap:8,alignItems:"center"}}>
                 <View style={{width:7,height:7,borderRadius:4,backgroundColor:r.color}}/>
@@ -1529,7 +2198,7 @@ export default function ToolDetailScreen() {
               </View>
             ))}
           </View>
-          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Harriet Lane 24e | Nelson's Pediatric Nutrition | Neonatal Formulary</Text>
+          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Harriet Lane 24e Ch.18 (neonatal GIR only); TPN box above is an unverified summary</Text>
         </View>
       );
 
@@ -1543,12 +2212,12 @@ export default function ToolDetailScreen() {
             </View>
             <StarButton isFav={isFav("tool-big-score")} onToggle={()=>toggleFav({id:"tool-big-score",type:"tool",label:"BIG Score",color:"#DC2626"})} size={18} color="#DC2626"/>
           </View>
-          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Validates in blunt paediatric trauma. Predicts in-hospital mortality from 3 readily available parameters.</Text>
+          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Paediatric trauma score from ADMISSION base deficit, INR and GCS. Mortality below is the derivation-cohort logistic estimate — a risk estimate, not a prognosis for this child.</Text>
 
           {/* Base Deficit */}
           <View>
             <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:4}}>Base Deficit (mmol/L)</Text>
-            <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginBottom:6}}>Enter as a positive number (e.g. if base excess = −8, enter 8)</Text>
+            <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginBottom:6}}>Admission value, entered as a positive number (e.g. if base excess = −8, enter 8). A negative entry is rejected.</Text>
             <TextInput style={inputStyle} value={bigBD} onChangeText={setBigBD} keyboardType="decimal-pad" placeholder="e.g. 8" placeholderTextColor={tm}/>
           </View>
 
@@ -1581,189 +2250,161 @@ export default function ToolDetailScreen() {
             </View>
           )}
 
-          {/* Mortality table */}
+          {bigBD.trim()!==""&&bigINR.trim()!==""&&bigGCS.trim()!==""&&bigScore===null&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Entries cannot be scored: base deficit, INR and a WHOLE-number GCS 3–15 are required (fractional GCS is rejected, never truncated) — re-check the entries. No mortality estimate is shown.</Text>}
+          {/* Mortality — logistic model, computed by lib/scores */}
           <View style={{backgroundColor:isDark?"#0B352B":"#F8FAFC",borderRadius:10,padding:12,gap:6}}>
-            <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm,marginBottom:4}}>Predicted Mortality (Borgman 2009)</Text>
-            {([
-              {range:"< 16",mortality:"< 1%",color:"#16A34A"},
-              {range:"16–21",mortality:"~ 10%",color:"#D97706"},
-              {range:"22–24",mortality:"~ 25%",color:"#EA580C"},
-              {range:"≥ 25",mortality:"> 50%",color:"#DC2626"},
-            ] as const).map(r=>(
-              <View key={r.range} style={{flexDirection:"row",gap:8,alignItems:"center"}}>
-                <View style={{width:7,height:7,borderRadius:4,backgroundColor:r.color}}/>
-                <Text style={{fontSize: Math.round(12 * activeTextScale),color:r.color,fontWeight:"700",width:64}}>BIG {r.range}</Text>
-                <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,flex:1}}>Predicted mortality: {r.mortality}</Text>
+            <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm,marginBottom:4}}>Predicted mortality (Borgman logistic model)</Text>
+            {[12,16,20,25].map(b=>(
+              <View key={b} style={{flexDirection:"row",gap:8,alignItems:"center"}}>
+                <Text style={{fontSize: Math.round(12 * activeTextScale),color:tp,fontWeight:"700",width:64}}>BIG {b}</Text>
+                <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,flex:1}}>≈ {(bigMortality(b)*100).toFixed(1)}% predicted mortality</Text>
               </View>
             ))}
+            <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:4}}>{BIG_NOTE}</Text>
           </View>
           <View style={{backgroundColor:"#FEF9C3",borderColor:"#FDE047",borderWidth:1,borderRadius:10,padding:10}}>
-            <Text style={{fontSize: Math.round(11 * activeTextScale),color:"#92400E"}}>⚠ Clinical adjunct only. Integrate with full trauma team assessment. Not validated in penetrating trauma or burns.</Text>
+            <Text style={{fontSize: Math.round(11 * activeTextScale),color:"#92400E"}}>⚠ Clinical adjunct only. Integrate with full trauma team assessment; do not use a band label as a prognosis.</Text>
           </View>
-          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Borgman et al. J Trauma 2009 | Harriet Lane 24e | Nelson's Pediatrics 22e</Text>
+          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Borgman et al. J Trauma 2009 (BIG derivation) — not in Harriet Lane 24e / Nelson 22e</Text>
         </View>
       );
 
-      // ── PHOENIX SEPSIS SCORE 2024 ──────────────────────────────────────────
-      case "phoenix-sepsis": return (
+      // ── PHOENIX SEPSIS SCORE 2024 — lib/phoenix.ts ─────────────────────────
+      case "phoenix-sepsis": {
+        const phxCard = {backgroundColor:isDark?"#0B352B":"#FFFFFF",borderRadius:12,padding:14,gap:10,borderWidth:1,borderColor:isDark?"#1D5243":"#E2E8F0"} as const;
+        const phxHead = (icon: string, title: string, pts: number | undefined, max: number, color: string) => (
+          <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
+            <View style={{width:28,height:28,borderRadius:8,backgroundColor:color+"15",alignItems:"center",justifyContent:"center"}}><Feather name={icon as any} size={14} color={color}/></View>
+            <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"800",color:tp}}>{title}</Text>
+            <View style={{marginLeft:"auto",backgroundColor:color+"15",borderRadius:8,paddingHorizontal:10,paddingVertical:4}}>
+              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"900",color}}>{pts === undefined ? "—" : pts} / {max}</Text>
+            </View>
+          </View>
+        );
+        const phxField = (label: string, value: string, set: (s: string) => void, hint?: string) => (
+          <View>
+            <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>{label}</Text>
+            <TextInput style={[inputStyle,{fontSize: Math.round(14 * activeTextScale)}]} value={value} onChangeText={set} keyboardType="decimal-pad" placeholder="Leave blank if unmeasured (scores 0)" placeholderTextColor={tm}/>
+            {hint ? <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,marginTop:3}}>{hint}</Text> : null}
+          </View>
+        );
+        const phxToggle = (label: string, val: boolean|null, set: (v: boolean) => void, color: string, pts: string) => (
+          <TouchableOpacity onPress={()=>set(val===null?true:!val)} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,borderRadius:10,backgroundColor:val?color+"15":isDark?"#041B16":"#F8FAFC",borderWidth:1.5,borderColor:val?color:val===null?"#D97706":isDark?"#334155":"#E2E8F0"}}>
+            <View style={{width:20,height:20,borderRadius:5,borderWidth:2,borderColor:val?color:val===null?"#D97706":isDark?"#475569":"#CBD5E1",backgroundColor:val?color:"transparent",justifyContent:"center",alignItems:"center"}}>
+              {val&&<Feather name="check" size={12} color="#FFFFFF"/>}
+              {val===false&&<Feather name="x" size={12} color={tm}/>}
+            </View>
+            <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"600",color:val?color:tp,flex:1}}>{label}{val===null?" — not assessed (tap = yes, tap again = no)":val===false?" — no":""}</Text>
+            <Text style={{fontSize: Math.round(11 * activeTextScale),color,fontWeight:"700"}}>{pts}</Text>
+          </TouchableOpacity>
+        );
+        return (
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View style={{flex:1}}>
               <Text style={{fontSize: Math.round(12 * activeTextScale),color:"#7C3AED",fontWeight:"700"}}>Phoenix Pediatric Sepsis Score 2024</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Schlapbach et al. — JAMA 2024</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Schlapbach et al. — JAMA 2024 · Nelson 22e Table 85.2</Text>
             </View>
             <StarButton isFav={isFav("tool-phoenix-sepsis")} onToggle={()=>toggleFav({id:"tool-phoenix-sepsis",type:"tool",label:"Phoenix Sepsis Score",color:"#7C3AED"})} size={18} color="#7C3AED"/>
           </View>
-          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Sepsis = total score ≥ 2. Septic shock = cardiovascular domain ≥ 1. Replaces SIRS-based criteria.</Text>
+          <View style={{backgroundColor:"#FEF9C3",borderColor:"#FDE047",borderWidth:1.5,borderRadius:10,padding:10}}>
+            <Text style={{fontSize: Math.round(12 * activeTextScale),color:"#92400E",fontWeight:"600"}}>⚠ {PHOENIX_WARNING}</Text>
+          </View>
+          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Sepsis = suspected/confirmed infection + total ≥ 2. Septic shock = sepsis + ≥1 cardiovascular point. Unmeasured variables score 0 by definition and are listed under the score — unmeasured is not measured-normal. Nothing is pre-selected.</Text>
 
-          {/* ─ RESPIRATORY ─ */}
-          <View style={{backgroundColor:isDark?"#0B352B":"#FFFFFF",borderRadius:12,padding:14,gap:10,borderWidth:1,borderColor:isDark?"#1D5243":"#E2E8F0"}}>
-            <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
-              <View style={{width:28,height:28,borderRadius:8,backgroundColor:"#14B8A615",alignItems:"center",justifyContent:"center"}}><Feather name="wind" size={14} color="#14B8A6"/></View>
-              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"800",color:tp}}>Respiratory</Text>
-              <View style={{marginLeft:"auto",backgroundColor:"#14B8A620",borderRadius:8,paddingHorizontal:10,paddingVertical:4}}>
-                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"900",color:"#14B8A6"}}>{phxResp} / 3</Text>
-              </View>
-            </View>
-            <TouchableOpacity onPress={()=>setPhxIMV(!phxIMV)} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,borderRadius:10,backgroundColor:phxIMV?"#14B8A615":isDark?"#041B16":"#F8FAFC",borderWidth:1.5,borderColor:phxIMV?"#14B8A6":isDark?"#334155":"#E2E8F0"}}>
-              <View style={{width:20,height:20,borderRadius:5,borderWidth:2,borderColor:phxIMV?"#14B8A6":isDark?"#475569":"#CBD5E1",backgroundColor:phxIMV?"#14B8A6":"transparent",justifyContent:"center",alignItems:"center"}}>
-                {phxIMV&&<Feather name="check" size={12} color="#FFFFFF"/>}
-              </View>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:phxIMV?"#14B8A6":tp,flex:1}}>Invasive Mechanical Ventilation (IMV)</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:"#14B8A6",fontWeight:"700"}}>+1</Text>
-            </TouchableOpacity>
-            {phxIMV&&(<View style={{gap:8}}>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm}}>PaO₂/FiO₂ ratio (if blood gas available)</Text>
-              <TextInput style={[inputStyle,{fontSize: Math.round(14 * activeTextScale)}]} value={phxPFRatio} onChangeText={setPhxPFRatio} keyboardType="decimal-pad" placeholder="e.g. 150" placeholderTextColor={tm}/>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm}}>SpO₂/FiO₂ ratio (if PaO₂ unavailable)</Text>
-              <TextInput style={[inputStyle,{fontSize: Math.round(14 * activeTextScale)}]} value={phxSFRatio} onChangeText={setPhxSFRatio} keyboardType="decimal-pad" placeholder="e.g. 200" placeholderTextColor={tm}/>
-              <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic"}}>PF &lt;100 or SF &lt;148 → +3 · PF 100–199 or SF 148–263 → +2 · IMV only → +1</Text>
-            </View>)}
+          <View style={phxCard}>
+            {phxField("Age (months) — required for age-banded MAP", phxAgeMonths, setPhxAgeMonths)}
+            {phxToggle("Suspected or confirmed infection", phxInfection, setPhxInfection, "#7C3AED", "required")}
           </View>
 
-          {/* ─ CARDIOVASCULAR ─ */}
-          <View style={{backgroundColor:isDark?"#0B352B":"#FFFFFF",borderRadius:12,padding:14,gap:10,borderWidth:1,borderColor:isDark?"#1D5243":"#E2E8F0"}}>
-            <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
-              <View style={{width:28,height:28,borderRadius:8,backgroundColor:"#DC262615",alignItems:"center",justifyContent:"center"}}><Feather name="heart" size={14} color="#DC2626"/></View>
-              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"800",color:tp}}>Cardiovascular</Text>
-              <View style={{marginLeft:"auto",backgroundColor:"#DC262615",borderRadius:8,paddingHorizontal:10,paddingVertical:4}}>
-                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"900",color:"#DC2626"}}>{phxCardio} / 6</Text>
-              </View>
+          <View style={phxCard}>
+            {phxHead("wind","Respiratory",phx?.respiratory,3,"#14B8A6")}
+            <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm}}>Respiratory support</Text>
+            <View style={{flexDirection:"row",gap:8}}>
+              {([["none","None"],["any","Any (O₂/HFNC/NIV)"],["imv","Invasive MV"]] as const).map(([v,label])=>(
+                <TouchableOpacity key={v} onPress={()=>setPhxSupport(v)} style={{flex:1,paddingVertical:10,paddingHorizontal:4,borderRadius:8,alignItems:"center",backgroundColor:phxSupport===v?"#14B8A6":isDark?"#041B16":"#F1F5F9",borderWidth:1.5,borderColor:phxSupport===v?"#14B8A6":isDark?"#334155":"#CBD5E1"}}>
+                  <Text style={{fontWeight:"700",fontSize: Math.round(11 * activeTextScale),color:phxSupport===v?"#FFFFFF":tm,textAlign:"center"}}>{label}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
+            {phxField("PaO₂/FiO₂ ratio", phxPFRatio, setPhxPFRatio, "IMV: <100 → 3 · ≤200 → 2 · <400 → 1. Any support: <400 → 1.")}
+            {phxField("SpO₂/FiO₂ ratio", phxSFRatio, setPhxSFRatio, "Only valid when SpO₂ ≤97%. IMV: <148 → 3 · ≤220 → 2 · <292 → 1.")}
+            {phxField("SpO₂ (%) — for SF validity", phxSpO2, setPhxSpO2)}
+          </View>
+
+          <View style={phxCard}>
+            {phxHead("heart","Cardiovascular",phx?.cardiovascular,6,"#DC2626")}
             <View>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Vasoactive medications (1 point each, max 2)</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Vasoactive drugs for shock (epi/norepi/dopamine/dobutamine/milrinone/vasopressin) — 1 drug = 1 pt, ≥2 = 2 pts</Text>
               <View style={{flexDirection:"row",gap:8}}>
                 {[0,1,2,3].map(n=>(
                   <TouchableOpacity key={n} onPress={()=>setPhxVasoCount(n)} style={{flex:1,paddingVertical:10,borderRadius:8,alignItems:"center",backgroundColor:phxVasoCount===n?"#DC2626":isDark?"#041B16":"#F1F5F9",borderWidth:1.5,borderColor:phxVasoCount===n?"#DC2626":isDark?"#334155":"#CBD5E1"}}>
-                    <Text style={{fontWeight:"800",fontSize: Math.round(16 * activeTextScale),color:phxVasoCount===n?"#FFFFFF":tm}}>{n}</Text>
+                    <Text style={{fontWeight:"800",fontSize: Math.round(16 * activeTextScale),color:phxVasoCount===n?"#FFFFFF":tm}}>{n}{n===3?"+":""}</Text>
                     <Text style={{fontSize: Math.round(9 * activeTextScale),color:phxVasoCount===n?"rgba(255,255,255,0.75)":tm}}>drug{n!==1?"s":""}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
             </View>
-            <View>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Serum Lactate (mmol/L)</Text>
-              <TextInput style={[inputStyle,{fontSize: Math.round(14 * activeTextScale)}]} value={phxLactate} onChangeText={setPhxLactate} keyboardType="decimal-pad" placeholder="e.g. 3.5" placeholderTextColor={tm}/>
-              <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,marginTop:3}}>≥ 5: +1 · ≥ 11: +2</Text>
-            </View>
-            {([
-              {label:"MAP below age-specific threshold",key:"map",val:phxMAPLow,set:setPhxMAPLow},
-              {label:"pH < 7.0",key:"ph",val:phxPHLow,set:setPhxPHLow},
-            ] as const).map((item:{label:string;key:string;val:boolean;set:(v:boolean)=>void})=>(
-              <TouchableOpacity key={item.key} onPress={()=>item.set(!item.val)} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,borderRadius:10,backgroundColor:item.val?"#DC262615":isDark?"#041B16":"#F8FAFC",borderWidth:1.5,borderColor:item.val?"#DC2626":isDark?"#334155":"#E2E8F0"}}>
-                <View style={{width:20,height:20,borderRadius:5,borderWidth:2,borderColor:item.val?"#DC2626":isDark?"#475569":"#CBD5E1",backgroundColor:item.val?"#DC2626":"transparent",justifyContent:"center",alignItems:"center"}}>
-                  {item.val&&<Feather name="check" size={12} color="#FFFFFF"/>}
-                </View>
-                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"600",color:item.val?"#DC2626":tp,flex:1}}>{item.label}</Text>
-                <Text style={{fontSize: Math.round(11 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>+1</Text>
-              </TouchableOpacity>
-            ))}
+            {phxField("Serum lactate (mmol/L)", phxLactate, setPhxLactate, "≥5 → 1 pt · ≥11 → 2 pts")}
+            {phxField("MAP (mmHg, measured preferred)", phxMAP, setPhxMAP, "Scored against the age band for the age entered above (1 or 2 pts). There is no pH point in Phoenix.")}
           </View>
 
-          {/* ─ COAGULATION ─ */}
-          <View style={{backgroundColor:isDark?"#0B352B":"#FFFFFF",borderRadius:12,padding:14,gap:10,borderWidth:1,borderColor:isDark?"#1D5243":"#E2E8F0"}}>
-            <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
-              <View style={{width:28,height:28,borderRadius:8,backgroundColor:"#D9770615",alignItems:"center",justifyContent:"center"}}><Feather name="droplet" size={14} color="#D97706"/></View>
-              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"800",color:tp}}>Coagulation</Text>
-              <View style={{marginLeft:"auto",backgroundColor:"#D9770615",borderRadius:8,paddingHorizontal:10,paddingVertical:4}}>
-                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"900",color:"#D97706"}}>{phxCoag} / 2</Text>
-              </View>
-            </View>
-            <View>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Platelet count (×10⁹/L)</Text>
-              <TextInput style={[inputStyle,{fontSize: Math.round(14 * activeTextScale)}]} value={phxPlatelets} onChangeText={setPhxPlatelets} keyboardType="decimal-pad" placeholder="e.g. 80" placeholderTextColor={tm}/>
-              <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,marginTop:3}}>&lt; 100: +1 · &lt; 50: additional +1</Text>
-            </View>
-            {([
-              {label:"INR > 1.3",key:"inr",val:phxINRHigh,set:setPhxINRHigh},
-              {label:"Fibrinogen < 100 mg/dL",key:"fib",val:phxFibLow,set:setPhxFibLow},
-            ] as const).map((item:{label:string;key:string;val:boolean;set:(v:boolean)=>void})=>(
-              <TouchableOpacity key={item.key} onPress={()=>item.set(!item.val)} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,borderRadius:10,backgroundColor:item.val?"#D9770615":isDark?"#041B16":"#F8FAFC",borderWidth:1.5,borderColor:item.val?"#D97706":isDark?"#334155":"#E2E8F0"}}>
-                <View style={{width:20,height:20,borderRadius:5,borderWidth:2,borderColor:item.val?"#D97706":isDark?"#475569":"#CBD5E1",backgroundColor:item.val?"#D97706":"transparent",justifyContent:"center",alignItems:"center"}}>
-                  {item.val&&<Feather name="check" size={12} color="#FFFFFF"/>}
-                </View>
-                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"600",color:item.val?"#D97706":tp,flex:1}}>{item.label}</Text>
-                <Text style={{fontSize: Math.round(11 * activeTextScale),color:"#D97706",fontWeight:"700"}}>+1</Text>
-              </TouchableOpacity>
-            ))}
+          <View style={phxCard}>
+            {phxHead("droplet","Coagulation",phx?.coagulation,2,"#D97706")}
+            <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm}}>1 point each, capped at 2: platelets &lt;100 · INR &gt;1.3 · D-dimer &gt;2 mg/L FEU · fibrinogen &lt;100 mg/dL</Text>
+            {phxField("Platelets (×10³/µL)", phxPlatelets, setPhxPlatelets)}
+            {phxField("INR", phxINR, setPhxINR)}
+            {phxField("D-dimer (mg/L FEU)", phxDDimer, setPhxDDimer)}
+            {phxField("Fibrinogen (mg/dL)", phxFibrinogen, setPhxFibrinogen)}
           </View>
 
-          {/* ─ NEUROLOGICAL ─ */}
-          <View style={{backgroundColor:isDark?"#0B352B":"#FFFFFF",borderRadius:12,padding:14,gap:10,borderWidth:1,borderColor:isDark?"#1D5243":"#E2E8F0"}}>
-            <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
-              <View style={{width:28,height:28,borderRadius:8,backgroundColor:"#7C3AED15",alignItems:"center",justifyContent:"center"}}><Feather name="zap" size={14} color="#7C3AED"/></View>
-              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"800",color:tp}}>Neurological</Text>
-              <View style={{marginLeft:"auto",backgroundColor:"#7C3AED15",borderRadius:8,paddingHorizontal:10,paddingVertical:4}}>
-                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"900",color:"#7C3AED"}}>{phxNeuro} / 2</Text>
-              </View>
-            </View>
-            {([
-              {label:"GCS ≤ 10",key:"gcs",val:phxGCSLow,set:setPhxGCSLow},
-              {label:"Fixed bilateral pupils",key:"pupils",val:phxPupilsFixed,set:setPhxPupilsFixed},
-            ] as const).map((item:{label:string;key:string;val:boolean;set:(v:boolean)=>void})=>(
-              <TouchableOpacity key={item.key} onPress={()=>item.set(!item.val)} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,borderRadius:10,backgroundColor:item.val?"#7C3AED15":isDark?"#041B16":"#F8FAFC",borderWidth:1.5,borderColor:item.val?"#7C3AED":isDark?"#334155":"#E2E8F0"}}>
-                <View style={{width:20,height:20,borderRadius:5,borderWidth:2,borderColor:item.val?"#7C3AED":isDark?"#475569":"#CBD5E1",backgroundColor:item.val?"#7C3AED":"transparent",justifyContent:"center",alignItems:"center"}}>
-                  {item.val&&<Feather name="check" size={12} color="#FFFFFF"/>}
-                </View>
-                <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"600",color:item.val?"#7C3AED":tp,flex:1}}>{item.label}</Text>
-                <Text style={{fontSize: Math.round(11 * activeTextScale),color:"#7C3AED",fontWeight:"700"}}>+1</Text>
-              </TouchableOpacity>
-            ))}
+          <View style={phxCard}>
+            {phxHead("zap","Neurological",phx?.neurological,2,"#7C3AED")}
+            {phxField("GCS (≤10 → 1 pt)", phxGCS, setPhxGCS)}
+            {phxToggle("Fixed bilateral pupils", phxPupilsFixed, setPhxPupilsFixed, "#7C3AED", "2 pts")}
           </View>
 
-          {/* ─ TOTAL SCORE ─ */}
-          <View style={{backgroundColor:phxTotal>=2?"#7C3AED15":"#16A34A15",borderColor:phxTotal>=2?"#7C3AED60":"#16A34A40",borderWidth:2,borderRadius:14,padding:18,gap:10}}>
-            <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,textAlign:"center"}}>PHOENIX SEPSIS SCORE</Text>
-            <Text style={{fontSize: Math.round(52 * activeTextScale),fontWeight:"900",color:phxTotal>=2?"#7C3AED":"#16A34A",textAlign:"center"}}>{phxTotal}</Text>
-            {/* Domain breakdown */}
-            <View style={{flexDirection:"row",gap:6}}>
-              {([
-                {label:"Resp",val:phxResp,max:3,color:"#14B8A6"},
-                {label:"CV",val:phxCardio,max:6,color:"#DC2626"},
-                {label:"Coag",val:phxCoag,max:2,color:"#D97706"},
-                {label:"Neuro",val:phxNeuro,max:2,color:"#7C3AED"},
-              ] as const).map(d=>(
-                <View key={d.label} style={{flex:1,backgroundColor:d.color+"15",borderRadius:8,padding:8,alignItems:"center"}}>
-                  <Text style={{fontSize: Math.round(10 * activeTextScale),color:d.color,fontWeight:"700"}}>{d.label}</Text>
-                  <Text style={{fontSize: Math.round(20 * activeTextScale),fontWeight:"900",color:d.color}}>{d.val}</Text>
-                  <Text style={{fontSize: Math.round(9 * activeTextScale),color:tm}}>/{d.max}</Text>
-                </View>
-              ))}
+          {phx === null ? (
+            <View style={{backgroundColor:isDark?"#0B352B":"#F8FAFC",borderColor:border,borderWidth:1.5,borderRadius:14,padding:16}}>
+              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tm,textAlign:"center"}}>Enter the child's age in months to score (MAP points are age-banded).</Text>
             </View>
-            <View style={{height:1,backgroundColor:phxTotal>=2?"#7C3AED30":"#16A34A30"}}/>
-            {phxTotal>=2?(
-              <View style={{gap:4}}>
-                <Text style={{fontSize: Math.round(15 * activeTextScale),fontWeight:"800",color:"#7C3AED",textAlign:"center"}}>⚠ MEETS PHOENIX SEPSIS CRITERIA</Text>
-                {phxShock&&<Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#DC2626",textAlign:"center"}}>🔴 Cardiovascular dysfunction — consider SEPTIC SHOCK</Text>}
-                <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,textAlign:"center",lineHeight:17}}>Initiate sepsis bundle: blood cultures, empiric antibiotics within 1 hour, IV access, fluid resuscitation assessment</Text>
+          ) : (
+            <View style={{backgroundColor:phx.sepsis?"#7C3AED15":(!phx.applicable||!phx.complete)?"#D9770615":"#16A34A15",borderColor:phx.sepsis?"#7C3AED60":(!phx.applicable||!phx.complete)?"#D9770660":"#16A34A40",borderWidth:2,borderRadius:14,padding:18,gap:10}}>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,textAlign:"center"}}>PHOENIX SCORE{phx.applicable?"":" — NOT APPLICABLE AT THIS AGE"}</Text>
+              <Text style={{fontSize: Math.round(52 * activeTextScale),fontWeight:"900",color:phx.sepsis?"#7C3AED":(!phx.applicable||!phx.complete)?"#D97706":"#16A34A",textAlign:"center"}}>{phx.total}</Text>
+              <View style={{flexDirection:"row",gap:6}}>
+                {([
+                  {label:"Resp",val:phx.respiratory,max:3,color:"#14B8A6"},
+                  {label:"CV",val:phx.cardiovascular,max:6,color:"#DC2626"},
+                  {label:"Coag",val:phx.coagulation,max:2,color:"#D97706"},
+                  {label:"Neuro",val:phx.neurological,max:2,color:"#7C3AED"},
+                ] as const).map(d=>(
+                  <View key={d.label} style={{flex:1,backgroundColor:d.color+"15",borderRadius:8,padding:8,alignItems:"center"}}>
+                    <Text style={{fontSize: Math.round(10 * activeTextScale),color:d.color,fontWeight:"700"}}>{d.label}</Text>
+                    <Text style={{fontSize: Math.round(20 * activeTextScale),fontWeight:"900",color:d.color}}>{d.val}</Text>
+                    <Text style={{fontSize: Math.round(9 * activeTextScale),color:tm}}>/{d.max}</Text>
+                  </View>
+                ))}
               </View>
-            ):(
-              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:"#16A34A",textAlign:"center"}}>Score &lt; 2 — Does not meet Phoenix Sepsis criteria</Text>
-            )}
-          </View>
-          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Schlapbach et al. JAMA 2024;331(8):665–674 | Phoenix Sepsis Score Consortium</Text>
+              {phx.sepsis ? (
+                <View style={{gap:4}}>
+                  <Text style={{fontSize: Math.round(15 * activeTextScale),fontWeight:"800",color:"#7C3AED",textAlign:"center"}}>⚠ MEETS PHOENIX SEPSIS CRITERIA (infection + score ≥2)</Text>
+                  {phx.septicShock&&<Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#DC2626",textAlign:"center"}}>🔴 SEPTIC SHOCK — sepsis with cardiovascular dysfunction (≥1 CV point)</Text>}
+                  <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,textAlign:"center",lineHeight:17}}>Do not delay the sepsis bundle: cultures, empiric antibiotics (≤1 hr if shock), IV access, fluid/haemodynamic assessment.</Text>
+                </View>
+              ) : !phx.applicable ? (
+                <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:"#D97706",textAlign:"center"}}>Phoenix does not apply at this age (≥18 years / birth admission / PCA &lt;37 weeks) — do not use this score.</Text>
+              ) : (
+                <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:phx.complete?"#16A34A":"#D97706",textAlign:"center"}}>{phx.total>=2 && phxInfection===false ? "Score ≥2 but NO suspected infection — not Phoenix sepsis" : phx.total>=2 ? "Score ≥2 — assess suspected infection (Phoenix sepsis requires infection + score ≥2)" : phx.complete ? "Does not meet Phoenix sepsis criteria (all variables measured)" : "Does not meet criteria ON ENTERED DATA — unmeasured variables below score 0 by definition, not measured-normal"}</Text>
+              )}
+              {phx.unmeasured.length>0&&<Text style={{fontSize: Math.round(11.5 * activeTextScale),color:"#B45309",fontWeight:"700",textAlign:"center"}}>Unmeasured / not assessed (score 0): {phx.unmeasured.join(", ")}</Text>}
+              {phx.notes.map((n,i)=>(<Text key={i} style={{fontSize: Math.round(11 * activeTextScale),color:"#B45309",fontWeight:"600",textAlign:"center"}}>{n}</Text>))}
+            </View>
+          )}
+          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Schlapbach et al. JAMA 2024;331(8):665–674 · Nelson 22e Table 85.2</Text>
         </View>
-      );
+        );
+      }
 
       // ── STREPTOKINASE EMPYEMA PROTOCOL ────────────────────────────────────
       case "streptokinase-empyema": return (
@@ -1784,6 +2425,16 @@ export default function ToolDetailScreen() {
           <View style={{backgroundColor:"#0D948812",borderColor:"#0D948840",borderWidth:1.5,borderRadius:12,padding:14}}>
             <Text style={{fontSize: Math.round(15 * activeTextScale),fontWeight:"800",color:"#0D9488",marginBottom:4}}>Streptokinase (Intrapleural)</Text>
             <Text style={{fontSize: Math.round(12 * activeTextScale),color:tp,lineHeight:18}}>Thrombolytic agent — degrades fibrin septa within loculated empyema to improve ICD drainage and accelerate resolution.</Text>
+            <Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"800",marginTop:8}}>⚠ LOCAL PROTOCOL — UNVERIFIED against Harriet Lane 24e (no streptokinase entry) or Nelson 22e. Doses below are kept per local practice and differ from some published protocols; prescribe only under consultant/surgical direction and your written unit protocol.</Text>
+            <View style={{flexDirection:"row",gap:8,marginTop:10}}>
+              <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Age (years)</Text><TextInput style={inputStyle} value={strepAge} onChangeText={setStrepAge} keyboardType="decimal-pad" placeholder="e.g. 0.5 or 3" placeholderTextColor={tm}/></View>
+              <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Weight (kg)</Text><TextInput style={inputStyle} value={strepWt} onChangeText={setStrepWt} keyboardType="decimal-pad" placeholder="kg" placeholderTextColor={tm}/></View>
+            </View>
+            {strepTotal!==null&&strepPerKg!==null?(
+              <Text style={{fontSize: Math.round(13 * activeTextScale),color:tp,fontWeight:"800",marginTop:10}}>
+                {strepAgeNum<1?"Age <1 yr":"Age ≥1 yr (exactly 1 yr falls in this band — confirm locally)"}: {strepPerKg.toLocaleString()} units/kg × {strepWtNum} kg = {strepTotal.toLocaleString()} units{strepTotalRaw!==null&&strepTotalRaw>250000?" (capped at 250,000 units — unit sheet maximum for intrapleural streptokinase)":""} in 50 mL NS (fixed local diluent — confirm volume for small infants)
+              </Text>
+            ):<Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:10}}>Enter age + weight for the total units (cap 250,000 units per unit sheet).</Text>}
           </View>
 
           {/* Dosing */}
@@ -1812,7 +2463,7 @@ export default function ToolDetailScreen() {
 
             {/* > 1 year */}
             <View style={{backgroundColor:isDark?"#041B16":"#F0FDFA",borderRadius:10,padding:12,borderLeftWidth:4,borderLeftColor:"#0D9488"}}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"800",color:"#0D9488",marginBottom:8}}>Age &gt; 1 Year</Text>
+              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"800",color:"#0D9488",marginBottom:8}}>Age ≥ 1 Year</Text>
               {[
                 {lbl:"Dose",val:"20,000 units/kg"},
                 {lbl:"Diluent",val:"50 mL Normal Saline"},
@@ -1896,7 +2547,7 @@ export default function ToolDetailScreen() {
           {/* Protocol disclaimer */}
           <View style={{backgroundColor:isDark?"#1E293B":"#F8FAFC",borderRadius:10,padding:12,borderWidth:1,borderColor:isDark?"#334155":"#E2E8F0"}}>
             <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic",lineHeight:16}}>
-              Adapted from IAP Standard Treatment Guidelines 2022 & Institutional Protocols. Cross-reference with Harriet Lane for systemic dosing.
+              LOCAL PROTOCOL ONLY — not verified against Harriet Lane 24e (silent on streptokinase) or Nelson 22e; the previous IAP/HL attribution was removed as unconfirmed (audit C-11). Cap 250,000 units from the unit sheet. Confirm the written unit protocol before prescribing.
             </Text>
           </View>
         </View>
@@ -1920,7 +2571,7 @@ export default function ToolDetailScreen() {
               <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Behavioural pain scale for children 2 months – 7 years who cannot self-report. Observe the child and score each category 0–2.</Text>
               {FLACC_ITEMS.map((item,idx)=>(
                 <View key={item.name}>
-                  <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{item.name} — selected: {flacc[idx]}</Text>
+                  <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{item.name} — selected: {flacc[idx]??"—"}</Text>
                   <View style={{gap:6,marginBottom:8}}>
                     {item.options.map((opt,val)=>(
                       <TouchableOpacity key={val} onPress={()=>setFlacc(prev=>prev.map((v,j)=>j===idx?val:v))} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,borderRadius:10,borderWidth:1.5,backgroundColor:flacc[idx]===val?"#DB277720":isDark?"#0F1F2E":"#F8FAFC",borderColor:flacc[idx]===val?"#DB2777":border}}>
@@ -1933,12 +2584,14 @@ export default function ToolDetailScreen() {
                   </View>
                 </View>
               ))}
+              {flaccTotal!==null&&flaccResult?(
               <View style={{backgroundColor:flaccResult.color+"15",borderColor:flaccResult.color+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
                 <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:flaccResult.color}}>FLACC = {flaccTotal} / 10</Text>
                 <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:flaccResult.color,marginTop:4}}>{flaccResult.label}</Text>
                 <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>{flaccResult.sub}</Text>
               </View>
-              <TouchableOpacity onPress={()=>setFlacc([0,0,0,0,0])} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
+              ):<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Score all five categories — nothing is pre-scored as comfortable.</Text>}
+              <TouchableOpacity onPress={()=>setFlacc([null,null,null,null,null])} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
                 <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset FLACC</Text>
               </TouchableOpacity>
               <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Merkel et al., Pediatr Nurs 1997 · Harriet Lane · Nelson</Text>
@@ -1947,14 +2600,14 @@ export default function ToolDetailScreen() {
 
           {psTab==="comfortb"&&(
             <>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Sedation / distress in PICU. Score each item 1–5 after a 2-minute observation. Only ONE breathing item is scored — Respiratory response if ventilated, Crying if not.</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Sedation / distress in PICU. Score each item 1–5 after a 2-minute observation. Only ONE breathing item is scored — Respiratory response if ventilated, Crying if not. Ventilation status is not pre-selected; select it first.</Text>
               <View style={{flexDirection:"row",gap:8}}>
-                <Chip label="Ventilated" color="#DB2777" selected={comfortVent} onPress={()=>setComfortVent(true)} isDark={isDark}/>
-                <Chip label="Not ventilated" color="#DB2777" selected={!comfortVent} onPress={()=>setComfortVent(false)} isDark={isDark}/>
+                <Chip label="Ventilated" color="#DB2777" selected={comfortVent===true} onPress={()=>chooseComfortVent(true)} isDark={isDark}/>
+                <Chip label="Not ventilated" color="#DB2777" selected={comfortVent===false} onPress={()=>chooseComfortVent(false)} isDark={isDark}/>
               </View>
               {comfortItems.map((item,idx)=>(
                 <View key={item.name}>
-                  <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{item.name} — selected: {comfort[idx]}</Text>
+                  <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{item.name} — selected: {comfort[idx]??"—"}</Text>
                   <View style={{gap:6,marginBottom:8}}>
                     {item.options.map((opt,i)=>{
                       const val = i+1;
@@ -1970,15 +2623,17 @@ export default function ToolDetailScreen() {
                   </View>
                 </View>
               ))}
+              {comfortTotal!==null&&comfortResult?(
               <View style={{backgroundColor:comfortResult.color+"15",borderColor:comfortResult.color+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
                 <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:comfortResult.color}}>COMFORT-B = {comfortTotal} / 30</Text>
                 <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:comfortResult.color,marginTop:4}}>{comfortResult.label}</Text>
-                <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>{comfortResult.sub}</Text>
+                <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>{comfortResult.sub} · Pain cutoff in validation work ≈ ≥17 — interpret with clinical judgement, not the number alone.</Text>
               </View>
-              <TouchableOpacity onPress={()=>setComfort([1,1,1,1,1,1])} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
+              ):<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Score all six items after a 2-minute observation — nothing is pre-scored.</Text>}
+              <TouchableOpacity onPress={()=>setComfort([null,null,null,null,null,null])} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
                 <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset COMFORT-B</Text>
               </TouchableOpacity>
-              <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Ista et al., Intensive Care Med 2005</Text>
+              <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Ista et al., Pediatr Crit Care Med 2005</Text>
             </>
           )}
 
@@ -2001,7 +2656,7 @@ export default function ToolDetailScreen() {
               {sasSelected&&(
                 <View style={{backgroundColor:"#DB277715",borderColor:"#DB277740",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
                   <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:"#DB2777"}}>SAS = {sasSelected.score} — {sasSelected.level}</Text>
-                  <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>Usual ICU goal: 3–4{sasSelected.score>=5?" · This level is in the agitation range (≥5)":""}</Text>
+                  <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>Adult ICU goal commonly 3–4 — SAS/Riker is adult-derived, not validated as a paediatric target; use your unit sedation goal{sasSelected.score>=5?" · This level is in the agitation range (≥5)":""}</Text>
                 </View>
               )}
               <TouchableOpacity onPress={()=>setSasLevel(null)} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
@@ -2050,20 +2705,33 @@ export default function ToolDetailScreen() {
             <StarButton isFav={isFav("tool-fluid-balance")} onToggle={()=>toggleFav({id:"tool-fluid-balance",type:"tool",label:"Fluid Balance — I/O Chart",color:"#0369A1"})} size={18} color="#0369A1"/>
           </View>
 
+          {/* Patient binding (M4) */}
+          <View>
+            <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Patient label (bed / initials — chart is bound to this patient)</Text>
+            <TextInput style={[inputStyle,{opacity:ioEntries.length>0&&ioChartBound?0.6:1}]} value={ioPatientLabel} onChangeText={setIoPatientLabel} editable={!(ioEntries.length>0&&ioChartBound)} placeholder="e.g. Bed 4" placeholderTextColor={tm} autoCapitalize="none"/>
+          </View>
+          {ioChartBound&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Chart bound to {ioBoundLabel} at {ioBoundWeight} kg · chart date {ioBoundDate}. Label/weight locked while entries exist — clear the chart before charting another patient.</Text>}
+          {ioLegacyUnbound&&ioEntries.length>0&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Restored chart from before patient binding existed — it is NOT bound to a patient, so no urine-output verdict or share summary is shown. Enter the patient label + weight and tap Add entry to bind it if it is this patient, or clear it.</Text>}
+          {ioEntries.length>0&&!ioChartBound&&!ioLegacyUnbound&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ This chart has entries but no valid patient/weight/date binding — no live verdict or share summary is shown. Enter label + plausible weight and tap Add entry to bind, or clear it.</Text>}
+          {ioStale&&<><Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ STALE CHART — bound {ioBoundDate}, today is {ioTodayStr}. No live urine-output verdict or share summary is shown for a previous day's chart. If this is the same patient and the chart continues, confirm below; otherwise clear it.</Text><Chip label="Confirm: same patient — chart continues today" color="#DC2626" selected={false} onPress={confirmIoSamePatient} isDark={isDark}/></>}
+          {ioDiscarded>0&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ {ioDiscarded} stored {ioDiscarded===1?"entry was":"entries were"} discarded as invalid (volume outside 0.1–5000 mL or bad kind/type) and are NOT in the totals.</Text>}
+          {ioWtImplausible&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Weight {ioWt} kg is outside the plausible paediatric range (0.5–150 kg) — re-check for a decimal/unit slip; no mL/kg figure is calculated from it.</Text>}
+          {ioEntryError!==""&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ {ioEntryError}</Text>}
+
           {/* Weight + hours */}
           <View style={{flexDirection:"row",gap:8}}>
             <View style={{flex:1}}>
               <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Patient Weight (kg)</Text>
               <View style={{flexDirection:"row",gap:6,alignItems:"center"}}>
-                <TextInput style={[inputStyle,{flex:1}]} value={ioWt} onChangeText={setIoWt} keyboardType="decimal-pad" placeholder="kg" placeholderTextColor={tm}/>
-                {weight>0&&<TouchableOpacity onPress={()=>setIoWt(weight.toString())} style={{paddingHorizontal:8,paddingVertical:8,borderRadius:8,backgroundColor:"#0369A115",borderWidth:1,borderColor:"#0369A140"}}>
+                <TextInput style={[inputStyle,{flex:1,opacity:ioEntries.length>0&&ioChartBound?0.6:1}]} value={ioWt} onChangeText={setIoWt} editable={!(ioEntries.length>0&&ioChartBound)} keyboardType="decimal-pad" placeholder="kg" placeholderTextColor={tm}/>
+                {weightConfirmed&&!(ioEntries.length>0&&ioChartBound)&&<TouchableOpacity onPress={()=>setIoWt(weight.toString())} style={{paddingHorizontal:8,paddingVertical:8,borderRadius:8,backgroundColor:"#0369A115",borderWidth:1,borderColor:"#0369A140"}}>
                   <Text style={{fontSize: Math.round(11 * activeTextScale),color:"#0369A1",fontWeight:"700"}}>Use {weight}</Text>
                 </TouchableOpacity>}
               </View>
             </View>
             <View style={{width:110}}>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Hours covered</Text>
-              <TextInput style={inputStyle} value={ioHours} onChangeText={setIoHours} keyboardType="decimal-pad" placeholder="12" placeholderTextColor={tm}/>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Hours covered (enter period)</Text>
+              <TextInput style={inputStyle} value={ioHours} onChangeText={setIoHours} keyboardType="decimal-pad" placeholder="e.g. 12" placeholderTextColor={tm}/>
             </View>
           </View>
 
@@ -2090,6 +2758,8 @@ export default function ToolDetailScreen() {
           <TouchableOpacity onPress={addIoEntry} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:12,borderRadius:10,backgroundColor:ioEditId?"#059669":"#0369A1"}}>
             <Feather name={ioEditId?"check":"plus"} size={15} color="#FFFFFF"/><Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#FFFFFF"}}>{ioEditId?"Save changes":"Add entry"}</Text>
           </TouchableOpacity>
+          {ioVolumeInvalid&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Volume must be 0.1–5000 mL — entry not added. Re-check for a decimal/unit slip.</Text>}
+          {!ioHasUrineEntry&&<Chip label={ioNoUrineConfirmed?"No urine this period — CONFIRMED by clinician ✓ (tap to undo)":"Confirm: NO urine at all this period"} color="#DC2626" selected={ioNoUrineConfirmed} onPress={()=>setIoNoUrineConfirmed(!ioNoUrineConfirmed)} isDark={isDark}/>}
           {ioEditId?(
             <TouchableOpacity onPress={cancelIoEdit} style={{alignItems:"center",paddingVertical:6}}>
               <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#DC2626"}}>Cancel editing</Text>
@@ -2100,12 +2770,12 @@ export default function ToolDetailScreen() {
           {ioEntries.length>0?(
             <View style={{flexDirection:"row",gap:8}}>
               <View style={{flex:1,borderRadius:12,padding:12,borderWidth:1.5,backgroundColor:(ioUop!==null&&ioUop<1)?"#DC262615":isDark?"#0B352B":"#F0FDF4",borderColor:(ioUop!==null&&ioUop<1)?"#DC2626":border}}>
-                <Text style={{fontSize: Math.round(10.5 * activeTextScale),fontWeight:"700",color:tm}}>URINE OUTPUT (LIVE)</Text>
+                <Text style={{fontSize: Math.round(10.5 * activeTextScale),fontWeight:"700",color:tm}}>URINE OUTPUT {ioVerdictAllowed?"(LIVE)":"(NOT SHOWN — unbound/stale chart)"}</Text>
                 <Text style={{fontSize: Math.round(19 * activeTextScale),fontWeight:"900",color:(ioUop!==null&&ioUop<1)?"#DC2626":tp}}>{ioUop!==null?`${ioUop} mL/kg/hr`:"—"}</Text>
-                <Text style={{fontSize: Math.round(10.5 * activeTextScale),color:tm}}>{ioUop===null?"needs weight + hours":ioUop<1?"Oliguria range (< 1) — KDIGO":"≥ 1 mL/kg/hr"}</Text>
+                <Text style={{fontSize: Math.round(10.5 * activeTextScale),color:tm}}>{ioUop===null?(!ioVerdictAllowed?"bind/confirm the chart above first — stale or unbound entries never print a live verdict":ioHasUrineEntry||ioNoUrineConfirmed?"needs plausible weight + hours":"no urine entry charted — not measured zero; chart urine or confirm no urine"):ioUop<1?"Oliguria range (< 1) — KDIGO":"≥ 1 mL/kg/hr"}</Text>
               </View>
               <View style={{flex:1,borderRadius:12,padding:12,borderWidth:1.5,backgroundColor:isDark?"#0B352B":"#F8FAFC",borderColor:border}}>
-                <Text style={{fontSize: Math.round(10.5 * activeTextScale),fontWeight:"700",color:tm}}>NET BALANCE (LIVE)</Text>
+                <Text style={{fontSize: Math.round(10.5 * activeTextScale),fontWeight:"700",color:tm}}>NET BALANCE {ioVerdictAllowed?"(LIVE)":"(unbound/stale chart)"}</Text>
                 <Text style={{fontSize: Math.round(19 * activeTextScale),fontWeight:"900",color:ioNet>0?"#0369A1":ioNet<0?"#D97706":tp}}>{ioNet>0?"+":""}{ioNet} mL</Text>
                 <Text style={{fontSize: Math.round(10.5 * activeTextScale),color:tm}}>IN {ioTotalIn} · OUT {ioTotalOut} mL</Text>
               </View>
@@ -2127,7 +2797,7 @@ export default function ToolDetailScreen() {
                   <TouchableOpacity onPress={()=>startIoEdit(e)} style={{padding:4}}>
                     <Feather name="edit-2" size={15} color="#0369A1"/>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={()=>{ setIoEntries(prev=>prev.filter(x=>x.id!==e.id)); if(ioEditId===e.id) cancelIoEdit(); }} style={{padding:4}}>
+                  <TouchableOpacity onPress={()=>deleteIoEntry(e.id)} style={{padding:4}}>
                     <Feather name="trash-2" size={15} color="#DC2626"/>
                   </TouchableOpacity>
                 </View>
@@ -2143,17 +2813,17 @@ export default function ToolDetailScreen() {
             <Row label="Total IN" value={`${ioTotalIn} mL`} isDark={isDark}/>
             <Row label="Total OUT" value={`${ioTotalOut} mL`} isDark={isDark}/>
             <Row label="Net balance" value={`${ioNet>0?"+":""}${ioNet} mL`} isDark={isDark}/>
-            {ioWtNum>0&&<Row label="Net balance (per kg)" value={`${+(ioNet/ioWtNum).toFixed(1)} mL/kg`} isDark={isDark}/>}
-            <Row label="Urine output" value={ioUop!==null?`${ioUop} mL/kg/hr`:"— (needs weight + hours)"} isDark={isDark}/>
+            {ioNetPerKg!==null&&<Row label="Net balance (per kg, bound weight)" value={`${ioNetPerKg} mL/kg`} isDark={isDark}/>}
+            <Row label="Urine output" value={ioUop!==null?`${ioUop} mL/kg/hr`:(!ioVerdictAllowed?"— not shown (unbound/stale chart)":ioHasUrineEntry||ioNoUrineConfirmed?"— (needs plausible weight + hours)":"— not assessed (no urine entry; not zero)")} isDark={isDark}/>
           </View>
 
-          {ioEntries.length>0?(
+          {ioEntries.length>0&&ioVerdictAllowed?(
             <TouchableOpacity onPress={shareIoSummary} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:12,borderRadius:10,backgroundColor:"#0369A1"}}>
               <Feather name="share-2" size={14} color="#FFFFFF"/><Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#FFFFFF"}}>Share shift summary</Text>
             </TouchableOpacity>
           ):null}
-          <TouchableOpacity onPress={()=>{setIoEntries([]); cancelIoEdit();}} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
-            <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Clear chart</Text>
+          <TouchableOpacity onPress={clearIoChart} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
+            <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Clear chart — new patient</Text>
           </TouchableOpacity>
           <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Saved on this device only — not a medical record.</Text>
         <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: Standard PICU fluid-balance charting · Urine output &lt; 1 mL/kg/hr = oliguria (KDIGO)</Text>
@@ -2170,7 +2840,7 @@ export default function ToolDetailScreen() {
           <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Score each of the 7 subscales 1–4 (1 = most impaired). Total 7–28 — the lower the score, the higher the risk. ≤16 = at risk.</Text>
           {BRADENQ_SUBSCALES.map((item,idx)=>(
             <View key={item.name}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{item.name} — selected: {braden[idx]}</Text>
+              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{item.name} — selected: {braden[idx]??"—"}</Text>
               <View style={{gap:6,marginBottom:8}}>
                 {item.options.map((opt,i)=>{
                   const val = i+1;
@@ -2186,11 +2856,13 @@ export default function ToolDetailScreen() {
               </View>
             </View>
           ))}
+          {bradenTotal!==null?(
           <View style={{backgroundColor:(bradenAtRisk?"#DC2626":"#16A34A")+"15",borderColor:(bradenAtRisk?"#DC2626":"#16A34A")+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
             <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:bradenAtRisk?"#DC2626":"#16A34A"}}>Braden Q = {bradenTotal} / 28</Text>
             <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:bradenAtRisk?"#DC2626":"#16A34A",marginTop:4}}>{bradenAtRisk?"⚠ AT RISK — score ≤16":"Above the at-risk cutoff (>16)"}</Text>
             <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>{bradenAtRisk?"Start / continue pressure-injury prevention measures below":"Continue routine skin surveillance and reassess per unit protocol"}</Text>
           </View>
+          ):<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Score all 7 subscales — an unassessed child is not shown as lowest risk.</Text>}
           {bradenAtRisk&&(
             <View style={{backgroundColor:isDark?"#0F1F2E":"#FFFBEB",borderColor:"#B4530940",borderWidth:1.5,borderRadius:12,padding:12,gap:6}}>
               <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"800",color:"#B45309"}}>Pressure-injury prevention</Text>
@@ -2202,7 +2874,7 @@ export default function ToolDetailScreen() {
               ))}
             </View>
           )}
-          <TouchableOpacity onPress={()=>setBraden([4,4,4,4,4,4,4])} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
+          <TouchableOpacity onPress={()=>setBraden([null,null,null,null,null,null,null])} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
             <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset Braden Q</Text>
           </TouchableOpacity>
           <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Curley et al., Nurs Res 2003</Text>
@@ -2219,7 +2891,7 @@ export default function ToolDetailScreen() {
           <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Pick ONE criterion per parameter. Total 7–23: 7–11 = low risk, ≥12 = high risk.</Text>
           {HDFS_PARAMS.map((param,idx)=>(
             <View key={param.name}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{param.name} — selected: {hdfs[idx]}</Text>
+              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{param.name} — selected: {hdfs[idx]??"—"}</Text>
               <View style={{gap:6,marginBottom:8}}>
                 {param.options.map(o=>(
                   <TouchableOpacity key={o.label} onPress={()=>setHdfs(prev=>prev.map((v,j)=>j===idx?o.points:v))} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,borderRadius:10,borderWidth:1.5,backgroundColor:hdfs[idx]===o.points?"#65A30D20":isDark?"#0F1F2E":"#F8FAFC",borderColor:hdfs[idx]===o.points?"#65A30D":border}}>
@@ -2232,12 +2904,14 @@ export default function ToolDetailScreen() {
               </View>
             </View>
           ))}
+          {hdfsTotal!==null?(
           <View style={{backgroundColor:(hdfsHigh?"#DC2626":"#16A34A")+"15",borderColor:(hdfsHigh?"#DC2626":"#16A34A")+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
             <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:hdfsHigh?"#DC2626":"#16A34A"}}>Humpty Dumpty = {hdfsTotal} / 23</Text>
             <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:hdfsHigh?"#DC2626":"#16A34A",marginTop:4}}>{hdfsHigh?"⚠ HIGH RISK — score ≥12":"Low risk (7–11)"}</Text>
             <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>{hdfsHigh?"Follow the high-risk falls protocol below":"Follow the low-risk standard protocol below"}</Text>
           </View>
-          {!hdfsHigh&&(
+          ):<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Score all 7 parameters — an unassessed child is not shown as low risk.</Text>}
+          {hdfsTotal!==null&&!hdfsHigh&&(
             <View style={{backgroundColor:isDark?"#0F1F2E":"#F0FDF4",borderColor:"#65A30D40",borderWidth:1.5,borderRadius:12,padding:12,gap:6}}>
               <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"800",color:"#65A30D"}}>Low-risk standard protocol</Text>
               {HDFS_LOW_RISK.map(item=>(
@@ -2260,7 +2934,7 @@ export default function ToolDetailScreen() {
               ))}
             </View>
           )}
-          <TouchableOpacity onPress={()=>setHdfs(hdfsDefaults)} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
+          <TouchableOpacity onPress={()=>setHdfs(HDFS_PARAMS.map(()=>null))} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
             <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset Humpty Dumpty</Text>
           </TouchableOpacity>
           <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Hill-Rodriguez et al., J Spec Pediatr Nurs 2009 · Falls prevention — JCI AOP.02.00 (8th ed.)</Text>
@@ -2325,10 +2999,10 @@ export default function ToolDetailScreen() {
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#7C3AED"}}>Harriet Lane 24e · Grounded AI</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Answers from the app's verified data · dose verify by local calculation</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#7C3AED"}}>Harriet Lane 24e · App data</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Answers from the app's own data · dose verify by local calculation</Text>
             </View>
-            <StarButton isFav={isFav("tool-ai-assistant")} onToggle={()=>toggleFav({id:"tool-ai-assistant",type:"tool",label:"PeadsCal Assistant — AI Chat",color:"#7C3AED"})} size={18} color="#7C3AED"/>
+            <StarButton isFav={isFav("tool-ai-assistant")} onToggle={()=>toggleFav({id:"tool-ai-assistant",type:"tool",label:"PeadsCal Assistant",color:"#7C3AED"})} size={18} color="#7C3AED"/>
           </View>
           <AiAssistant isDark={isDark}/>
         </View>
@@ -2365,7 +3039,7 @@ export default function ToolDetailScreen() {
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
               <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0891B2"}}>Infusion Syringe</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Baqi mL · baqi waqt · khatam hone ka andaza waqt</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Remaining mL · time left · estimated finish time</Text>
             </View>
             <StarButton isFav={isFav("tool-syringe-timer")} onToggle={()=>toggleFav({id:"tool-syringe-timer",type:"tool",label:"Syringe Timer",color:"#0891B2"})} size={18} color="#0891B2"/>
           </View>
@@ -2378,7 +3052,7 @@ export default function ToolDetailScreen() {
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
               <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#2563EB"}}>Harriet Lane 24e · PALICC 2023</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Sirf shuruaati settings — phir blood gas ke mutabiq</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Starting settings only — then adjust to the blood gas</Text>
             </View>
             <StarButton isFav={isFav("tool-vent-starter")} onToggle={()=>toggleFav({id:"tool-vent-starter",type:"tool",label:"Vent Starter Card",color:"#2563EB"})} size={18} color="#2563EB"/>
           </View>
@@ -2408,7 +3082,7 @@ export default function ToolDetailScreen() {
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#D97706"}}>Label Check · AI parhai</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#D97706"}}>Label Check · AI reading</Text>
               <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>You confirm — compared against the formulary</Text>
             </View>
             <StarButton isFav={isFav("tool-vial-check")} onToggle={()=>toggleFav({id:"tool-vial-check",type:"tool",label:"Vial Photo Check",color:"#D97706"})} size={18} color="#D97706"/>
