@@ -21,10 +21,13 @@ import { DRUGS, calculateDose } from "@/constants/drugs";
 import { useTheme } from "@/context/ThemeContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useFavorites } from "@/context/FavoritesContext";
-import { useWeight } from "@/context/WeightContext";
+import { useWeight, usePatientChangeReset } from "@/context/WeightContext";
+import { SamePatientCorrection } from "@/components/SamePatientCorrection";
 import { useDrawer } from "@/context/DrawerContext";
 import { ProfessionalFooter } from "@/components/ProfessionalFooter";
 import { StarButton } from "@/components/StarButton";
+import { cappedBolusMl, isPlausibleAgeYears, isPlausibleWeightKg, roundSmallDose, strictNumber } from "@/lib/plausibility";
+import { recomputeEpiDeadline } from "@/lib/epiTimer";
 
 // ── CPR / Code Blue Timers ───────────────────────────────────────────────────────────────
 const CPR_CYCLE_SECS = 120;
@@ -42,18 +45,35 @@ function useCPRTimers(epiIntervalSec: number) {
   const switchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const epiIntervalRef = useRef(epiIntervalSec);
   epiIntervalRef.current = epiIntervalSec;
+  // Wall-clock deadlines (loop11-2 m4): remaining time is derived
+  // from Date.now() against a deadline, never decremented per tick —
+  // background throttling / screen lock no longer makes code elapsed
+  // and epi-due run late; on return the timers catch up whole
+  // missed cycles/intervals at once.
+  const cprDeadlineRef = useRef(0);
+  const epiDeadlineRef = useRef(0);
+  // Anchor = code start / last epi GIVEN (loop12-2 m4): interval
+  // changes recompute the deadline from here.
+  const epiAnchorRef = useRef(0);
+  const runningRef = useRef(false);
 
   const start = useCallback(() => {
+    const now = Date.now();
+    cprDeadlineRef.current = now + CPR_CYCLE_SECS * 1000;
+    epiAnchorRef.current = now;
+    epiDeadlineRef.current = now + epiIntervalRef.current * 1000;
     setCprSecs(CPR_CYCLE_SECS);
     setEpiSecs(epiIntervalRef.current);
     setCprCycle(0);
     setEpiCount(0);
     setSwitchAlert(false);
     setEpiDue(false);
+    runningRef.current = true;
     setRunning(true);
   }, []);
 
   const stop = useCallback(() => {
+    runningRef.current = false;
     setRunning(false);
     if (intervalRef.current) clearInterval(intervalRef.current);
     if (switchTimeoutRef.current) clearTimeout(switchTimeoutRef.current);
@@ -61,39 +81,73 @@ function useCPRTimers(epiIntervalSec: number) {
     setEpiDue(false);
   }, []);
 
+  // Full reset (loop10-2 m4): identity change clears cycle/epi
+  // counts and timers too — nothing of the last code displays for
+  // the next patient until START.
+  const reset = useCallback(() => {
+    stop();
+    cprDeadlineRef.current = 0;
+    epiDeadlineRef.current = 0;
+    epiAnchorRef.current = 0;
+    setCprSecs(CPR_CYCLE_SECS);
+    setCprCycle(0);
+    setEpiSecs(epiIntervalRef.current);
+    setEpiCount(0);
+  }, [stop]);
+
   const acknowledgeEpi = useCallback(() => setEpiDue(false), []);
 
   const markEpiGiven = useCallback(() => {
+    epiAnchorRef.current = Date.now();
+    epiDeadlineRef.current = epiAnchorRef.current + epiIntervalRef.current * 1000;
     setEpiSecs(epiIntervalRef.current);
     setEpiDue(false);
     setEpiCount((c) => c + 1);
   }, []);
+
+  // Interval change mid-code (m4): recompute from anchor — switch
+  // q5->q3 after 200 s and epi is due now, not at the old 300 s.
+  const prevEpiIntervalRef = useRef(epiIntervalSec);
+  useEffect(() => {
+    if (prevEpiIntervalRef.current === epiIntervalSec) return;
+    prevEpiIntervalRef.current = epiIntervalSec;
+    if (!runningRef.current || epiAnchorRef.current <= 0) {
+      setEpiSecs(epiIntervalSec);
+      return;
+    }
+    const now = Date.now();
+    const { deadlineMs, due } = recomputeEpiDeadline(epiAnchorRef.current, epiIntervalSec, now);
+    epiDeadlineRef.current = deadlineMs;
+    setEpiDue(due);
+    setEpiSecs(Math.max(0, Math.ceil((deadlineMs - now) / 1000)));
+  }, [epiIntervalSec]);
 
   useEffect(() => {
     if (!running) {
       if (intervalRef.current) clearInterval(intervalRef.current);
       return;
     }
-    intervalRef.current = setInterval(() => {
-      setCprSecs((prev) => {
-        if (prev <= 1) {
-          setSwitchAlert(true);
-          setCprCycle((c) => c + 1);
-          if (switchTimeoutRef.current) clearTimeout(switchTimeoutRef.current);
-          switchTimeoutRef.current = setTimeout(() => setSwitchAlert(false), 4000);
-          return CPR_CYCLE_SECS;
-        }
-        return prev - 1;
-      });
-      setEpiSecs((prev) => {
-        if (prev <= 1) {
-          setEpiDue(true);
-          setEpiCount((c) => c + 1);
-          return epiIntervalRef.current;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    const tick = () => {
+      const now = Date.now();
+      if (cprDeadlineRef.current > 0 && now >= cprDeadlineRef.current) {
+        // Catch up every whole missed cycle (screen lock/background).
+        const missed = Math.floor((now - cprDeadlineRef.current) / (CPR_CYCLE_SECS * 1000)) + 1;
+        cprDeadlineRef.current += missed * CPR_CYCLE_SECS * 1000;
+        setCprCycle((c) => c + missed);
+        setSwitchAlert(true);
+        if (switchTimeoutRef.current) clearTimeout(switchTimeoutRef.current);
+        switchTimeoutRef.current = setTimeout(() => setSwitchAlert(false), 4000);
+      }
+      if (epiDeadlineRef.current > 0 && now >= epiDeadlineRef.current) {
+        const missed = Math.floor((now - epiDeadlineRef.current) / (epiIntervalRef.current * 1000)) + 1;
+        epiDeadlineRef.current += missed * epiIntervalRef.current * 1000;
+        setEpiDue(true); // due only — count increments when GIVEN (m3)
+      }
+      setCprSecs(Math.max(0, Math.ceil((cprDeadlineRef.current - now) / 1000)));
+      setEpiSecs(Math.max(0, Math.ceil((epiDeadlineRef.current - now) / 1000)));
+    };
+    tick();
+    intervalRef.current = setInterval(tick, 250);
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
@@ -106,7 +160,7 @@ function useCPRTimers(epiIntervalSec: number) {
     };
   }, []);
 
-  return { running, cprSecs, cprCycle, switchAlert, epiSecs, epiDue, epiCount, start, stop, acknowledgeEpi, markEpiGiven };
+  return { running, cprSecs, cprCycle, switchAlert, epiSecs, epiDue, epiCount, start, stop, reset, acknowledgeEpi, markEpiGiven };
 }
 
 function fmtTime(s: number) {
@@ -115,48 +169,77 @@ function fmtTime(s: number) {
   return `${m}:${ss.toString().padStart(2, "0")}`;
 }
 
-// ── ET Tube, Airway, Defibrillation (Harriet Lane 24e · PALS 2025 · NALS) ───────────
-function calcETTube(ageYears: number) {
-  // PALS standard: Cuffed = Age/4 + 3.5, Uncuffed = Age/4 + 4
-  const cuffed = ageYears / 4 + 3.5;
-  const uncuffed = ageYears / 4 + 4;
-  const cuffedNum = +(ageYears / 4 + 3.5).toFixed(1);
-  const uncuffedStr = uncuffed.toFixed(1);
-  const cuffedStr = cuffed.toFixed(1);
-  const depth =
-    ageYears >= 1
-      ? `${(ageYears / 2 + 12).toFixed(0)} cm`
-      : `${(ageYears * 4 + 8).toFixed(0)} cm`;
-  return { uncuffed: uncuffedStr, cuffed: cuffedStr, cuffedNum, depth };
+// ── ET Tube, Airway, Defibrillation (Harriet Lane 24e Ch.1 · PALS 2025) ─────
+// HL: age formula is for 2-10 years ONLY (cuffed age/4+3.5, uncuffed
+// age/4+4, depth = size x 3); a length-based estimator is preferred.
+// Sizes exist in 0.5 mm steps — always round, keep +/-0.5 mm ready.
+// Outside 2-10 yr, or with no age entered, NO size is invented.
+const roundHalf = (n: number) => Math.round(n * 2) / 2;
+function calcETTube(ageYears: number, ageKnown: boolean) {
+  if (!ageKnown) {
+    return { uncuffed: "—", cuffed: "—", cuffedNum: null as number | null, depth: "—", note: "Age not entered — ETT formula applies at 2–10 yr (HL24e); infants sized by weight/length tape" };
+  }
+  if (ageYears < 2) {
+    return { uncuffed: "by wt/length", cuffed: "by wt/length", cuffedNum: null as number | null, depth: "wt(kg)+6 cm*", note: "Under 2 yr: size by weight/length tape (HL24e), keep ±0.5 mm ready. *Neonatal depth rule" };
+  }
+  if (ageYears > 10) {
+    return { uncuffed: "by length", cuffed: "by length", cuffedNum: null as number | null, depth: "size × 3", note: "Over 10 yr: age formula ends (HL24e 2–10 yr) — size by length/weight, depth = size × 3 cm" };
+  }
+  const cuffedNum = roundHalf(ageYears / 4 + 3.5);
+  const uncuffedNum = roundHalf(ageYears / 4 + 4);
+  return {
+    uncuffed: uncuffedNum.toFixed(1),
+    cuffed: cuffedNum.toFixed(1),
+    cuffedNum: cuffedNum as number | null,
+    depth: `${(cuffedNum * 3).toFixed(1)} cm`,
+    note: "Formula 2–10 yr (HL24e), rounded to 0.5 mm — keep ±0.5 mm ready; depth = cuffed size × 3",
+  };
 }
 
-function calcSuctionCatheter(ettubeSize: number) {
-  return Math.round(ettubeSize * 2);
+function calcSuctionCatheter(ettubeSize: number | null) {
+  // Suction catheter ~1.5 x ETT internal diameter (Fr), i.e. <= half the
+  // lumen — 2x oversizes (9 Fr for a 4.5 tube).
+  if (ettubeSize === null) return "—";
+  return `${Math.round(ettubeSize * 1.5)}`;
 }
 
-// Hard-coded PALS defibrillation: 1st = 2 J/kg, subsequent = 4 J/kg, max = 10 J/kg.
-// Synchronised cardioversion is purely J/kg (0.5–1, then 2) — PALS sets NO
-// absolute joule caps for it (audit P5).
+// Defibrillation: 1st = 2 J/kg, subsequent = 4 J/kg, max = 10 J/kg,
+// capped at the HL24e Ch.1 adult maximum of 200 J (the previous
+// higher cap was a monophasic/adult-device figure contradicting the
+// governing source; at 70 kg it prescribed a 280 J second shock).
+// Synchronised cardioversion is 0.5–1 J/kg, then 2 J/kg, capped at the
+// same 200 J adult maximum (reaudit2-2 M4: uncapped, 150 kg gave a
+// 300 J sync shock above the adult max this screen itself cites).
+// Where the cap binds, pathway text says so — 200 J is then no longer
+// literally 2/4 J/kg.
 function calcDefib(weightKg: number) {
-  const unsync1st = Math.min(+(2 * weightKg).toFixed(0), 200);
-  const unsyncSub = Math.min(+(4 * weightKg).toFixed(0), 360);
-  const unsyncMax = Math.min(+(10 * weightKg).toFixed(0), 360);
-  const sync1st   = +(0.5 * weightKg).toFixed(0);
-  const syncSub   = +(2 * weightKg).toFixed(0);
-  return { unsync1st, unsyncSub, unsyncMax, sync1st, syncSub };
+  // roundSmallDose: at 0.6 kg sync low end is 0.3 J — whole-joule
+  // rounding printed 0 J (reaudit-loop4-2 m5).
+  const unsync1st = Math.min(roundSmallDose(2 * weightKg), 200);
+  const unsyncSub = Math.min(roundSmallDose(4 * weightKg), 200);
+  const unsyncMax = Math.min(roundSmallDose(10 * weightKg), 200);
+  const sync1stLo = Math.min(roundSmallDose(0.5 * weightKg), 200);
+  const sync1stHi = Math.min(roundSmallDose(1 * weightKg), 200);
+  const syncSub   = Math.min(roundSmallDose(2 * weightKg), 200);
+  return { unsync1st, unsyncSub, unsyncMax, sync1stLo, sync1stHi, syncSub };
 }
 
-// Laryngoscope blade by age (PALS 2025)
-function calcBlade(ageYears: number) {
-  if (ageYears < 0.08) return "Miller 00";
-  if (ageYears < 1)   return "Miller 0";
-  if (ageYears < 6)   return "Miller 1";
-  if (ageYears < 12)  return "Miller 2 / Mac 2";
+// Laryngoscope blade by age (Harriet Lane 24e Ch.1): Miller 00-0
+// premature-2 mo, Miller 1 3 mo-3 yr, Mac 2 >2 yr, Mac 3 >8 yr.
+function calcBlade(ageYears: number, ageKnown: boolean) {
+  // Age 0 (confirmed newborn) is a valid age: Miller 00-0 branch below.
+  if (!ageKnown || !(ageYears >= 0)) return "—";
+  if (ageYears < 1 / 12) return "Miller 00–0";
+  if (ageYears <= 3) return "Miller 1";
+  if (ageYears <= 8) return "Mac 2";
   return "Mac 3";
 }
 
-// LMA size by WEIGHT (manufacturer / PALS standard sizing)
+// LMA size by WEIGHT (manufacturer / PALS standard sizing).
+// No/implausible weight = no size (reaudit-loop5-2 m7: blank weight
+// printed "Size 1" — an empty state reading as an equipment choice).
 function calcLMA(weightKg: number) {
+  if (!isPlausibleWeightKg(weightKg)) return "—";
   if (weightKg < 5)   return "1";
   if (weightKg < 10)  return "1.5";
   if (weightKg < 20)  return "2";
@@ -183,8 +266,8 @@ function calcTargetVitals(ageYears: number) {
 }
 
 // Weight/Age cross-validation (WHO median approximations)
-function checkWeightAge(weightKg: number, ageYears: number): string | null {
-  if (ageYears <= 0 || weightKg <= 0) return "Enter Age and Weight to calculate doses";
+function checkWeightAge(weightKg: number, ageYears: number, ageKnown: boolean): string | null {
+  if (!ageKnown || ageYears < 0 || weightKg <= 0) return "Enter Age and Weight to calculate doses";
   const expected =
     ageYears < 1
       ? 3.2 + ageYears * 6
@@ -192,9 +275,9 @@ function checkWeightAge(weightKg: number, ageYears: number): string | null {
       ? 9.5 + (ageYears - 1) * 2.5
       : 40 + (ageYears - 13) * 4;
   if (weightKg < expected * 0.45)
-    return `Weight ${weightKg} kg low for age ${ageYears.toFixed(1)} yrs (expected ~${Math.round(expected)} kg)`;
+    return `Weight ${+weightKg.toFixed(1)} kg low for age ${ageYears.toFixed(1)} yrs (expected ~${Math.round(expected)} kg)`;
   if (weightKg > expected * 2.2)
-    return `Weight ${weightKg} kg high for age ${ageYears.toFixed(1)} yrs (expected ~${Math.round(expected)} kg)`;
+    return `Weight ${+weightKg.toFixed(1)} kg high for age ${ageYears.toFixed(1)} yrs (expected ~${Math.round(expected)} kg)`;
   return null;
 }
 
@@ -204,7 +287,7 @@ interface HsTsItem {
 }
 
 const HsItems: HsTsItem[] = [
-  { label: "Hypovolemia", action: "20 mL/kg NS/RL Bolus" },
+  { label: "Hypovolemia", action: "20 mL/kg NS/RL Bolus (max 1 L per bolus, reassess)" },
   { label: "Hypoxia", action: "100% O2, verify ET Tube / DOPE" },
   { label: "Hydrogen Ion (Acidosis)", action: "Ensure ventilation, consider NaBicarb" },
   { label: "Hypoglycemia", action: "Check glucose — neonate: D10 2 mL/kg · infant/child: D10 5–10 mL/kg or D25 2–4 mL/kg IV (0.5–1 g/kg)" },
@@ -249,13 +332,12 @@ export default function EmergencyScreen() {
   const colors = Colors.light;
   const {
     weight: ctxWeight,
-    setWeight: setCtxWeight,
+    weightConfirmed: ctxWeightConfirmed,
     weightInput: ctxWeightInput,
     setWeightInput: setCtxWeightInput,
     weightUnit: ctxWeightUnit,
     setWeightUnit: setCtxWeightUnit,
     age: ctxAge,
-    setAge: setCtxAge,
     ageInput: ctxAgeInput,
     setAgeInput: setCtxAgeInput,
     ageConfirmed: ctxAgeConfirmed,
@@ -269,103 +351,75 @@ export default function EmergencyScreen() {
   // ── Precision Inputs with Unit Toggles ───────────────────────────────────────────
   // Weight
   const [weightInput, setWeightInput] = useState(ctxWeightInput);
+  // Stored/profile weight may arrive after mount (async load) — the
+  // old 10 kg seed masked this. Sync from context; local typing
+  // already mirrors into context, so this never fights the keyboard.
+  useEffect(() => { setWeightInput(ctxWeightInput); setWeightUnit(ctxWeightUnit); }, [ctxWeightInput, ctxWeightUnit]);
   const [weightUnit, setWeightUnit] = useState<"kg" | "lbs">(ctxWeightUnit);
-  const parsedWeight = Number(weightInput);
+  const parsedWeight = strictNumber(weightInput); // strict (M2): "1e2" is not 100 kg
   const weightInputIsValid =
     weightInput.trim() !== "" && Number.isFinite(parsedWeight) && parsedWeight > 0;
   const weightNum = weightInputIsValid ? parsedWeight : 0;
-  const weightKg = weightUnit === "kg" ? weightNum : weightNum * 0.453592;
-  const weightValid = Number.isFinite(weightKg) && weightKg > 0;
-  const displayWeightKg = weightValid
-    ? weightUnit === "kg" ? weightNum : +(weightNum * 0.453592).toFixed(2)
-    : 0;
-  const weightRangeWarning = weightValid && (weightKg < 0.5 || weightKg > 150);
+  // Doses derive from canonical confirmed kg, never raw local text:
+  // typing on any surface (infusion, lbs calculator) is one patient.
+  const weightKg = ctxWeightConfirmed ? ctxWeight : 0;
+  // BLOCKING weight gate (reaudit-loop5-2 M1): outside 0.5-150 kg the
+  // tab used to warn "calculations use the entered value" and compute
+  // — at 1000 kg (decimal slip) dextrose printed D10 5000-10000 mL.
+  // Calculators block; emergency now blocks the same way: every
+  // weight-gated surface (cards, arrest strip, pathways, defib) keys
+  // off weightValid, so implausible weight disables all of them.
+  const weightValid = ctxWeightConfirmed && isPlausibleWeightKg(weightKg);
+  const displayWeightKg = weightValid ? +weightKg.toFixed(2) : 0;
+  const weightRangeWarning = weightInputIsValid && !weightValid;
 
-  const handleWeightChange = useCallback(
-    (text: string) => {
-      setWeightInput(text);
-      const num = Number(text);
-      const valid = text.trim() !== "" && Number.isFinite(num) && num > 0;
-      const kg = weightUnit === "kg" ? num : num * 0.453592;
-      if (valid && Number.isFinite(kg) && kg > 0) {
-        setCtxWeight(kg);
-      } else {
-        // A bad entry must invalidate the shared weight instead of leaving an older
-        // patient's value active on another screen.
-        setCtxWeight(0);
-      }
-      setCtxWeightInput(text);
-    },
-    [weightUnit, setCtxWeight, setCtxWeightInput]
-  );
+  const handleWeightChange = useCallback((text: string) => {
+    setWeightInput(text);
+    setCtxWeightInput(text); // central: text+kg+confirmed atomically (W1)
+  }, [setCtxWeightInput]);
 
   const toggleWeightUnit = useCallback(() => {
-    const next = weightUnit === "kg" ? "lbs" : "kg";
-    setWeightUnit(next);
-    setCtxWeightUnit(next);
-    const currentNum = Number(weightInput);
-    if (weightInput.trim() !== "" && Number.isFinite(currentNum) && currentNum > 0) {
-      const converted = next === "kg"
-        ? +(currentNum * 0.453592).toFixed(1)
-        : +(currentNum / 0.453592).toFixed(1);
-      setWeightInput(converted.toString());
-      setCtxWeightInput(converted.toString());
-      const kg = next === "kg" ? converted : converted * 0.453592;
-      setCtxWeight(kg);
-    } else {
-      setCtxWeight(0);
-    }
-  }, [weightUnit, weightInput, setCtxWeight, setCtxWeightUnit, setCtxWeightInput]);
+    setCtxWeightUnit(weightUnit === "kg" ? "lbs" : "kg"); // central converts text; effect syncs local
+  }, [weightUnit, setCtxWeightUnit]);
 
-  // Age
-  const ageInput = ctxAgeConfirmed ? ctxAgeInput : "";
+  // Age — local text so an entered-but-implausible age stays visible
+  // with its warning instead of vanishing when context unconfirms it.
+  const [ageInput, setAgeInputLocal] = useState(ctxAgeInput);
+  // Follow context whenever it differs: profile switch to age-unknown
+  // CLEARS the field (previous child never stays armed, M1); self-
+  // typing sets both to the same text so implausible text stays visible.
+  useEffect(() => { setAgeInputLocal((cur) => (cur === ctxAgeInput ? cur : ctxAgeInput)); }, [ctxAgeInput]);
   const ageUnit = ctxAgeUnit;
-  const parsedAge = Number(ageInput);
-  const ageInputIsValid =
-    ctxAgeConfirmed && ageInput.trim() !== "" && Number.isFinite(parsedAge) && parsedAge >= 0;
+  const parsedAge = strictNumber(ageInput); // strict (M2): "0x10" is not 16 yr
+  const enteredAgeYears = ageUnit === "years" ? parsedAge : parsedAge / 12;
+  // Upper bound (M2): age 100 yr / 1000 mo was "valid" and enabled
+  // ROSC 90, ETT-by-length, Mac 3 and the CPR timer. 0-18 yr only.
+  const ageInputIsValid = ctxAgeConfirmed; // canonical confirmed age only
+  const ageEnteredImplausible = ageInput.trim() !== "" && !ageInputIsValid;
   const ageNum = ageInputIsValid ? parsedAge : 0;
-  const ageYears = ageUnit === "years" ? ageNum : ageNum / 12;
-  const ageMonths = ageInputIsValid
-    ? ageUnit === "years" ? ageNum * 12 : ageNum
-    : undefined;
+  const ageYears = ctxAgeConfirmed ? ctxAge : 0;
+  const ageMonths = ctxAgeConfirmed ? ctxAge * 12 : undefined;
 
-  const handleAgeChange = useCallback(
-    (text: string) => {
-      setCtxAgeInput(text);
-      const num = Number(text);
-      if (text.trim() !== "" && Number.isFinite(num) && num >= 0) {
-        const yrs = ageUnit === "years" ? num : num / 12;
-        setCtxAge(yrs);
-      }
-    },
-    [ageUnit, setCtxAge, setCtxAgeInput]
-  );
+  const handleAgeChange = useCallback((text: string) => {
+    setAgeInputLocal(text);
+    setCtxAgeInput(text); // central: months->years, confirm/unconfirm atomically
+  }, [setCtxAgeInput]);
 
   const toggleAgeUnit = useCallback(() => {
-    const next = ageUnit === "years" ? "months" : "years";
-    setCtxAgeUnit(next);
-    const currentNum = Number(ageInput);
-    if (ageInput.trim() !== "" && Number.isFinite(currentNum) && currentNum >= 0) {
-      const converted = next === "years"
-        ? +(currentNum / 12).toFixed(1)
-        : +(currentNum * 12).toFixed(0);
-      setCtxAgeInput(converted.toString());
-      const yrs = next === "years" ? converted : converted / 12;
-      setCtxAge(yrs);
-    }
-  }, [ageUnit, ageInput, setCtxAge, setCtxAgeUnit, setCtxAgeInput]);
+    setCtxAgeUnit(ageUnit === "years" ? "months" : "years"); // central converts text
+  }, [ageUnit, setCtxAgeUnit]);
 
   // Inputs valid?
-  const inputsValid = weightValid && ageYears > 0;
+  const inputsValid = weightValid && ageInputIsValid; // confirmed age 0 months is valid (newborn CPR)
 
   // ── Equipment Calculations ─────────────────────────────────────────────
-  const ettube = calcETTube(ageYears);
+  const ettube = calcETTube(ageYears, ageInputIsValid);
   const defib = calcDefib(weightKg);
   const suctionFr = calcSuctionCatheter(ettube.cuffedNum);
-  const blade = calcBlade(ageYears);
+  const blade = calcBlade(ageYears, ageInputIsValid);
   const lma = calcLMA(weightKg);
   const targetVitals = calcTargetVitals(ageYears);
-  const mismatchWarning = useMemo(() => checkWeightAge(weightKg, ageYears), [weightKg, ageYears]);
+  const mismatchWarning = useMemo(() => checkWeightAge(weightKg, ageYears, ageInputIsValid), [weightKg, ageYears, ageInputIsValid]);
 
   // Hs & Ts
   const [hsChecked, setHsChecked] = useState<boolean[]>(HsItems.map(() => false));
@@ -403,16 +457,16 @@ export default function EmergencyScreen() {
       });
     }
 
-    // 2. Amiodarone — VT/VF (5 mg/kg, max 300 mg)
+    // 2. Amiodarone — VT/VF (5 mg/kg; first max 300 mg, subsequent max 150 mg — PALS 2025 / HL24e)
     const amio = DRUGS.find((d) => d.id === "amiodarone");
     if (amio) {
       const calc = calculateDose(amio.doses[0], w);
       results.push({
         label: "Amiodarone (VT/VF)",
         dose: calc.dose,
-        doseSub: "(5 mg/kg)",
+        doseSub: "(5 mg/kg · 1st max 300 mg)",
         route: "IV/IO bolus",
-        notes: "Rapid bolus during CPR — 5 mg/kg per dose (max 300 mg), up to 3 doses in arrest.",
+        notes: `Rapid bolus during CPR — 5 mg/kg, FIRST dose max 300 mg, SUBSEQUENT doses max 150 mg each (this weight: ${Math.min(Math.round(5 * w), 150)} mg), up to 3 doses in arrest; max total 15 mg/kg/24 hr. With a pulse present, pretreat with IV calcium to prevent hypotension (HL24e).`,
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
@@ -423,9 +477,11 @@ export default function EmergencyScreen() {
     const atropine = DRUGS.find((d) => d.id === "atropine");
     if (atropine) {
       const calc = calculateDose(atropine.doses[0], w);
+      // 0.1 mg FLOOR enforced in the printed number (PALS/HL), not just notes.
+      const flooredMg = Math.min(Math.max(0.02 * w, 0.1), 0.5);
       results.push({
         label: "Atropine (Bradycardia)",
-        dose: calc.dose,
+        dose: `${+flooredMg.toFixed(2)} mg`,
         doseSub: "(0.02 mg/kg)",
         route: "IV / IO",
         notes: "Min 0.1 mg · Max single dose 0.5 mg (may repeat once). Epinephrine is FIRST for bradycardia — atropine only if increased vagal tone or primary AV block.",
@@ -441,7 +497,8 @@ export default function EmergencyScreen() {
       const calc = calculateDose(adenosine.doses[0], w);
       results.push({
         label: "Adenosine (SVT) 1st",
-        dose: calc.dose,
+        // Own rounding: 0.06 mg at 0.6 kg must not print 0.1 mg (m5).
+        dose: `${roundSmallDose(Math.min(0.1 * w, 6))} mg`,
         doseSub: "(0.1 mg/kg)",
         route: "IV rapid push + flush",
         notes: "2nd dose: 0.2 mg/kg. Max 6 mg / 12 mg.",
@@ -467,19 +524,22 @@ export default function EmergencyScreen() {
       });
     }
 
-    // 6. Calcium Gluconate (100–200 mg/kg, max 2 g)
+    // 6. Calcium Gluconate (HL24e: 60 mg/kg, max 3 g; 100-200 is the tetany dose)
     const caGlu = DRUGS.find((d) => d.id === "calcium-gluconate");
     if (caGlu) {
-      const calc = calculateDose(caGlu.doses[0], w);
+      // Cap label from THIS card's own 60 mg/kg max 3 g rule — row 0 is
+      // the hyperkalaemia 100-200 mg/kg row capped 2000 mg, whose banner
+      // contradicted the printed dose both ways (reaudit-loop4-2 M1).
+      const caRawMg = 60 * w;
       results.push({
         label: "Calcium Gluconate",
-        dose: calc.dose,
-        doseSub: "(100–200 mg/kg)",
+        dose: `${Math.min(Math.round(60 * w), 3000)} mg`,
+        doseSub: "(60 mg/kg · max 3 g)",
         route: "IV over 5–10 min",
-        notes: "NOT routine in arrest. Only for: hyperkalemia, hypocalcemia, calcium-channel blocker overdose, hypermagnesemia. 10% solution, cardiac monitor. Max 2000 mg.",
+        notes: "NOT routine in arrest. Only for: hyperkalemia, hypocalcemia, calcium-channel blocker overdose, hypermagnesemia. 10% solution, cardiac monitor. For CCB toxicity calcium CHLORIDE 20 mg/kg (max 1 g, central) is preferred (HL24e).",
         color: "#6366F1",
-        exceedsAdultMax: calc.exceedsAdultMax,
-        adultMaxLabel: calc.adultMaxLabel,
+        exceedsAdultMax: caRawMg > 3000,
+        adultMaxLabel: caRawMg > 3000 ? "Maximum dose reached — capped at 3000 mg (60 mg/kg, max 3 g)" : undefined,
       });
     }
 
@@ -503,19 +563,33 @@ export default function EmergencyScreen() {
     // No universal volume caps (audit P2). The D25 card is suppressed only
     // for a KNOWN neonate (age entered and < 1 month).
     const isKnownNeonate = ageMonths !== undefined && ageMonths < 1;
-    if (isKnownNeonate) {
+    const ageUnknown = ageMonths === undefined;
+    if (ageUnknown) {
+      // Age blank must not default to infant/child cards (reaudit-
+      // loop4-2 M2): a 2 kg neonate would get 0.5-1 g/kg instead of
+      // D10 2 mL/kg. Show BOTH bands, labelled, like the sheet.
+      results.push({
+        label: "Dextrose — AGE NOT SET, confirm age first",
+        dose: `Neonate: D10 ${roundSmallDose(2 * w)} mL · Infant/child: D10 ${roundSmallDose(5 * w)}–${roundSmallDose(10 * w)} mL or D25 ${roundSmallDose(2 * w)}–${roundSmallDose(4 * w)} mL`,
+        doseSub: "(neonate D10 2 mL/kg = 0.2 g/kg · infant/child 0.5–1 g/kg)",
+        route: "IV",
+        notes: "⚠ AGE NOT SET — confirm age before giving: neonate (<1 mo) D10 2 mL/kg; infant/child D10 5–10 mL/kg or D25 2–4 mL/kg. Do not assume infant/child at small weight. Check glucose 15 min after.",
+        color: "#DC2626",
+        warning: true,
+      });
+    } else if (isKnownNeonate) {
       results.push({
         label: "Dextrose D10",
-        dose: `${Math.round(2 * w)} mL`,
+        dose: `${roundSmallDose(2 * w)} mL`,
         doseSub: "(2 mL/kg D10 = 0.2 g/kg)",
         route: "IV",
-        notes: "Neonate (NRP): D10 2 mL/kg = 0.2 g/kg. Follow with a D10 maintenance infusion. Check glucose 15 min after.",
+        notes: "Neonate (NRP / HL neonatal chapter): D10 2 mL/kg = 0.2 g/kg. Follow with a D10 maintenance infusion. Check glucose 15 min after. (HL resuscitation table gives 0.5–1 g/kg — this card follows the neonatal chapter.)",
         color: "#0D9488",
       });
     } else {
       results.push({
         label: "Dextrose D10",
-        dose: `${Math.round(5 * w)}–${Math.round(10 * w)} mL`,
+        dose: `${roundSmallDose(5 * w)}–${roundSmallDose(10 * w)} mL`,
         doseSub: "(D10 5–10 mL/kg = 0.5–1 g/kg)",
         route: "IV",
         notes: "Infant/child hypoglycemia: 0.5–1 g/kg. Check glucose 15 min after.",
@@ -523,7 +597,7 @@ export default function EmergencyScreen() {
       });
       results.push({
         label: "Dextrose D25",
-        dose: `${Math.round(2 * w)}–${Math.round(4 * w)} mL`,
+        dose: `${roundSmallDose(2 * w)}–${roundSmallDose(4 * w)} mL`,
         doseSub: "(D25 2–4 mL/kg = 0.5–1 g/kg)",
         route: "IV",
         notes: "Infant/child alternative to D10: 0.5–1 g/kg. Check glucose 15 min after.",
@@ -540,7 +614,7 @@ export default function EmergencyScreen() {
         dose: calc.dose,
         doseSub: "(0.1 mg/kg)",
         route: "IV/IM/IN",
-        notes: "Full reversal — opioid overdose. Repeat q2–3 min. Max 2 mg. For respiratory depression from THERAPEUTIC opioids, use the titration entry in the formulary (0.01 mg/kg) instead.",
+        notes: "Full reversal — opioid overdose. Repeat q2–3 min. Max 2 mg. For respiratory depression from THERAPEUTIC opioids, titrate instead: HL 0.001–0.005 mg/kg (1–5 mcg/kg, max 0.1 mg first dose); the formulary 0.01 mg/kg entry is 10 mcg/kg, above that range.",
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
@@ -595,16 +669,16 @@ export default function EmergencyScreen() {
       });
     }
 
-    // 14. Midazolam IN (0.3 mg/kg, max 10 mg)
+    // 14. Midazolam IN (0.2 mg/kg, max 10 mg — HL24e Table 1.11)
     const midaz = DRUGS.find((d) => d.id === "midazolam");
     if (midaz) {
-      const inDose = +(0.3 * w).toFixed(2);
+      const inDose = +(0.2 * w).toFixed(2);
       const cappedDose = Math.min(inDose, 10);
       const exceeded = inDose > 10;
       results.push({
         label: "Midazolam IN (Seizures)",
         dose: `${cappedDose} mg`,
-        doseSub: "(0.3 mg/kg IN)",
+        doseSub: "(0.2 mg/kg IN)",
         route: "Intranasal",
         notes: "Divide between nostrils. Max 10 mg.",
         color: "#6366F1",
@@ -640,7 +714,7 @@ export default function EmergencyScreen() {
       dose: `${anaMg} mg = ${anaMg} mL`,
       doseSub: "(0.01 mg/kg IM · 1 mg/mL)",
       route: "IM anterolateral thigh",
-      notes: `IM into the anterolateral thigh (vastus lateralis) — 1 mg/mL (1:1,000) solution; mg = mL. Repeat every 5 min if no improvement. If hypotensive: fluid bolus 20 mL/kg NS/RL = ${Math.round(20 * w)} mL, reassess. Call for help / escalate — prepare an adrenaline infusion if refractory.`,
+      notes: `IM into the anterolateral thigh (vastus lateralis) — 1 mg/mL (1:1,000) solution; mg = mL. Repeat every 5 min if no improvement. (PALS/HL front-cover cap 0.5 mg; HL chapter text caps children at 0.3 mg/dose, adult-sized to 0.5 mg — observe 4–10 hr.) If hypotensive: fluid bolus 20 mL/kg NS/RL = ${cappedBolusMl(20, w)} mL (max 1 L per bolus), reassess. Call for help / escalate — prepare an adrenaline infusion if refractory.`,
       color: "#DC2626",
       warning: true,
       exceedsAdultMax: anaMgRaw > 0.5,
@@ -723,14 +797,34 @@ export default function EmergencyScreen() {
   const epiGivenCount = codeLog.filter((e) => e.kind === "EPI").length;
   const shockGivenCount = codeLog.filter((e) => e.kind === "SHOCK").length;
   const logEpi = () => {
+    if (!cpr.running) return; // m4: no log entries outside a running code
     cpr.markEpiGiven();
     setCodeLog((l) => [...l, { kind: "EPI", at: fmtTime(codeElapsed), detail: `${+Math.min(0.01 * weightKg, 1).toFixed(3)} mg IV/IO` }]);
   };
   const logShock = () => {
+    if (!cpr.running) return; // m4: shock count only inside a running code
     const n = shockGivenCount;
     const j = n === 0 ? defib.unsync1st : defib.unsyncSub;
     setCodeLog((l) => [...l, { kind: "SHOCK", at: fmtTime(codeElapsed), detail: `${j} J — shock ${n + 1}` }]);
   };
+  // Identity-change reset (loop8-2 M1): pathway, code log (shock/epi
+  // counts) and Hs/Ts/post-code checks belong to the previous
+  // patient — a profile switch / sync / reset / break from a named
+  // profile clears them. A mere weight correction (patient scope)
+  // does NOT wipe a running code log.
+  const clearCodeState = () => {
+    setCodeLog([]);
+    setHsChecked(HsItems.map(() => false));
+    setTsChecked(TsItems.map(() => false));
+    setPostCodeChecked(PostCodeItems.map(() => false));
+    setPostCodeOpen(false);
+  };
+  usePatientChangeReset(() => {
+    clearCodeState(); setPathway("vf"); cpr.reset();
+    if (metroTimer.current) clearInterval(metroTimer.current);
+    metroTimer.current = null; setMetroOn(false);
+  }, "identity");
+  const startNewCode = () => { clearCodeState(); cpr.start(); }; // new code never inherits counts/checks (M1)
   const toggleMetronome = () => {
     if (metroOn) {
       if (metroTimer.current) clearInterval(metroTimer.current);
@@ -782,7 +876,7 @@ export default function EmergencyScreen() {
           </TouchableOpacity>
         </View>
         <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-          Age: {ageYears.toFixed(ageUnit === "months" ? 1 : 0)} {ageUnit === "months" ? "mo" : "yrs"} · Weight: {weightValid ? `${displayWeightKg.toFixed(1)} kg` : "invalid"} · HR: {targetVitals.minHR}–{targetVitals.maxHR} · SBP ≥ {targetVitals.minSBP}
+          {ageInputIsValid ? `Age: ${ageNum} ${ageUnit === "months" ? "mo" : "yrs"} · HR: ${targetVitals.minHR}–${targetVitals.maxHR} · SBP ≥ ${targetVitals.minSBP}` : ageEnteredImplausible ? "Age: implausible entry — re-check (0–18 yr)" : "Age: not entered — enter age for airway/vitals"} · Weight: {weightValid ? `${displayWeightKg.toFixed(1)} kg` : "invalid"}
         </Text>
         <View style={styles.warningBanner}>
           <Feather name="alert-triangle" size={14} color="#FFFFFF" />
@@ -814,7 +908,7 @@ export default function EmergencyScreen() {
                 keyboardType="decimal-pad"
                 selectTextOnFocus
                 maxLength={6}
-                placeholder={weightUnit === "kg" ? "10" : "22"}
+                placeholder={weightUnit === "kg" ? "kg" : "lbs"}
                 placeholderTextColor={isDark ? "#83ACA1" : "#8A9BB0"}
               />
               {/* ── KG | LBS pill — horizontal, 44 px tall ── */}
@@ -842,11 +936,9 @@ export default function EmergencyScreen() {
             </View>
             {!weightValid ? (
               <Text style={styles.weightInputError} accessibilityRole="alert">
-                Enter a valid positive weight. Weight-based emergency calculations are disabled.
-              </Text>
-            ) : weightRangeWarning ? (
-              <Text style={styles.weightInputWarning}>
-                Weight is outside the usual 0.5–150 kg range. Verify it; calculations use the entered value.
+                {weightRangeWarning
+                  ? `Weight ${weightKg.toFixed(1)} kg is outside the plausible 0.5–150 kg range — re-check for a decimal/unit slip. Weight-based emergency calculations are DISABLED until a plausible weight is entered.`
+                  : "Enter a valid positive weight. Weight-based emergency calculations are disabled."}
               </Text>
             ) : null}
           </View>
@@ -868,7 +960,7 @@ export default function EmergencyScreen() {
                 keyboardType="decimal-pad"
                 selectTextOnFocus
                 maxLength={5}
-                placeholder={ageUnit === "years" ? "2" : "24"}
+                placeholder={ageUnit === "years" ? "yrs" : "mo"}
                 placeholderTextColor={isDark ? "#83ACA1" : "#8A9BB0"}
               />
               {/* ── YRS | MONTHS pill — horizontal, 44 px tall ── */}
@@ -898,6 +990,12 @@ export default function EmergencyScreen() {
 
         </View>
 
+        {ageEnteredImplausible && (
+          <Text style={styles.weightInputError} accessibilityRole="alert">
+            Age "{ageInput}" {ageUnit === "months" ? "months" : "years"} is outside the plausible paediatric range (0–18 years / 0–216 months) — re-check years vs months. Age-based airway/vitals/ROSC figures are NOT shown for an implausible age.
+          </Text>
+        )}
+
         {/* Compact Status Bar */}
         <View style={[styles.statusBar, { backgroundColor: isDark ? "#06231D" : "#F0F4F8", borderColor: isDark ? "#1D5243" : "#E2E8F0" }]}>
           {/* CPR Timer */}
@@ -925,7 +1023,7 @@ export default function EmergencyScreen() {
             ]}
           >
             {cpr.epiDue ? (
-              <TouchableOpacity onPress={cpr.acknowledgeEpi} style={{ alignItems: "center" }}>
+              <TouchableOpacity onPress={logEpi} style={{ alignItems: "center" }}>
                 <Text style={styles.statusAlertEpi}>💉 EPI</Text>
                 <Text style={{ fontSize: 10, color: "#DC2626", fontWeight: "700" }}>TAP = GIVEN</Text>
               </TouchableOpacity>
@@ -939,7 +1037,7 @@ export default function EmergencyScreen() {
 
           {/* Start/Stop — disabled if inputs invalid */}
           <TouchableOpacity
-            onPress={cpr.running ? cpr.stop : cpr.start}
+            onPress={cpr.running ? cpr.stop : startNewCode}
             disabled={!cpr.running && !inputsValid}
             style={[
               styles.statusBtn,
@@ -952,21 +1050,22 @@ export default function EmergencyScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* Epi interval chips */}
-          {!cpr.running && (
-            <View style={styles.statusChips}>
-              {[180, 240, 300].map((s) => (
-                <TouchableOpacity
-                  key={s}
-                  onPress={() => setEpiInterval(s)}
-                  style={[styles.statusChip, epiInterval === s && styles.statusChipActive]}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.statusChipText, epiInterval === s && styles.statusChipTextActive]}>q{s / 60}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
+          {/* Epi interval chips — reachable DURING a code too
+              (loop13-2 m3): changing q5->q3 mid-code recomputes
+              the deadline from the anchor (recomputeEpiDeadline),
+              which was dead code while the chips hid on START. */}
+          <View style={styles.statusChips}>
+            {[180, 240, 300].map((s) => (
+              <TouchableOpacity
+                key={s}
+                onPress={() => setEpiInterval(s)}
+                style={[styles.statusChip, epiInterval === s && styles.statusChipActive]}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.statusChipText, epiInterval === s && styles.statusChipTextActive]}>q{s / 60}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
 
         {/* Cross-validation warning */}
@@ -1007,6 +1106,7 @@ export default function EmergencyScreen() {
       </View>
 
       {/* ── Scrollable Content ── */}
+      <View style={{ paddingHorizontal: 16 }}><SamePatientCorrection isDark={isDark} /></View>
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + (Platform.OS === "web" ? 84 : 90) }]}
         showsVerticalScrollIndicator={false}
@@ -1016,7 +1116,7 @@ export default function EmergencyScreen() {
         {weightValid && (
           <View style={[styles.arrestStrip, { backgroundColor: "#7F1D1D", borderColor: "#DC2626" }]}>
             <Text style={[styles.arrestTitle, { fontFamily: "Inter_700Bold" }]}>
-              ARREST — ONE SCREEN · {weightKg} KG
+              ARREST — ONE SCREEN · {displayWeightKg.toFixed(1)} KG
             </Text>
             <View style={styles.arrestGrid}>
               <View style={styles.arrestCell}>
@@ -1026,7 +1126,7 @@ export default function EmergencyScreen() {
                     const epi = emergencyCards.find((c) => c.label.startsWith("Epinephrine"));
                     const mg = epi ? parseFloat(epi.dose) : NaN;
                     return Number.isFinite(mg)
-                      ? `${mg} mg = ${+(mg * 10).toFixed(1)} mL`
+                      ? `${mg} mg = ${roundSmallDose(mg * 10)} mL`
                       : "—";
                   })()}
                 </Text>
@@ -1037,7 +1137,7 @@ export default function EmergencyScreen() {
                 <Text style={[styles.arrestValue, { fontFamily: "Inter_700Bold", fontSize: Math.round(16.5 * textScale) }]}>
                   {emergencyCards.find((c) => c.label.startsWith("Amiodarone"))?.dose ?? "—"}
                 </Text>
-                <Text style={[styles.arrestSub, { fontFamily: "Inter_400Regular" }]}>5 mg/kg · max 300 mg</Text>
+                <Text style={[styles.arrestSub, { fontFamily: "Inter_400Regular" }]}>5 mg/kg · 1st max 300 · then max 150 mg</Text>
               </View>
               <View style={styles.arrestCell}>
                 <Text style={[styles.arrestLabel, { fontFamily: "Inter_600SemiBold" }]}>DEFIB (UNSYNC)</Text>
@@ -1056,9 +1156,9 @@ export default function EmergencyScreen() {
               <View style={styles.arrestCell}>
                 <Text style={[styles.arrestLabel, { fontFamily: "Inter_600SemiBold" }]}>FLUID BOLUS NS/RL</Text>
                 <Text style={[styles.arrestValue, { fontFamily: "Inter_700Bold", fontSize: Math.round(16.5 * textScale) }]}>
-                  {Math.round(20 * weightKg)} mL
+                  {cappedBolusMl(20, weightKg)} mL
                 </Text>
-                <Text style={[styles.arrestSub, { fontFamily: "Inter_400Regular" }]}>20 mL/kg · reassess · up to 40–60 mL/kg</Text>
+                <Text style={[styles.arrestSub, { fontFamily: "Inter_400Regular" }]}>20 mL/kg · max 1 L per bolus · reassess · up to 40–60 mL/kg</Text>
               </View>
             </View>
           </View>
@@ -1084,10 +1184,10 @@ export default function EmergencyScreen() {
             </View>
             <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
               <TouchableOpacity onPress={logEpi} activeOpacity={0.8} style={{ flex: 1, backgroundColor: "#DC2626", borderRadius: 10, paddingVertical: 12, alignItems: "center" }}>
-                <Text style={{ fontFamily: "Inter_800ExtraBold", fontSize: 14, color: "#FFFFFF" }}>EPI DIYA ✓</Text>
+                <Text style={{ fontFamily: "Inter_800ExtraBold", fontSize: 14, color: "#FFFFFF" }}>EPI GIVEN ✓</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={logShock} activeOpacity={0.8} style={{ flex: 1, backgroundColor: "#B45309", borderRadius: 10, paddingVertical: 12, alignItems: "center" }}>
-                <Text style={{ fontFamily: "Inter_800ExtraBold", fontSize: 14, color: "#FFFFFF" }}>SHOCK DIYA ⚡</Text>
+                <Text style={{ fontFamily: "Inter_800ExtraBold", fontSize: 14, color: "#FFFFFF" }}>SHOCK GIVEN ⚡</Text>
               </TouchableOpacity>
               {codeLog.length > 0 && (
                 <TouchableOpacity onPress={() => setCodeLog([])} activeOpacity={0.8} style={{ paddingHorizontal: 12, borderRadius: 10, paddingVertical: 12, alignItems: "center", borderWidth: 1, borderColor: isDark ? "#1D5243" : "#E2E8F0" }}>
@@ -1128,7 +1228,7 @@ export default function EmergencyScreen() {
         >
           <Feather name="printer" size={15} color="#DC2626" />
           <Text style={{ color: "#DC2626", fontFamily: "Inter_600SemiBold", fontSize: 13.5 }}>
-            Printable Emergency Sheet — {weightKg} kg
+            Printable Emergency Sheet{weightValid ? ` — ${displayWeightKg.toFixed(1)} kg` : " — set a valid weight first"}
           </Text>
         </Pressable>
 
@@ -1152,26 +1252,34 @@ export default function EmergencyScreen() {
             </View>
             {(() => {
               const epiMg = +Math.min(0.01 * weightKg, 1).toFixed(3);
-              const epiMl = +(epiMg * 10).toFixed(1);
+              const epiMl = roundSmallDose(epiMg * 10);
               const amioMg = Math.min(5 * weightKg, 300);
+              const amioSubMg = Math.min(5 * weightKg, 150);
               const lidoMg = Math.min(1 * weightKg, 100);
               const atropMg = +Math.min(Math.max(0.02 * weightKg, 0.1), 0.5).toFixed(2);
-              const aden1 = +Math.min(0.1 * weightKg, 6).toFixed(1);
-              const aden2 = +Math.min(0.2 * weightKg, 12).toFixed(1);
-              const syncLo = Math.round(0.5 * weightKg);
-              const syncHi = Math.round(1 * weightKg);
-              const sync2 = +(2 * weightKg).toFixed(0);
-              const procaMg = Math.round(15 * weightKg);
-              const mgLo = Math.round(25 * weightKg);
+              const aden1 = roundSmallDose(Math.min(0.1 * weightKg, 6));
+              const aden2 = roundSmallDose(Math.min(0.2 * weightKg, 12));
+              const syncLo = Math.min(roundSmallDose(0.5 * weightKg), 200);
+              const syncHi = Math.min(roundSmallDose(1 * weightKg), 200);
+              const sync2 = Math.min(roundSmallDose(2 * weightKg), 200);
+              // Per-line cap note (reaudit3-2 M1): the old note fired only
+              // above 100 kg (2 J/kg) and only on two lines, so at 60 kg
+              // "Shock 200 J (4 J/kg)" printed with no note although
+              // 200 J is 3.3 J/kg there; the 10 J/kg max caps from 21 kg.
+              const capNoteFor = (jPerKg: number) => jPerKg * weightKg > 200
+                ? ` (capped at 200 J adult max — below ${jPerKg} J/kg at this weight)` : "";
+              const capNote = capNoteFor(2);
+              const procaMg = Math.min(Math.round(15 * weightKg), 1000);
+              const mgLo = Math.min(Math.round(25 * weightKg), 2000);
               const mgHi = Math.min(Math.round(50 * weightKg), 2000);
               const steps: Record<string, string[]> = {
                 vf: [
-                  `Shock ${defib.unsync1st} J (2 J/kg) — then CPR 2 min`,
+                  `Shock ${defib.unsync1st} J (2 J/kg)${capNoteFor(2)} — then CPR 2 min`,
                   "IV / IO access during CPR — do not interrupt compressions",
-                  `Shock ${defib.unsyncSub} J (4 J/kg) — then CPR 2 min`,
+                  `Shock ${defib.unsyncSub} J (4 J/kg)${capNoteFor(4)} — then CPR 2 min`,
                   `Epinephrine ${epiMg} mg (${epiMl} mL of 0.1 mg/mL) ASAP — then CPR 2 min`,
-                  `Shock ${defib.unsyncSub} J or more (≥ 4 J/kg · max ${defib.unsyncMax} J)`,
-                  `Amiodarone ${amioMg} mg (or Lidocaine ${lidoMg} mg) — then CPR 2 min`,
+                  `Shock ${defib.unsyncSub} J or more (≥ 4 J/kg${capNoteFor(4)} · max ${defib.unsyncMax} J = 10 J/kg${capNoteFor(10)})`,
+                  `Amiodarone ${amioMg} mg first dose (max 300 mg); subsequent doses ${amioSubMg} mg (max 150 mg) — or Lidocaine ${lidoMg} mg — then CPR 2 min`,
                   "Repeat the cycle: epinephrine every 3–5 min · treat reversible causes (Hs & Ts below)",
                 ],
                 pea: [
@@ -1179,7 +1287,7 @@ export default function EmergencyScreen() {
                   "CPR in 2-min cycles — rhythm + pulse check every 2 min",
                   "IV / IO access — consider advanced airway + waveform capnography",
                   "Find and treat the cause — Hs & Ts below (hypovolemia, hypoxia, hypoglycemia, electrolytes…)",
-                  `Fluid bolus ${Math.round(20 * weightKg)} mL NS/RL if hypovolemia is possible — reassess`,
+                  `Fluid bolus ${Math.min(Math.round(20 * weightKg), 1000)} mL NS/RL (20 mL/kg, max 1 L per bolus) if hypovolemia is possible — reassess`,
                 ],
                 brady: [
                   "HR < 60/min WITH poor perfusion — hypotension, altered consciousness, signs of shock?",
@@ -1190,28 +1298,29 @@ export default function EmergencyScreen() {
                   "Consider cardiac pacing · treat causes: hypoxia, hypothermia, toxins, raised ICP",
                 ],
                 postop: [
-                  "THIS PATHWAY IS ONLY FOR PATIENTS WHO HAVE RECENTLY HAD CARDIAC SURGERY (STERNOTOMY) — it differs from standard PALS (CSU-ALS protocol).",
+                  "THIS PATHWAY IS ONLY FOR PATIENTS WHO HAVE RECENTLY HAD CARDIAC SURGERY (STERNOTOMY) — it differs from standard PALS. CSU-ALS is an ADULT protocol (150 J stacked shocks, DDD 80–100/min, epi 50–100 mcg); paediatric energies/doses below are an EXTRAPOLATION — surgeon/consultant-directed, not a validated paediatric protocol.",
                   "Confirm the arrest: flat arterial line waveform + no pulse. Call the SURGEON and the whole team immediately — 6 roles assigned in advance.",
-                  `VF / pVT → 3 STACKED shocks FIRST, BEFORE compressions (if the defibrillator is ready, within 1 minute): ${defib.unsync1st} J → ${defib.unsyncSub} J → ${defib.unsyncSub} J`,
-                  "Asystole / severe bradycardia → PACING FIRST: connect the epicardial wires to the pacing box, DDD mode, maximum output — before compressions (if wires are in place).",
+                  `VF / pVT → 3 STACKED shocks FIRST, BEFORE compressions (if the defibrillator is ready, within 1 minute), at paediatric PALS energies (extrapolated — adult CSU-ALS uses 150 J): ${defib.unsync1st} J (2 J/kg${capNoteFor(2)}) → ${defib.unsyncSub} J (4 J/kg${capNoteFor(4)}) → ${defib.unsyncSub} J`,
+                  "Asystole / severe bradycardia → PACING FIRST: connect the epicardial wires to the pacing box, DDD mode, maximum output, rate per consultant (adult CSU-ALS: 80–100/min) — before compressions (if wires are in place).",
                   "PEA → switch pacing OFF and re-check the rhythm (pacing spikes can hide fine VF). Look for reversible causes: ventilator disconnect, tension pneumothorax, TAMPONADE, internal bleeding.",
                   "No ROSC → EMERGENCY RESTERNOTOMY WITHIN 5 MINUTES, at the bedside — it releases tamponade; internal massage, internal defibrillation (much lower energy than external) and epicardial pacing become possible.",
-                  "Epinephrine: do NOT give a routine FULL dose — once the cause is corrected, severe hypertension can damage new grafts / suture lines. Small titrated doses only on the surgeon's / senior clinician's instruction (adult protocol reference: 50–100 mcg increments).",
+                  `Epinephrine: do NOT give a routine FULL dose (${epiMg} mg at this weight) — once the cause is corrected, severe hypertension can damage new grafts / suture lines. Small titrated doses ONLY on the surgeon's / senior clinician's instruction. WARNING: the adult CSU-ALS increment (50–100 mcg) is a FULL arrest dose for a 5–10 kg child — never apply it unscaled.`,
                   "If compressions are running: target arterial systolic > 60 mmHg — if it is not reached, suspect tamponade or bleeding and move toward resternotomy.",
                   "Even after ROSC the surgeon must stay present — risk of re-bleeding / tamponade. If there is no ROSC, consider ECPR / circulatory support.",
                 ],
                 tachy: [
                   "Pulse present — cardiopulmonary compromise? (hypotension, altered consciousness, shock)",
-                  `UNSTABLE → Synchronized cardioversion ${syncLo}–${syncHi} J (0.5–1 J/kg); if no response ${sync2} J (2 J/kg). Sedate if possible — do NOT delay the shock`,
+                  `UNSTABLE → Synchronized cardioversion ${syncLo}–${syncHi} J (0.5–1 J/kg, max 200 J${capNoteFor(1)}); if no response ${sync2} J (2 J/kg, max 200 J${capNoteFor(2)}). Sedate if possible — do NOT delay the shock`,
                   `STABLE narrow (QRS ≤ 0.09 s) → sinus tachycardia: treat the cause · SVT: vagal maneuvers, then Adenosine ${aden1} mg rapid IV + flush; 2nd dose ${aden2} mg`,
-                  `STABLE wide (QRS > 0.09 s) → expert consultation · consider adenosine if regular + monomorphic · Amiodarone ${amioMg} mg over 20–60 min`,
-                  `STABLE wide — alternative: Procainamide ${procaMg} mg (15 mg/kg) over 30–60 min — expert advice; do NOT combine with amiodarone`,
-                  `TORSADES (polymorphic VT, prolonged QT) → pulseless: UNSYNCHRONISED shock ${defib.unsyncSub} J (4 J/kg) + CPR · Magnesium sulfate ${mgLo}–${mgHi} mg (25–50 mg/kg, max 2 g) IV`,
+                  `STABLE wide (QRS > 0.09 s) → expert consultation · consider adenosine if regular + monomorphic · Amiodarone ${amioMg} mg over 20–60 min (pulse present: pretreat IV calcium vs hypotension, HL24e)`,
+                  `STABLE wide — alternative: Procainamide ${procaMg} mg (15 mg/kg, max 1 g) over 30–60 min — expert advice; do NOT combine with amiodarone`,
+                  `TORSADES (polymorphic VT, prolonged QT) → PULSELESS or unstable: UNSYCHRONISED shock ${defib.unsync1st} J (2 J/kg${capNoteFor(2)}) FIRST + CPR, then ${defib.unsyncSub} J (4 J/kg${capNoteFor(4)}) · Magnesium sulfate ${mgLo}–${mgHi} mg (25–50 mg/kg, max 2 g) IV · STOP QT-prolonging drugs, correct K⁺/Mg²⁺/Ca²⁺`,
+                  `TORSADES with a pulse and STABLE → Magnesium sulfate ${mgLo}–${mgHi} mg IV first, stop QT-prolonging drugs, correct electrolytes, expert help — shock (unsynchronised, ${defib.unsync1st} J = 2 J/kg first${capNote}) only if it becomes unstable/pulseless; synchronised cardioversion often fails to sync on polymorphic VT`,
                 ],
                 sepsis: [
                   "Recognise: suspected infection + poor perfusion — tachycardia, capillary refill > 2 s, mottled or cool peripheries, altered mental state; hypotension is a LATE sign",
                   "Blood cultures + start antibiotics within 1 hour — do not delay antibiotics for lines or scans",
-                  `Fluid in 10–20 mL/kg aliquots (${Math.round(10 * weightKg)}–${Math.round(20 * weightKg)} mL NS/RL per bolus) — REASSESS after each bolus (up to 40–60 mL/kg in the first hour where ICU care is available)`,
+                  `Fluid in 10–20 mL/kg aliquots (${Math.min(Math.round(10 * weightKg), 1000)}–${Math.min(Math.round(20 * weightKg), 1000)} mL NS/RL per bolus, max 1 L per aliquot) — REASSESS after each bolus (up to 40–60 mL/kg in the first hour where ICU care is available)`,
                   "Fluid-refractory → start an Epinephrine or Norepinephrine infusion FIRST-LINE (peripheral / IO while central access is obtained) — dopamine only if neither is available",
                   "Escalate to PICU · recheck glucose, lactate and perfusion after every intervention · score severity with the Phoenix Sepsis Score (button below)",
                 ],
@@ -1227,7 +1336,7 @@ export default function EmergencyScreen() {
             })()}
             {pathway === "postop" && (
               <Text style={{ fontSize: 11, color: isDark ? "#83ACA1" : "#64748B", fontStyle: "italic", marginTop: 8, lineHeight: 15 }}>
-                Reference: EACTS / STS Cardiac Surgery Arrest (CSU-ALS) protocol · ERC 2025 — cardiac arrest after cardiac surgery
+                Reference: EACTS / STS Cardiac Surgery Arrest (CSU-ALS) protocol — ADULT protocol, paediatric use extrapolated · ERC 2025 · PALS 2025 governs paediatric energies/doses
               </Text>
             )}
             {pathway === "sepsis" && (
@@ -1268,7 +1377,7 @@ export default function EmergencyScreen() {
         >
           <Feather name="clipboard" size={15} color="#059669" />
           <Text style={{ color: "#059669", fontFamily: "Inter_600SemiBold", fontSize: 13.5 }}>
-            Patient Drug Chart — print (favorites se)
+            Patient Drug Chart — print (from favorites)
           </Text>
         </Pressable>
 
@@ -1278,7 +1387,7 @@ export default function EmergencyScreen() {
             Emergency Calculators
           </Text>
           <Text style={[styles.calcSource, { color: isDark ? "#83ACA1" : "#64748B", fontFamily: "Inter_400Regular" }]}>
-            PALS 2025 · Harriet Lane 24e · ACLS
+            PALS 2025 (resuscitation) · Harriet Lane 24e Ch.1 (airway/drugs) — folder-derived PCICU content is labelled as such on its own cards
           </Text>
 
           {/* ET Tube + Airway */}
@@ -1308,9 +1417,10 @@ export default function EmergencyScreen() {
               </View>
               <View style={[styles.airwayBadge, { backgroundColor: isDark ? "#1A1F3D" : "#F0F4F8", borderColor: isDark ? "#3D4770" : "#E2E8F0" }]}>
                 <Text style={[styles.airwayBadgeLabel, { color: isDark ? "#83ACA1" : "#64748B" }]}>LMA</Text>
-                <Text style={[styles.airwayBadgeValue, { color: isDark ? "#FFD700" : "#B45309" }]}>Size {lma}</Text>
+                <Text style={[styles.airwayBadgeValue, { color: isDark ? "#FFD700" : "#B45309" }]}>{lma === "—" ? "Enter weight" : `Size ${lma}`}</Text>
               </View>
             </View>
+            <Text style={{ fontSize: 11.5, color: isDark ? "#83ACA1" : "#64748B", marginTop: 8, lineHeight: 16 }}>{ettube.note} · Suction ≈1.5× ETT ID (Fr) · LMA by weight</Text>
             <View style={[styles.dopeStrip, { backgroundColor: isDark ? "#1A1F3D" : "#F0F4F8", borderColor: isDark ? "#3D4770" : "#E2E8F0" }]}>
               <Text style={[styles.dopeLabel, { color: isDark ? "#83ACA1" : "#64748B" }]}>DOPE Check</Text>
               <Text style={[styles.dopeText, { color: isDark ? "#83ACA1" : "#64748B" }]}>Displacement · Obstruction · Pneumothorax · Equipment failure</Text>
@@ -1334,11 +1444,11 @@ export default function EmergencyScreen() {
                 </View>
                 <View style={{ flexDirection: "row", gap: 12, alignItems: "baseline", marginTop: 4 }}>
                   <Text style={[styles.shockJoules, { color: isDark ? "#FECACA" : "#DC2626", fontSize: Math.round(18 * textScale) }]}>{defib.unsyncSub} J</Text>
-                  <Text style={[styles.shockFormula, { color: isDark ? "#FCA5A5" : "#991B1B" }]}>2nd+ = 4 J/kg (max 360)</Text>
+                  <Text style={[styles.shockFormula, { color: isDark ? "#FCA5A5" : "#991B1B" }]}>2nd+ = 4 J/kg (max 200 J adult max, HL24e)</Text>
                 </View>
                 <View style={{ flexDirection: "row", gap: 12, alignItems: "baseline", marginTop: 4 }}>
                   <Text style={[styles.shockJoules, { color: isDark ? "#FECACA" : "#DC2626", fontSize: Math.round(18 * textScale) }]}>{defib.unsyncMax} J</Text>
-                  <Text style={[styles.shockFormula, { color: isDark ? "#FCA5A5" : "#991B1B" }]}>Max = 10 J/kg (max 360)</Text>
+                  <Text style={[styles.shockFormula, { color: isDark ? "#FCA5A5" : "#991B1B" }]}>Max = 10 J/kg (max 200 J adult max, HL24e)</Text>
                 </View>
               </View>
               <View style={[styles.shockBox, { backgroundColor: isDark ? "#0B352B" : "#FEF3C7", borderColor: isDark ? "#D97706" : "#FCD34D" }]}>
@@ -1347,12 +1457,12 @@ export default function EmergencyScreen() {
                   <Text style={[styles.shockType, { color: isDark ? "#FCD34D" : "#92400E" }]}>Synchronized — SVT / VT with pulse</Text>
                 </View>
                 <View style={{ flexDirection: "row", gap: 12, alignItems: "baseline" }}>
-                  <Text style={[styles.shockJoules, { color: isDark ? "#FDE68A" : "#B45309", fontSize: Math.round(18 * textScale) }]}>{defib.sync1st} J</Text>
-                  <Text style={[styles.shockFormula, { color: isDark ? "#FCD34D" : "#92400E" }]}>1st = 0.5 J/kg</Text>
+                  <Text style={[styles.shockJoules, { color: isDark ? "#FDE68A" : "#B45309", fontSize: Math.round(18 * textScale) }]}>{defib.sync1stLo}–{defib.sync1stHi} J</Text>
+                  <Text style={[styles.shockFormula, { color: isDark ? "#FCD34D" : "#92400E" }]}>1st = 0.5–1 J/kg (max 200 J adult max)</Text>
                 </View>
                 <View style={{ flexDirection: "row", gap: 12, alignItems: "baseline", marginTop: 4 }}>
                   <Text style={[styles.shockJoules, { color: isDark ? "#FDE68A" : "#B45309", fontSize: Math.round(18 * textScale) }]}>{defib.syncSub} J</Text>
-                  <Text style={[styles.shockFormula, { color: isDark ? "#FCD34D" : "#92400E" }]}>Subsequent = 2 J/kg</Text>
+                  <Text style={[styles.shockFormula, { color: isDark ? "#FCD34D" : "#92400E" }]}>Subsequent = 2 J/kg (max 200 J adult max)</Text>
                 </View>
               </View>
             </View>
@@ -1486,7 +1596,7 @@ export default function EmergencyScreen() {
           <Text style={[styles.palsTitle, { color: "#16A34A", fontFamily: "Inter_700Bold" }]}>After ROSC — Post-Arrest Targets (PALS 2025)</Text>
           <Text style={{ fontSize: Math.round(12.5 * textScale), lineHeight: 19, color: isDark ? "#C9E8DF" : "#0D1B2A", fontFamily: "Inter_400Regular" }}>
             SpO2 94–98% — avoid hypoxia AND hyperoxia.{"\n"}
-            Blood pressure: keep SBP and MAP above the 10th percentile for age (AHA 2025 post-arrest target) — the PALS hypotension threshold for this age is {targetVitals.minSBP} mmHg; treat below it. Continuous arterial BP monitoring if available.{"\n"}
+            Blood pressure: keep SBP and MAP above the 10th percentile for age (AHA 2025 post-arrest target) — {ageInputIsValid ? `the PALS hypotension threshold for this age is ${targetVitals.minSBP} mmHg; treat below it.` : "AGE NOT ENTERED — no single threshold applies: PALS hypotension is SBP <60 neonate (<1 mo) · <70 infant (1–12 mo) · <70 + 2×age in years (1–10 yr) · <90 (>10 yr). Enter the age above for this child's threshold."} Continuous arterial BP monitoring if available.{"\n"}
             Temperature: prevent fever — keep ≤ 37.5°C.{"\n"}
             Ventilation: normocapnia — PaCO2 / ETCO2 35–45 mmHg. Do not hyperventilate.{"\n"}
             Glucose: check early — treat hypoglycemia.{"\n"}

@@ -16,7 +16,9 @@ import {
 } from "react-native";
 
 import { useTheme } from "@/context/ThemeContext";
-import { useWeight } from "@/context/WeightContext";
+import { useWeight, useSyncedWeightText, usePatientChangeReset } from "@/context/WeightContext";
+import { enteredImplausibleWarning, inPlausibleRange, isPlausibleWeightKg, strictNumber } from "@/lib/plausibility";
+import { ventCrossFieldWarnings } from "@/lib/ventCalc";
 import { WaveformGuide } from "@/components/WaveformGuide";
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -344,7 +346,7 @@ function ProtocolSection({ isDark, title, items, color, open, onToggle }: {
 
 export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
   const { isDark } = useTheme();
-  const { weight: ctxWeight } = useWeight();
+  const { weight: ctxWeight, weightConfirmed: ctxWeightConfirmed } = useWeight();
 
   // Theme colours
   const bg    = isDark ? "#06231D" : "#F0F4F8";
@@ -358,8 +360,9 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
   const [activeTab, setActiveTab] = useState<VentTab>(initialTab ?? "calculator");
 
   // ── Calculator state ──────────────────────────────────────────────────────
-  const [weight, setWeight] = useState(ctxWeight > 0 ? ctxWeight.toString() : "");
-  const [pathology, setPathology] = useState<Pathology>("mild-moderate");
+  const [weight, setWeight] = useState(ctxWeightConfirmed ? ctxWeight.toString() : "");
+  useSyncedWeightText(setWeight);
+  const [pathology, setPathology] = useState<Pathology | null>(null); // M4: never assume a pathology
   const [pip, setPip]       = useState("");
   const [pplat, setPplat]   = useState("");
   const [peep, setPeep]     = useState("");
@@ -372,30 +375,60 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
   const [autoPeep, setAutoPeep] = useState("");
   const [ieRatio, setIeRatio]   = useState("1:2");
   const [extub, setExtub]   = useState<boolean[]>(() => EXTUB_ITEMS.map(() => false));
-  const [hfovWt, setHfovWt] = useState("");
+  const [hfovWt, setHfovWt] = useState(ctxWeightConfirmed ? ctxWeight.toString() : "");
+  useSyncedWeightText(setHfovWt); // M4: HFOV weight is the same patient, synced — not a second unbound field
+  usePatientChangeReset(() => {
+    setPathology(null); setPip(""); setPplat(""); setPeep(""); setRr(""); setFio2("");
+    setVtMeas(""); setMapP(""); setPao2(""); setSpo2(""); setAutoPeep("");
+    setExtub(EXTUB_ITEMS.map(() => false));
+  });
   const [expandedMode, setExpandedMode] = useState<string | null>(null);
   const [expandedSection, setExpandedSection] = useState<string | null>("definition");
 
-  const wt      = parseFloat(weight) || 0;
-  const pipNum  = parseFloat(pip) || 0;
-  const pplatNum = parseFloat(pplat) || 0;
-  const peepNum = parseFloat(peep) || 0;
-  const rrNum   = parseFloat(rr) || 0;
-  const fio2Num = parseFloat(fio2) || 0;
+  const wtRaw   = strictNumber(weight);
+  const wt      = isPlausibleWeightKg(wtRaw) ? wtRaw : 0; // implausible never computes
+  // Strict parse + plausibility on every field (M4): "10abc"/"1e2"
+  // never compute; PEEP 100 never prints green "meets minimum".
+  const gated = (raw: string, lo: number, hi: number) => {
+    const v = strictNumber(raw);
+    return inPlausibleRange(v, lo, hi) ? v : 0;
+  };
+  const pipNum  = gated(pip, 0, 80);
+  const pplatNum = gated(pplat, 0, 80);
+  const peepNum = gated(peep, 0, 30);
+  const rrNum   = gated(rr, 0, 100);
+  // FiO2 fraction guard (M4): 0.5 in the % field means 50%, converted
+  // and labelled — never OI ~0 green "Below PARDS".
+  const fio2Raw = strictNumber(fio2);
+  const fio2IsFraction = fio2Raw > 0 && fio2Raw <= 1;
+  const fio2Num = inPlausibleRange(fio2IsFraction ? fio2Raw * 100 : fio2Raw, 21, 100)
+    ? (fio2IsFraction ? fio2Raw * 100 : fio2Raw) : 0;
+  const ventWarnings = [
+    enteredImplausibleWarning("PIP", pip, 0, 80, " cmH₂O"),
+    enteredImplausibleWarning("Pplat", pplat, 0, 80, " cmH₂O"),
+    enteredImplausibleWarning("PEEP", peep, 0, 30, " cmH₂O"),
+    enteredImplausibleWarning("Respiratory rate", rr, 0, 100, " /min"),
+    fio2.trim() !== "" && !fio2IsFraction ? enteredImplausibleWarning("FiO₂", fio2, 21, 100, "% (or fraction 0.21–1.0)") : null,
+    enteredImplausibleWarning("Measured Vt", vtMeas, 5, 1500, " mL"),
+    enteredImplausibleWarning("Mean airway pressure", mapP, 0, 60, " cmH₂O"),
+    enteredImplausibleWarning("PaO₂", pao2, 10, 700, " mmHg"),
+    enteredImplausibleWarning("SpO₂", spo2, 50, 100, "%"),
+    enteredImplausibleWarning("Auto-PEEP", autoPeep, 0, 30, " cmH₂O"),
+  ].filter((x): x is string => x !== null);
 
-  const target = VT_TARGETS[pathology];
+  const target = pathology ? VT_TARGETS[pathology] : null;
 
-  // Tidal volume targets
-  const vtMin   = wt > 0 ? +(wt * target.min).toFixed(0) : null;
-  const vtMax   = wt > 0 ? +(wt * target.max).toFixed(0) : null;
+  // Tidal volume targets — only for a SELECTED pathology
+  const vtMin   = wt > 0 && target ? +(wt * target.min).toFixed(0) : null;
+  const vtMax   = wt > 0 && target ? +(wt * target.max).toFixed(0) : null;
   const vtMid   = vtMin !== null && vtMax !== null ? Math.round((vtMin + vtMax) / 2) : null;
 
   // Lung mechanics & oxygenation inputs
-  const vtMeasNum   = parseFloat(vtMeas) || 0;
-  const mapNum      = parseFloat(mapP) || 0;
-  const pao2Num     = parseFloat(pao2) || 0;
-  const spo2Num     = parseFloat(spo2) || 0;
-  const autoPeepNum = parseFloat(autoPeep) || 0;
+  const vtMeasNum   = gated(vtMeas, 5, 1500);
+  const mapNum      = gated(mapP, 0, 60);
+  const pao2Num     = gated(pao2, 10, 700);
+  const spo2Num     = gated(spo2, 50, 100);
+  const autoPeepNum = gated(autoPeep, 0, 30);
   const peepSet     = peep.trim() !== "";
   const totalPeep   = peepSet ? +(peepNum + autoPeepNum).toFixed(1) : null;
 
@@ -406,9 +439,9 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
   // Pressure checks — driving pressure uses TOTAL PEEP (set PEEP + auto-PEEP)
   const drivingPressure = pplatNum > 0 && totalPeep !== null ? +(pplatNum - totalPeep).toFixed(1) : null;
   const pplatOk  = pplatNum > 0 ? pplatNum < 28 : null;
-  const dpOk     = drivingPressure !== null ? drivingPressure <= 15 : null;
+  const dpOk     = drivingPressure !== null ? drivingPressure > 0 && drivingPressure <= 15 : null;
   const pipOk    = pipNum > 0 ? pipNum < 30 : null;
-  const peepOk   = peepNum > 0 ? peepNum >= 5 : null;
+  const peepOk   = peep.trim() !== "" ? peepNum >= 5 : null; // entered PEEP 0 flags, never silent (M4)
 
   // Static & dynamic compliance (need measured Vt and pressures above total PEEP)
   const staticComp  = vtMeasNum > 0 && pplatNum > 0 && totalPeep !== null && pplatNum > totalPeep
@@ -422,25 +455,38 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
     ? +((mapNum * (fio2Num / 100) * 100) / pao2Num).toFixed(1) : null;
   const osi = mapNum > 0 && spo2Num > 0 && spo2Num <= 97 && fio2Num > 0
     ? +((mapNum * (fio2Num / 100) * 100) / spo2Num).toFixed(1) : null;
-  const oiBand = oi === null ? null
+  const crossWarnings = ventCrossFieldWarnings({
+    weightKg: wt || undefined, vtMl: vtMeasNum || undefined,
+    peep: peep.trim() !== "" ? peepNum : undefined,
+    map: mapNum || undefined, fio2Fraction: fio2Num ? fio2Num / 100 : undefined,
+    pao2: pao2Num || undefined,
+    ppeak: pipNum > 0 ? pipNum : undefined,
+    pplat: pplatNum > 0 ? pplatNum : undefined,
+    totalPeep: totalPeep !== null ? totalPeep : undefined,
+  });
+  const pfImpossible = crossWarnings.some((m) => m.startsWith("P/F") || m.startsWith("PaO₂"));
+  // Any cross-field impossibility withholds OI/OSI bands (M4):
+  // MAP<PEEP must not print green "Below PARDS".
+  const crossWithheld = crossWarnings.length > 0;
+  const oiBand = oi === null || crossWithheld ? null
     : oi < 4  ? { label: "Below PARDS range (OI < 4)", color: "#16A34A" }
     : oi < 8  ? { label: "Mild PARDS (OI 4–8)", color: "#D97706" }
     : oi < 16 ? { label: "Moderate PARDS (OI 8–16)", color: "#EA580C" }
     :           { label: "Severe PARDS (OI ≥ 16)", color: "#DC2626" };
-  const osiBand = osi === null ? null
+  const osiBand = osi === null || crossWithheld ? null
     : osi < 5    ? { label: "Below PARDS range (OSI < 5)", color: "#16A34A" }
     : osi < 7.5  ? { label: "Mild PARDS (OSI 5–7.5)", color: "#D97706" }
     : osi < 12.3 ? { label: "Moderate PARDS (OSI 7.5–12.3)", color: "#EA580C" }
     :              { label: "Severe PARDS (OSI ≥ 12.3)", color: "#DC2626" };
 
   // I:E timing — cycle = 60/RR, split by the selected ratio
-  const [ieI, ieE] = ieRatio.split(":").map((x) => parseFloat(x) || 0);
+  const [ieI, ieE] = ieRatio.split(":").map((x) => strictNumber(x) || 0);
   const cycleT = rrNum > 0 ? 60 / rrNum : null;
   const ti = cycleT !== null && ieI + ieE > 0 ? +(cycleT * (ieI / (ieI + ieE))).toFixed(2) : null;
   const te = cycleT !== null && ti !== null ? +(cycleT - ti).toFixed(2) : null;
 
   // HFOV starting points (SensorMedics 3100A bands — see reference file)
-  const hfovWtNum = parseFloat(hfovWt) || 0;
+  const hfovWtNum = gated(hfovWt, 0.3, 150); // 1000 kg never bands as "older child" (M4)
   const hfovFreq = hfovWtNum <= 0 ? null
     : hfovWtNum < 2  ? "15 Hz — preterm neonate"
     : hfovWtNum <= 5 ? "12 Hz — term neonate"
@@ -492,8 +538,8 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
         {/* Pathology Selector */}
         <View style={[s.card, { backgroundColor: card, borderColor: border }]}>
           <View style={s.cardHeader}>
-            <View style={[s.iconBadge, { backgroundColor: target.color + "1A" }]}>
-              <Feather name="sliders" size={16} color={target.color} />
+            <View style={[s.iconBadge, { backgroundColor: (target?.color ?? "#2563EB") + "1A" }]}>
+              <Feather name="sliders" size={16} color={target?.color ?? "#2563EB"} />
             </View>
             <Text style={[s.cardTitle, { color: tp }]}>Pathology / Ventilation Strategy</Text>
           </View>
@@ -532,7 +578,7 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
           </View>
           <View style={{ marginTop: 10 }}>
             <InputRow isDark={isDark} label="Weight (IBW preferred)" value={weight} onChange={setWeight} unit="kg" placeholder="kg" />
-            {ctxWeight > 0 && (
+            {ctxWeightConfirmed && (
               <TouchableOpacity onPress={() => setWeight(ctxWeight.toString())}
                 style={{ marginTop: 6, flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Feather name="link" size={12} color="#0D9488" />
@@ -551,8 +597,17 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
           </View>
         </View>
 
+        {[...ventWarnings, ...crossWarnings].map((msg) => (
+          <Text key={msg} style={{ color: "#DC2626", fontWeight: "700", fontSize: 12 }}>⚠ {msg}</Text>
+        ))}
+        {wt > 0 && !pathology && (
+          <Text style={{ color: "#D97706", fontWeight: "700", fontSize: 13 }}>
+            Select the pathology / ventilation strategy above — no tidal-volume target is assumed for this patient.
+          </Text>
+        )}
+
         {/* Tidal Volume Calculator */}
-        {wt > 0 && (
+        {wt > 0 && target && (
           <View style={[s.card, { backgroundColor: card, borderColor: target.color + "50", borderWidth: 2 }]}>
             <View style={s.cardHeader}>
               <View style={[s.iconBadge, { backgroundColor: target.color + "1A" }]}>
@@ -692,10 +747,15 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
           </View>
           <View style={{ marginTop: 10, gap: 8 }}>
             <InputRow isDark={isDark} label="FiO₂" value={fio2} onChange={setFio2} unit="%" placeholder="e.g. 40" />
+            {fio2IsFraction && (
+              <Text style={{ color: "#D97706", fontWeight: "700", fontSize: 12 }}>
+                FiO₂ entered as fraction {fio2} = {fio2Num}% — used as {fio2Num}%.
+              </Text>
+            )}
             <InputRow isDark={isDark} label="PEEP" value={peep} onChange={setPeep} unit="cmH₂O" placeholder="e.g. 8" />
 
             {/* PEEP check — PARDS strategies only (in asthma, low PEEP is intended) */}
-            {(pathology === "mild-moderate" || pathology === "severe") && peepNum > 0 && (
+            {(pathology === "mild-moderate" || pathology === "severe") && peep.trim() !== "" && (
               <View style={[s.infoBanner, {
                 backgroundColor: peepOk === false ? "#DC262610" : "#16A34A10",
                 borderColor: peepOk === false ? "#DC262630" : "#16A34A30",
@@ -799,7 +859,7 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
                   <PressureCheck isDark={isDark}
                     label="Driving Pressure (Pplat − Total PEEP)"
                     value={`${drivingPressure} cmH₂O`}
-                    ok={drivingPressure <= 15}
+                    ok={drivingPressure > 0 && drivingPressure <= 15}
                     target="≤ 15 cmH₂O"
                   />
                 )}
@@ -808,7 +868,7 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
 
             {/* Overall safety alert */}
             {(pplatNum > 0 || pipNum > 0) && (() => {
-              const anyBreach = (pplatNum > 0 && pplatNum >= 28) || (pipNum > 0 && pipNum >= 30) || (drivingPressure !== null && drivingPressure > 15);
+              const anyBreach = (pplatNum > 0 && pplatNum >= 28) || (pipNum > 0 && pipNum >= 30) || (drivingPressure !== null && (drivingPressure > 15 || drivingPressure <= 0)) || (pplatNum > 0 && pipNum > 0 && pplatNum > pipNum);
               const critical = (pplatNum > 0 && pplatNum >= 30) || (pipNum > 0 && pipNum >= 35);
               if (!anyBreach) return null;
               return (
@@ -894,6 +954,7 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
                 </View>
               </View>
             )}
+            {crossWithheld && (oi !== null || osi !== null) && (<Text style={{ color: "#DC2626", fontWeight: "800", fontSize: 12.5 }}>⚠ OI/OSI verdict withheld — the entered values contradict each other (see warnings above); re-check them before using any band.</Text>)}
             {osi !== null && osiBand && (
               <View style={[s.pressureRow, { borderColor: osiBand.color + "40" }]}>
                 <View style={{ flex: 1 }}>
@@ -927,15 +988,15 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
               <Text style={[s.cardTitle, { color: "#0D9488" }]}>Initial Settings Summary</Text>
             </View>
             {[
-              { label: "Mode", value: pathology === "asthma" ? "APVcmv (Volume control)" : "APVcmv or PCV+" },
-              { label: "Tidal Volume", value: vtMin && vtMax ? `${vtMin}–${vtMax} mL  (${target.min}–${target.max} mL/kg)` : "—" },
+              { label: "Mode", value: !pathology ? "Select pathology first" : pathology === "asthma" ? "APVcmv (Volume control)" : "APVcmv or PCV+" },
+              { label: "Tidal Volume", value: vtMin && vtMax && target ? `${vtMin}–${vtMax} mL  (${target.min}–${target.max} mL/kg)` : "—" },
               { label: "Respiratory Rate", value: rrNum > 0 ? `${rrNum} breaths/min` : "—" },
-              { label: "PEEP", value: pathology === "severe" ? "Titrate to FiO₂ (ARDSNet table)" : pathology === "asthma" ? "3–5 cmH₂O (low)" : pathology === "normal" ? "5 cmH₂O" : "5–10 cmH₂O" },
+              { label: "PEEP", value: !pathology ? "Select pathology first" : pathology === "severe" ? "Titrate to FiO₂ (ARDSNet table)" : pathology === "asthma" ? "3–5 cmH₂O (low)" : pathology === "normal" ? "5 cmH₂O" : "5–10 cmH₂O" },
               { label: "Pplat target", value: "< 28 cmH₂O" },
               { label: "Driving Pressure", value: "≤ 15 cmH₂O" },
               { label: "PIP limit", value: "< 28–30 cmH₂O" },
               { label: "I:E Ratio", value: pathology === "asthma" ? `${ieRatio} (prolonged exp.)` : ieRatio },
-              { label: "SpO₂ target", value: pathology === "severe" ? "88–92% (permissive hypoxaemia)" : pathology === "normal" ? "94–98%" : pathology === "asthma" ? "≥ 92%" : "92–98%" },
+              { label: "SpO₂ target", value: !pathology ? "Select pathology first" : pathology === "severe" ? "88–92% (permissive hypoxaemia)" : pathology === "normal" ? "94–98%" : pathology === "asthma" ? "≥ 92%" : "92–98%" },
               { label: "pH target", value: "≥ 7.20 (permissive hypercapnia)" },
             ].map((row) => (
               <View key={row.label} style={{ flexDirection: "row", paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: isDark ? "#14362C" : "#E2F4FB" }}>
@@ -1273,6 +1334,11 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
             {/* HFOV starting-settings mini calculator */}
             <Text style={{ fontSize: 12, fontWeight: "800", color: tm, letterSpacing: 0.5, marginBottom: 6 }}>STARTING SETTINGS — BY WEIGHT</Text>
             <InputRow isDark={isDark} label="Weight" value={hfovWt} onChange={setHfovWt} unit="kg" placeholder="kg" />
+            {hfovWt.trim() !== "" && hfovWtNum === 0 && (
+              <Text style={{ color: "#DC2626", fontWeight: "700", fontSize: 12 }}>
+                ⚠ Weight "{hfovWt}" kg is outside 0.3–150 kg — no HFOV band is shown from it.
+              </Text>
+            )}
             {hfovWtNum > 0 && (
               <View style={{ marginTop: 6, marginBottom: 4 }}>
                 {[

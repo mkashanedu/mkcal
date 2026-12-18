@@ -13,7 +13,9 @@
  * (each credited under the image and in the hub's Image Credits);
  * the lesions with no open-licence diagram keep our original,
  * simplified schematic line drawings (react-native-svg). Flashcards are built from
- * STUDY_TOPICS, JCI_TOPICS and constants/pearls.ts; formulary MCQs
+ * STUDY_TOPICS, JCI_TOPICS, JCI_CHAPTER_TOPICS, CLINICAL_TOPICS and
+ * constants/pearls.ts (each pearl card uses its own discriminating
+ * prompt); formulary MCQs
  * come from the app's own quiz engine (lib/quiz.ts) over
  * constants/allDrugs.ts, and safety MCQs from SAFETY_MCQ whose
  * correct answers are exact statements from the topic content.
@@ -28,12 +30,15 @@ import { DRUGS } from "@/constants/allDrugs";
 import { PEARLS, pearlForDate } from "@/constants/pearls";
 import {
   CLINICAL_TOPICS,
+  ILLUSTRATED_STUDY_TOPICS,
   JCI_ATTRIBUTION,
+  JCI_CHAPTER_COVERAGE_NOTE,
   JCI_CHAPTER_TOPICS,
   JCI_SOURCE_LINE,
   JCI_TOPICS,
   SAFETY_MCQ,
   STUDY_TOPICS,
+  TOTAL_STUDY_TOPICS,
   type ClinicalTopic,
   type JciTopic,
   type StudyTopic,
@@ -445,15 +450,32 @@ const TOPIC_IMAGES: Partial<Record<string, { uri: string; height: number; credit
 
 /** The figure for a lesion topic: the real diagram where one exists
  *  (image + credit), otherwise the drawn schematic + its caption. */
+const LICENCE_URLS: Record<string, string> = {
+  "CC BY 2.0": "https://creativecommons.org/licenses/by/2.0/",
+  "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
+  "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+  "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "CC0": "https://creativecommons.org/publicdomain/zero/1.0/",
+};
+
+export function licenceLine(credit: string): string {
+  const licence = Object.keys(LICENCE_URLS).find((k) => credit.includes(k));
+  return licence
+    ? `${credit} — via Wikimedia Commons · Licence: ${LICENCE_URLS[licence]} · Displayed resized; see source for the original.`
+    : `${credit} — via Wikimedia Commons · Displayed resized; see source for the original.`;
+}
+
 function TopicFigure({ topic, isDark }: { topic: StudyTopic; isDark: boolean }) {
   const ts = useTs();
   const p = palette(isDark);
+  const [failed, setFailed] = useState(false);
   const img = TOPIC_IMAGES[topic.id];
-  if (!img) {
+  if (!img || failed) {
     return (
       <View>
         <HeartDiagram topic={topic} isDark={isDark} />
         <Text style={{ fontSize: Math.round(11 * ts), color: p.tm, textAlign: "center", marginTop: 4 }}>
+          {failed ? "Diagram image could not load (offline?) — showing the schematic instead. " : ""}
           Schematic only — simplified four-chamber view, not to scale.
         </Text>
       </View>
@@ -462,7 +484,14 @@ function TopicFigure({ topic, isDark }: { topic: StudyTopic; isDark: boolean }) 
   return (
     <View>
       <View style={{ backgroundColor: "#F8FAFC", borderRadius: 10, padding: 8 }}>
-        <Image source={{ uri: img.uri }} style={{ width: "100%", height: img.height }} resizeMode="contain" />
+        <Image
+          source={{ uri: img.uri }}
+          style={{ width: "100%", height: img.height }}
+          resizeMode="contain"
+          accessibilityRole="image"
+          accessibilityLabel={`Anatomical diagram for ${topic.title}`}
+          onError={() => setFailed(true)}
+        />
       </View>
       {img.note ? (
         <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tp, textAlign: "center", marginTop: 5, lineHeight: Math.round(15 * ts) }}>
@@ -470,7 +499,7 @@ function TopicFigure({ topic, isDark }: { topic: StudyTopic; isDark: boolean }) 
         </Text>
       ) : null}
       <Text style={{ fontSize: Math.round(10 * ts), color: p.tm, textAlign: "center", marginTop: 3 }}>
-        Image: {img.credit} — via Wikimedia Commons
+        Image: {licenceLine(img.credit)}
       </Text>
     </View>
   );
@@ -636,12 +665,30 @@ interface Flashcard {
   back: string;
 }
 
+// Lesion topics prepend centre-specific-practice disclaimers to
+// keyPoints (studyTopics lesionTopic). A "key point" flashcard must
+// teach a clinical key point, not the disclaimer (loop 5D): the first
+// non-disclaimer point is the answer, disclaimers ride along as a
+// secondary note.
+const DISCLAIMER_KEYPOINT_RE =
+  /^(Centre-specific practice:|Fluid rates quoted per kg are starting rates)/;
+
+function keyPointCardBack(keyPoints: string[]): string | null {
+  const clinical = keyPoints.find((k) => !DISCLAIMER_KEYPOINT_RE.test(k));
+  if (!clinical) return null;
+  const disclaimers = keyPoints.filter((k) => DISCLAIMER_KEYPOINT_RE.test(k));
+  return disclaimers.length > 0
+    ? `${clinical}\n\nNote: ${disclaimers.join(" ")}`
+    : clinical;
+}
+
 function buildFlashcards(): Flashcard[] {
   const cards: Flashcard[] = [];
   for (const t of STUDY_TOPICS) {
     cards.push({ id: `lesion:${t.id}:spo2`, front: `${t.title} — target SpO2?`, back: t.spo2Target });
-    if (t.keyPoints.length > 0) {
-      cards.push({ id: `lesion:${t.id}:key`, front: t.title, back: t.keyPoints[0] });
+    const back = keyPointCardBack(t.keyPoints);
+    if (back) {
+      cards.push({ id: `lesion:${t.id}:key`, front: `${t.title} (${t.subtitle}) — recall its first key point`, back });
     }
   }
   for (const t of JCI_TOPICS) {
@@ -652,11 +699,11 @@ function buildFlashcards(): Flashcard[] {
   }
   for (const t of CLINICAL_TOPICS) {
     if (t.keyPoints.length > 0) {
-      cards.push({ id: `clinical:${t.id}:key`, front: t.title, back: t.keyPoints[0] });
+      cards.push({ id: `clinical:${t.id}:key`, front: `${t.title} (${t.system}) — recall its first key point`, back: t.keyPoints[0] });
     }
   }
   PEARLS.forEach((pearl, i) => {
-    cards.push({ id: `pearl:${i}`, front: `Pearl — ${pearl.source}`, back: pearl.text });
+    cards.push({ id: `pearl:${i}`, front: pearl.prompt, back: `${pearl.text} (${pearl.source})` });
   });
   return cards;
 }
@@ -885,6 +932,7 @@ function PracticeQuiz({ isDark }: { isDark: boolean }) {
           <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "700", color: picked === q.correctIndex ? "#16A34A" : "#DC2626" }}>
             {picked === q.correctIndex ? "Correct" : `Not quite — correct answer: ${q.correctText}`}
           </Text>
+          <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, marginTop: 4, lineHeight: Math.round(17 * ts) }}>{q.explanation}</Text>
           <CRef isDark={isDark}>{`Reference: ${q.reference}`}</CRef>
           <TouchableOpacity
             onPress={next}
@@ -908,14 +956,30 @@ function PracticeQuiz({ isDark }: { isDark: boolean }) {
 function SafetyQuiz({ isDark }: { isDark: boolean }) {
   const ts = useTs();
   const p = palette(isDark);
+  const [seed, setSeed] = useState(() => Date.now());
+  // Options are shuffled per question (audit F-31): stored key
+  // positions are skewed, so fixed-order practice was guessable.
+  const questions = useMemo(() => {
+    const rng = mulberry32(seed);
+    return SAFETY_MCQ.map((item) => {
+      const correctText = item.options[item.correctIndex];
+      const options = [...item.options];
+      for (let i = options.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [options[i], options[j]] = [options[j], options[i]];
+      }
+      return { ...item, options, correctIndex: options.indexOf(correctText) };
+    });
+  }, [seed]);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
 
-  const q = SAFETY_MCQ[idx];
+  const q = questions[idx];
   const finished = !q;
 
   const restart = () => {
+    setSeed(Date.now());
     setIdx(0);
     setPicked(null);
     setScore(0);
@@ -937,7 +1001,7 @@ function SafetyQuiz({ isDark }: { isDark: boolean }) {
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={SAFETY_ACCENT}>Patient Safety MCQs — set complete</CTitle>
         <Text style={{ fontSize: Math.round(20 * ts), fontWeight: "800", color: p.tp, marginVertical: 6 }}>
-          Score: {score} / {SAFETY_MCQ.length}
+          Score: {score} / {questions.length}
         </Text>
         <Text style={{ fontSize: Math.round(13 * ts), color: p.tm, marginBottom: 12 }}>
           Every correct answer is an exact statement from the Patient Safety topic content above.
@@ -957,7 +1021,7 @@ function SafetyQuiz({ isDark }: { isDark: boolean }) {
     <CCard isDark={isDark}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tm }}>
-          Patient Safety MCQs — Question {idx + 1} / {SAFETY_MCQ.length}
+          Patient Safety MCQs — Question {idx + 1} / {questions.length}
         </Text>
         <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: SAFETY_ACCENT }}>Score: {score}</Text>
       </View>
@@ -995,6 +1059,7 @@ function SafetyQuiz({ isDark }: { isDark: boolean }) {
           <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "700", color: picked === q.correctIndex ? "#16A34A" : "#DC2626" }}>
             {picked === q.correctIndex ? "Correct" : `Not quite — correct answer: ${q.options[q.correctIndex]}`}
           </Text>
+          <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, marginTop: 4, lineHeight: Math.round(17 * ts) }}>{q.explanation}</Text>
           <CRef isDark={isDark}>{`Reference: ${q.reference}`}</CRef>
           <TouchableOpacity
             onPress={next}
@@ -1002,7 +1067,7 @@ function SafetyQuiz({ isDark }: { isDark: boolean }) {
             style={{ backgroundColor: SAFETY_ACCENT, borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 10 }}
           >
             <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>
-              {idx + 1 >= SAFETY_MCQ.length ? "See Result" : "Next Question"}
+              {idx + 1 >= questions.length ? "See Result" : "Next Question"}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1059,7 +1124,7 @@ function TopicDetail({ topic, isDark, onBack, onSheet }: { topic: StudyTopic; is
           style={{ marginTop: 12, borderRadius: 11, borderWidth: 1.5, borderColor: ACCENT, backgroundColor: ACCENT + "14", paddingVertical: 11, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 7 }}
         >
           <Feather name="printer" size={15} color={ACCENT} />
-          <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "800", color: ACCENT }}>One-Page Sheet</Text>
+          <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "800", color: ACCENT }}>Study Sheet</Text>
         </TouchableOpacity>
       </CCard>
     </View>
@@ -1126,7 +1191,7 @@ function JciTopicDetail({ topic, isDark, onBack, onSheet }: { topic: JciTopic; i
           style={{ marginTop: 12, borderRadius: 11, borderWidth: 1.5, borderColor: SAFETY_ACCENT, backgroundColor: SAFETY_ACCENT + "14", paddingVertical: 11, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 7 }}
         >
           <Feather name="printer" size={15} color={SAFETY_ACCENT} />
-          <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "800", color: SAFETY_ACCENT }}>One-Page Sheet</Text>
+          <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "800", color: SAFETY_ACCENT }}>Study Sheet</Text>
         </TouchableOpacity>
       </CCard>
     </View>
@@ -1142,6 +1207,27 @@ function shortSpo2(s: string): string {
 /* ------------------------------------------------------------------ */
 /* Hub                                                                 */
 /* ------------------------------------------------------------------ */
+
+function NormalHeartImage() {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <Text style={{ fontSize: 12, color: "#475569", textAlign: "center", paddingVertical: 24 }}>
+        Normal heart reference image could not load (offline?). The lesion topics below still open.
+      </Text>
+    );
+  }
+  return (
+    <Image
+      source={{ uri: "/images/heart/normal-heart.jpg" }}
+      style={{ width: "100%", height: 240 }}
+      resizeMode="contain"
+      accessibilityRole="image"
+      accessibilityLabel="Normal heart reference anatomy diagram"
+      onError={() => setFailed(true)}
+    />
+  );
+}
 
 export function StudyHub({ isDark }: { isDark: boolean }) {
   const ts = useTs();
@@ -1165,8 +1251,11 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
         title: t.title,
         subtitle: t.subtitle,
         diagramCaption: TOPIC_IMAGES[t.id]
-          ? "Anatomical diagram (in app) — open-licence image; credits in the Study hub."
+          ? `Anatomical diagram for ${t.title} (in app).`
           : "Simplified four-chamber heart schematic (in app) — schematic only, not to scale.",
+        imageCredit: TOPIC_IMAGES[t.id]
+          ? licenceLine(TOPIC_IMAGES[t.id]!.credit)
+          : "Our own schematic drawing (PeadsCal).",
         sections: [
           { heading: `Target SpO2 — ${t.spo2Target}`, points: ["Post-op oxygen saturation target for this lesion, as stated in the source pathway."] },
           { heading: "Pathophysiology", points: t.pathophysiology },
@@ -1182,7 +1271,9 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
       data: {
         title: t.title,
         subtitle: t.subtitle,
+        intro: [t.intro],
         diagramCaption: t.diagram ? "Teaching schematic (in app) — our own diagram." : undefined,
+        imageCredit: t.diagram ? "Our own schematic drawing (PeadsCal)." : undefined,
         sections: [
           { heading: "The standard, in JCI's own words", points: t.standards.map((x) => `${x.code} — ${x.text}`) },
           ...t.sections.map((sec) => ({ heading: sec.heading, points: sec.points })),
@@ -1196,7 +1287,9 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
       data: {
         title: t.title,
         subtitle: `${t.subtitle} · ${t.system}`,
+        intro: t.intro,
         diagramCaption: t.diagram ? "Teaching schematic (in app) — schematic only." : undefined,
+        imageCredit: t.diagram ? "Our own schematic drawing (PeadsCal)." : undefined,
         sections: [
           { heading: "Key Points", points: t.keyPoints },
           { heading: "Care Points", points: t.carePoints },
@@ -1228,6 +1321,9 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
 
   return (
     <View style={{ gap: 12 }}>
+      <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm }}>
+        {TOTAL_STUDY_TOPICS} study topics in this hub — {ILLUSTRATED_STUDY_TOPICS} of them carry a diagram or schematic.
+      </Text>
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={ACCENT}>Cardiac Lesion Topics</CTitle>
         <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, marginBottom: 10 }}>
@@ -1237,13 +1333,13 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
             diagram is compared against */}
         <View style={{ marginBottom: 12 }}>
           <View style={{ backgroundColor: "#F8FAFC", borderRadius: 10, padding: 8 }}>
-            <Image source={{ uri: "/images/heart/normal-heart.jpg" }} style={{ width: "100%", height: 240 }} resizeMode="contain" />
+            <NormalHeartImage />
           </View>
           <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tp, textAlign: "center", marginTop: 5 }}>
             Normal heart — reference anatomy
           </Text>
           <Text style={{ fontSize: Math.round(10 * ts), color: p.tm, textAlign: "center", marginTop: 1 }}>
-            Image: Blausen Medical · CC BY 3.0 — via Wikimedia Commons
+            Image: {licenceLine("Blausen Medical · CC BY 3.0")}
           </Text>
         </View>
         <View style={{ gap: 8 }}>
@@ -1304,7 +1400,7 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={ACCENT}>Clinical Topics — By System</CTitle>
         <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, marginBottom: 10 }}>
-          Respiratory, neuro, renal &amp; fluids, sepsis and neonatal topics — every number traced to data already in this app, with its schematic diagram.
+          Respiratory, neuro, renal &amp; fluids, sepsis and neonatal topics — most carry a schematic diagram (status epilepticus does not).
         </Text>
         <View style={{ gap: 8 }}>
           {CLINICAL_TOPICS.map((t) => (
@@ -1334,7 +1430,7 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={SAFETY_ACCENT}>JCI Chapter Overviews</CTitle>
         <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, marginBottom: 10 }}>
-          The wider 8th-edition chapters — care of patients, access, anaesthesia &amp; surgery, patient-centred care, staff, facilities, information and governance — headline standards quoted verbatim, teaching points in our words.
+          {JCI_CHAPTER_COVERAGE_NOTE} Care of patients, access, anaesthesia &amp; surgery, patient-centred care, staff, facilities, information and governance — headline standards quoted verbatim from the free standards-only list, teaching points in our words.
         </Text>
         <View style={{ gap: 8 }}>
           {JCI_CHAPTER_TOPICS.map((t) => (
@@ -1426,6 +1522,14 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
             "Single-ventricle surgical stages figure — Datta et al. (2023), CC BY 4.0",
           ]}
         />
+        <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginTop: 8, lineHeight: Math.round(16 * ts) }}>
+          Licences: CC BY 2.0 creativecommons.org/licenses/by/2.0 · CC BY 3.0
+          creativecommons.org/licenses/by/3.0 · CC BY 4.0 creativecommons.org/licenses/by/4.0 ·
+          CC BY-SA 3.0 creativecommons.org/licenses/by-sa/3.0 · CC0
+          creativecommons.org/publicdomain/zero/1.0. Images are displayed resized; see the
+          Wikimedia Commons source for each original. The same credit travels on printed/shared
+          study sheets.
+        </Text>
         <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginTop: 8, lineHeight: Math.round(16 * ts) }}>
           The post-op cardiac chest X-ray and the remaining lesion diagrams (PA banding, BT shunt,
           CAVSD, Ross, Ross–Konno, mechanical AVR, interrupted aortic arch) are our own schematics —

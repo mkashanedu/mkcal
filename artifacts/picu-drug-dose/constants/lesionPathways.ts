@@ -1,3 +1,17 @@
+/**
+ * Post-op lesion pathways transcribed from the ICU Cardiac Information
+ * Folder (undated, unnamed unit — FOLDER-DERIVED, not Harriet Lane 24e /
+ * Nelson 22e content; both books are silent on these unit pathways).
+ * Fluid regimes below are flat mL/kg/hr INFANT regimes: 4 mL/kg/hr at
+ * 50 kg = 4.8 L/day, far above Holliday-Segar maintenance (~2.1 L/day).
+ * Apply only to the infant population they were written for and cap
+ * total fluids by weight/maintenance in older children.
+ * Heparin 10 units/kg/hr and unstated aspirin doses are folder practice,
+ * unverified against HL/Nelson. Chloral hydrate has no HL24e formulary
+ * entry — legacy folder sedation, use only if locally stocked/prescribed.
+ */
+export const LESION_PATHWAY_SOURCE_NOTE =
+  "Folder-derived unit pathways (undated, one centre's practice) — not Harriet Lane/Nelson and not universal rules. Absolute wording in the folder ('always/never/must') describes that centre's routine, softened below to usually/often where other centres differ; confirm against your own unit protocol and the surgical team. Fluid mL/kg/hr regimes are infant regimes; cap by maintenance in older children.";
 export interface LesionSection { heading: string; bullets: string[] }
 export interface LesionPathway {
   key: string; name: string; short: string; spo2: string; accent: string;
@@ -81,10 +95,10 @@ export const LESIONS: LesionPathway[] = [
       ]},
       { heading: "Specific care", bullets: [
         "High-risk neonates must be heavily sedated and maintained on a continuous muscle relaxant infusion until the chest is closed (for a conventional band).",
-        "Endotracheal suction: very cautious — hypoxia alters PVR and can be dangerous; always two people to suction, one a senior cardiac nurse; suction must still be done when required.",
+        "Endotracheal suction: very cautious — hypoxia alters PVR and can be dangerous; two people to suction (folder practice), one a senior cardiac nurse; suction must still be done when required.",
         "Suction indications: reducing minute volumes or tidal volume, desaturation, poor blood gases, audible secretions on auscultation.",
         "Consider closed-circuit suction for the first 48 hours post-op.",
-        "Suction procedure: give a bolus of fentanyl and relaxant at least 2 minutes before suction (must always be prescribed PRN); have the bagging circuit ready, set to an FiO2 5–10% higher than current, but try to suction as quickly as possible without bagging if you can — get in and get out, ensuring tube patency.",
+        "Suction procedure: give a bolus of fentanyl and relaxant at least 2 minutes before suction (should be prescribed PRN in advance (folder practice)); have the bagging circuit ready, set to an FiO2 5–10% higher than current, but try to suction as quickly as possible without bagging if you can — get in and get out, ensuring tube patency.",
         "Insert the suction catheter only to the length of the ETT; do not use saline before assessing secretions — only if needed.",
         "If the infant desaturates markedly and needs bagging, this is done by the second (experienced cardiac) nurse, cautiously maintaining EtCO2 and SpO2 within target limits.",
       ]},
@@ -122,12 +136,12 @@ export const LESIONS: LesionPathway[] = [
       ]},
       { heading: "Specific care", bullets: [
         "High-risk infants kept heavily sedated and muscle relaxed over the first post-operative night; shunts in single-ventricle physiology hearts must have a continuous muscle relaxant infusion for the first 24–48 hours or until chest closure.",
-        "Endotracheal suction: very cautious — always two people, one a senior cardiac nurse; suction indications: reducing minute volumes or tidal volume, desaturation, poor blood gases, audible secretions.",
+        "Endotracheal suction: very cautious — two people, one a senior cardiac nurse (folder practice); suction indications: reducing minute volumes or tidal volume, desaturation, poor blood gases, audible secretions.",
         "Consider closed-circuit suction for the first 48 hours post-op.",
-        "Suction procedure: bolus fentanyl and relaxant at least 2 minutes before suction (must always be prescribed PRN); bagging circuit ready at FiO2 5–10% higher than current, but suction as quickly as possible without bagging if you can — get in and get out, ensuring tube patency.",
+        "Suction procedure: bolus fentanyl and relaxant at least 2 minutes before suction (should be prescribed PRN in advance (folder practice)); bagging circuit ready at FiO2 5–10% higher than current, but suction as quickly as possible without bagging if you can — get in and get out, ensuring tube patency.",
         "Insert catheter only to the length of the ETT; do not use saline before assessing secretions.",
         "If bagging is needed for marked desaturation, it is done by the second (experienced cardiac) nurse, maintaining EtCO2 and SpO2 within target limits.",
-        "Over-shunting measures while ventilated: low FiO2 (an oxygen mixer should always be used to hand-ventilate these children) and allowing PaCO2 to increase to cause some pulmonary vasoconstriction; diuretics, or shunt clipping if persistently problematic.",
+        "Over-shunting measures while ventilated: low FiO2 (an oxygen mixer should be used to hand-ventilate these children (folder practice)) and allowing PaCO2 to increase to cause some pulmonary vasoconstriction; diuretics, or shunt clipping if persistently problematic.",
         "Avoid dehydration — it may encourage thrombus formation in the shunt; educate parents for discharge on preventing dehydration and seeking advice if the child develops vomiting or diarrhoea.",
       ]},
       { heading: "Fluids & feeding", bullets: [
@@ -174,7 +188,7 @@ export const LESIONS: LesionPathway[] = [
         "Electrolytes kept within normal limits; supplements as needed.",
         "Urinary catheter not always placed — observe for a noticeable bladder; urine output assessed by weighing nappies.",
         "A single chest drain is usually in place and can normally be removed the next post-op day.",
-        "Enteral feeds commenced with caution — poor gut perfusion pre-operatively and aortic clamping may increase NEC risk in infants; feeds may commence during the first post-op night if bowel sounds are present, but always check with the medical team first — neonates are at particularly high risk of NEC.",
+        "Enteral feeds commenced with caution — poor gut perfusion pre-operatively and aortic clamping may increase NEC risk in infants; feeds may commence during the first post-op night if bowel sounds are present, but check with the medical team first — neonates are at particularly high risk of NEC.",
         "Observe for abdominal distension or blood in stools — may need referral for general surgical opinion.",
         "Older children may complain of abdominal pain post-repair — thought to be transient 'mesenteric arteritis', treated with paracetamol.",
       ]},
@@ -221,10 +235,10 @@ export const LESIONS: LesionPathway[] = [
       { heading: "Analgesia & sedation", bullets: [
         "Analgesia with an opiate infusion, which may be converted to a PCA or NCA as appropriate.",
         "Regular paracetamol, IV or by mouth.",
-        "Midazolam not routinely needed; small doses of chloral are sometimes necessary to settle an anxious child.",
+        "Midazolam not routinely needed; small doses of chloral are sometimes necessary to settle an anxious child (folder legacy sedation — no HL24e formulary entry; only if locally prescribed).",
       ]},
     ],
-    watchFor: [],
+    watchFor: ["Residual shunt / desaturation — saturations should be normal >95%", "Atrial arrhythmias", "Pericardial effusion / post-pericardiotomy syndrome in the first week (Nelson Ch.483)"],
     source: "ICU Cardiac Information Folder — 09 ASD closure (lines 518–541); SpO2 target from 04 oxygen saturation targets.",
   },
   {
@@ -297,7 +311,7 @@ export const LESIONS: LesionPathway[] = [
       { heading: "Fluids & feeding", bullets: [
         "Fluids restricted to 1 ml/kg/hr, increasing daily as per bypass surgery regime.",
         "Enteral feeds can be started on the first post-op evening, as tolerated.",
-        "Diuretic therapy is always necessary — to reduce bypass fluid accumulation, prevent pulmonary oedema and reduce heart failure; urine output monitored hourly via an indwelling catheter.",
+        "Diuretic therapy is usually necessary in this pathway — to reduce bypass fluid accumulation, prevent pulmonary oedema and reduce heart failure; urine output monitored hourly via an indwelling catheter.",
       ]},
       { heading: "Drugs & anticoagulation", bullets: [
         "Sildenafil is usually started for pulmonary hypertension.",
@@ -357,9 +371,9 @@ export const LESIONS: LesionPathway[] = [
     intro: "In a cavo-pulmonary (bi-directional Glenn) anastomosis the SVC is transected and anastomosed end-to-end to the proximal right pulmonary artery, improving blood flow to the lungs, taking volume load off the single ventricle and preparing for the Fontan circulation. It is stage 2 for functional single-ventricle children and is performed via median sternotomy on CPB.",
     sections: [
       { heading: "Targets & monitoring", bullets: [
-        "Target oxygen saturations 75–85% (mixing of oxygenated and deoxygenated blood).",
+        "Target oxygen saturations 75–85% — folder/unit target (HL expected post-Glenn saturations are commonly 80–85%; follow the surgical team\u2019s target for this child).",
         "If saturations drop below 75%: sit patient up higher, consider volume bolus, ensure good ventilation and low PVR, plus usual airway and breathing checks.",
-        "Maintain haemoglobin about 12–14 to improve oxygen carrying capacity.",
+        "Maintain haemoglobin about 12–14 g/dL to improve oxygen carrying capacity (folder target).",
         "Milrinone can be used to reduce PVR and aid pulmonary blood flow — usually continued until after extubation; continuous core/peripheral temperature gradient monitored and a widening gap investigated.",
         "Lines labelled correctly: any neck lines reflect pulmonary artery pressure and must be labelled as such — be extremely careful giving drugs/fluids down this line, as small air bubbles go straight to the lungs (air embolus); avoid giving drugs/volume down the neck line if possible — heparin, however, should be commenced on the neck line.",
         "Pupil size and reaction checked on return, at least until the patient has woken and moved all limbs appropriately.",
@@ -387,7 +401,7 @@ export const LESIONS: LesionPathway[] = [
       ]},
       { heading: "Analgesia & sedation", bullets: [
         "Analgesia usually with an opiate infusion; regular paracetamol.",
-        "Midazolam not normally needed due to early extubation; small dose of chloral may be needed in a fractious child.",
+        "Midazolam not normally needed due to early extubation; small dose of chloral may be needed in a fractious child (folder legacy sedation — no HL24e entry; only if locally prescribed).",
       ]},
     ],
     watchFor: ["Saturations <75% — improve pulmonary blood flow (sit up, volume, ventilation, low PVR)", "Head/neck/facial oedema or swelling — possible SVC obstruction, notify medical/surgical team", "Air in the neck line goes straight to the lungs — air embolus risk", "Pleural effusions from elevated venous pressures"],
@@ -399,12 +413,12 @@ export const LESIONS: LesionPathway[] = [
     short: "Total cavo-pulmonary connection",
     spo2: "Accept >90% with fenestration; >95% after fenestration closure",
     accent: "#1D4ED8",
-    intro: "The TCPC creates separation of the systemic and pulmonary circulations in functional single ventricle and is the final (usually 3rd stage) surgery: the IVC is connected to the pulmonary artery via a conduit so all venous blood goes directly to the pulmonary circulation and the single ventricle acts only as the systemic pumping chamber. A small fenestration is always made in the conduit as a 'blow-off valve' if pulmonary pressures rise acutely; it is closed in the catheter lab about a year later.",
+    intro: "The TCPC creates separation of the systemic and pulmonary circulations in functional single ventricle and is the final (usually 3rd stage) surgery: the IVC is connected to the pulmonary artery via a conduit so all venous blood goes directly to the pulmonary circulation and the single ventricle acts only as the systemic pumping chamber. A small fenestration is selectively made in some centres as a 'blow-off valve' if pulmonary pressures rise acutely; where made, closure timing varies (often catheter closure later) — not universal.",
     sections: [
       { heading: "Targets & monitoring", bullets: [
         "Post-op saturations usually >90% with fenestration; after fenestration closure they will be >95%. Saturations vary with pulmonary vascular resistance and the amount of 'blow-off' through the fenestration — more mixing means lower saturations.",
         "CVP is kept at a higher than normal level to improve pulmonary blood flow and drive blood forward to the lungs; if forward pressure (CVP) falls or PVR rises, flow through the conduit and saturations fall.",
-        "Milrinone often used to reduce right ventricular afterload, continued until after extubation; continuous core/peripheral temperature gradient monitoring always undertaken.",
+        "Milrinone often used to reduce systemic and pulmonary afterload (there is no subpulmonary ventricle after Fontan), continued until after extubation; continuous core/peripheral temperature gradient monitoring usually undertaken.",
         "All lines labelled correctly; a neck line reflects PA pressure and should be labelled as such on the monitor.",
         "Extreme caution infusing drugs/fluids through a neck line — direct route to the lungs, air is not filtered in the right heart; where possible do not give fluid boluses through this line (micro air bubbles are often present when drawing up albumin).",
         "Pupil size and reaction checked on return until the patient has woken and moved all limbs appropriately.",
@@ -422,7 +436,7 @@ export const LESIONS: LesionPathway[] = [
       { heading: "Fluids & feeding", bullets: [
         "Fluids restricted per post-bypass regime: 1 ml/kg/hr initially, 2 ml/kg/hr on day 2, etc.",
         "Feeds may be commenced on the first post-op evening depending on weaning ventilation and extubation.",
-        "Urine monitored via indwelling catheter; diuretics are always required.",
+        "Urine monitored via indwelling catheter; diuretics are usually required in this pathway.",
       ]},
       { heading: "Drugs & anticoagulation", bullets: [
         "Prophylactic low-dose heparin for conduit patency: heparin 10 units/kg/hr commenced as soon as clotting screen is within acceptable limits and the patient is not bleeding; stopped after the second dose of aspirin is given.",
@@ -430,7 +444,7 @@ export const LESIONS: LesionPathway[] = [
       ]},
       { heading: "Analgesia & sedation", bullets: [
         "Analgesia with an opiate infusion; regular paracetamol.",
-        "Midazolam not normally needed; chloral may be useful in an anxious child; analgesia may be required for a number of days whilst chest drains are in place.",
+        "Midazolam not normally needed; chloral may be useful in an anxious child (folder legacy sedation — no HL24e entry; only if locally prescribed); analgesia may be required for a number of days whilst chest drains are in place.",
       ]},
     ],
     watchFor: ["Falling saturations if CVP falls or PVR rises — flow through the conduit falls", "Large pleural drain losses with high protein content — check albumin at least daily", "Ascites — abdominal girth each shift; peritoneal losses recorded hourly", "Air via neck line goes directly to the lungs"],
@@ -446,7 +460,7 @@ export const LESIONS: LesionPathway[] = [
     sections: [
       { heading: "Targets & monitoring", bullets: [
         "Oxygen saturations should be normal post-op (>95%).",
-        "Inotropic support is always necessary — low cardiac output from a small left heart with reduced compliance and reduced stroke volume.",
+        "Inotropic support is usually necessary in this pathway — low cardiac output from a small left heart with reduced compliance and reduced stroke volume.",
         "A left atrial monitoring line is placed during surgery and LAP is carefully managed.",
         "Continuous core/peripheral temperature gradient monitored.",
         "Pupil size and reaction checked on return until the child has woken and moved all limbs appropriately.",
@@ -490,21 +504,21 @@ export const LESIONS: LesionPathway[] = [
         "Rhythm strip of the ECG as soon as possible on return from theatre; changes in ST segment may indicate myocardial ischaemia — ST-segment mapping on the Philips monitor should be used for all ASOs; be prepared for emergency chest opening if there is any doubt regarding coronary blood flow.",
         "Chest drainage recorded every 15 minutes, drains kept patent with no drainage allowed to collect in the tubing; as drainage lessens, measure half-hourly then hourly.",
         "Clotting screen as soon as possible; correct any abnormal clotting; check with the anaesthetist about available units of blood and arrange further cross-match if necessary.",
-        "A peritoneal dialysis (PD) catheter is always inserted in theatre (through the chest) in case it is required.",
+        "A peritoneal dialysis (PD) catheter is often inserted in theatre in the source centre (through the chest) in case it is required.",
         "Pupil size and reaction checked on return and hourly until the baby has woken and moved all limbs appropriately.",
         "Potassium, sodium and ionised calcium monitored with each blood gas, supplementation as needed; ionised calcium likely to drop with citrated blood — monitor frequently and correct when bleeding / receiving larger amounts of blood.",
       ]},
       { heading: "Specific care", bullets: [
         "The chest is almost always left open post-operatively to reduce atypical cardiac tamponade from a swollen neonatal heart and lungs — follow open-chest care.",
-        "Inotropic support is always required due to poor LV function.",
-        "Volume by infusion NEVER bolus: the LV is very poorly compliant and cannot accept fluid quickly — fluid/volume must be given as an infusion, never a bolus, as this can cause sudden distension of the LV and LA and severely impair cardiac output.",
-        "Any volume should be given slowly through an infusion device rather than manual push; an LA pressure line will always be in place — monitor LA pressure closely when giving volume, and slow or stop the rate if LA rises too much.",
+        "Inotropic support is usually required in this pathway due to poor LV function.",
+        "Folder rule — volume by infusion, not bolus: the LV is very poorly compliant and cannot accept fluid quickly — fluid/volume is given as an infusion rather than a bolus in this pathway, as this can cause sudden distension of the LV and LA and severely impair cardiac output.",
+        "Any volume should be given slowly through an infusion device rather than manual push; an LA pressure line is usually in place in the source centre — monitor LA pressure closely when giving volume, and slow or stop the rate if LA rises too much.",
         "GTN infusion can be used if reduced myocardial perfusion is suspected or ischaemia is noted on ECG — GTN helps reduce coronary artery spasm.",
       ]},
       { heading: "Fluids & feeding", bullets: [
         "Fluids restricted as per bypass regime.",
         "Feeds can be started on the first post-op night, if tolerated.",
-        "Urine output via indwelling catheter; diuretics are always required — these patients tend to retain fluid and can become very oedematous.",
+        "Urine output via indwelling catheter; diuretics are usually required in this pathway — these patients tend to retain fluid and can become very oedematous.",
       ]},
       { heading: "Drugs & anticoagulation", bullets: [
         "Prophylactic low-dose heparin often used to aid perfusion down the coronaries: 10 units/kg/hr commenced when clotting screen is within acceptable limits and there is no obvious bleeding; APTT checked not to aim for a desired level but to prevent over-anticoagulation.",
@@ -512,7 +526,7 @@ export const LESIONS: LesionPathway[] = [
         "Antibiotics as per routine cardiac prophylaxis.",
       ]},
     ],
-    watchFor: ["ST-segment elevation / changes — possible myocardial ischaemia from re-implanted coronaries; be prepared for emergency chest opening", "Bleeding from multiple suture lines — chest drainage every 15 minutes", "Sudden LV/LA distension from a fluid bolus — volume by infusion only, never bolus", "Falling ionised calcium with citrated blood transfusion"],
+    watchFor: ["ST-segment elevation / changes — possible myocardial ischaemia from re-implanted coronaries; be prepared for emergency chest opening", "Bleeding from multiple suture lines — chest drainage every 15 minutes", "Sudden LV/LA distension from a fluid bolus — volume by infusion only in this pathway (not bolus)", "Falling ionised calcium with citrated blood transfusion"],
     source: "ICU Cardiac Information Folder — 16 Arterial switch procedure (lines 712–744); SpO2 target from 04 oxygen saturation targets. LAP unit (mmHg) confirmed per MSD Manual, Normal Pressures in the Heart and Great Vessels, and Front Pediatr 2023.",
   },
   {
@@ -521,7 +535,7 @@ export const LESIONS: LesionPathway[] = [
     short: "Pre-switch PA band ± MBTS",
     spo2: "75–85%",
     accent: "#EA580C",
-    intro: "Infants presenting late with TGA cannot undergo the arterial switch without planned cardiac ECMO due to inadequate LV function, so they undergo a staged switch. Stage 1 is a PA band (putting a fixed workload on the LV to 'train' it to pump systemically) and usually an MBTS to provide adequate pulmonary blood flow because of the band; they proceed to the ASO at a later point.",
+    intro: "INCOMPLETE PATHWAY (folder stub — only 3 bullets in the source; no fluids, ventilation or anticoagulation guidance). Infants presenting late with TGA cannot undergo the arterial switch without planned cardiac ECMO due to inadequate LV function, so they undergo a staged switch. Stage 1 is a PA band (putting a fixed workload on the LV to 'train' it to pump systemically) and usually an MBTS to provide adequate pulmonary blood flow because of the band; they proceed to the ASO at a later point. Manage with the PA-band + BT-shunt pathways and consultant direction.",
     sections: [
       { heading: "Targets & monitoring", bullets: [
         "Post-operative saturations expected between 75–85%.",
@@ -562,7 +576,7 @@ export const LESIONS: LesionPathway[] = [
         "Fluids restricted: initially 1 ml/kg/hr increasing daily as for bypass surgery.",
         "Feeds can be commenced on the first post-op evening depending on weaning of ventilation.",
         "Electrolytes within normal limits with supplementation as needed; potassium, sodium and ionised calcium monitored with each blood gas.",
-        "Diuretic therapy is always necessary; urine output monitored hourly via an indwelling catheter.",
+        "Diuretic therapy is usually necessary in this pathway; urine output monitored hourly via an indwelling catheter.",
       ]},
       { heading: "Drugs & anticoagulation", bullets: [
         "No long-term anticoagulation is necessary; aspirin for 1 year after surgery.",
@@ -571,7 +585,7 @@ export const LESIONS: LesionPathway[] = [
       ]},
       { heading: "Analgesia & sedation", bullets: [
         "Analgesia with an opiate infusion.",
-        "If extubation is planned, midazolam will not normally be needed and chloral may be sufficient for anxiety; if bleeding is a problem or extubation is not intended, some sedation may be required.",
+        "If extubation is planned, midazolam will not normally be needed and chloral may be sufficient for anxiety (folder legacy sedation — no HL24e entry; only if locally prescribed); if bleeding is a problem or extubation is not intended, some sedation may be required.",
       ]},
     ],
     watchFor: ["ST elevation on ECG — possible coronary ischaemia; report immediately to intensivist and cardiac surgeon", "Hypertension — excessive bleeding risk at aortic suture lines under systemic pressure", "Heart block — pacing wires connected to a pacing box", "Bleeding from multiple suture lines — drains every 15 minutes"],
@@ -603,15 +617,15 @@ export const LESIONS: LesionPathway[] = [
         "Fluids restricted: initially 1 ml/kg/hr increasing daily as for bypass surgery.",
         "Feeds can be commenced on the first post-op evening depending on weaning of ventilation.",
         "Electrolytes within normal limits with supplementation as needed; potassium, sodium and ionised calcium monitored with each blood gas.",
-        "Diuretic therapy is always necessary; urine output monitored hourly via an indwelling catheter.",
+        "Diuretic therapy is usually necessary in this pathway; urine output monitored hourly via an indwelling catheter.",
       ]},
       { heading: "Drugs & anticoagulation", bullets: [
-        "Anticoagulation following the Ross and Konno procedure is not necessary due to use of a non-mechanical valve.",
+        "Anticoagulation following the Ross and Konno procedure is not necessary due to use of a non-mechanical valve. (Folder is silent on aspirin here while the Ross pathway states aspirin for 1 year — confirm aspirin plan with the surgical team; do not assume either way.)",
         "Antibiotics as for routine cardiac prophylaxis.",
       ]},
       { heading: "Analgesia & sedation", bullets: [
         "Analgesia with an opiate infusion.",
-        "If extubation is planned, midazolam will not normally be needed and chloral may be sufficient for anxiety; if bleeding is a problem or extubation is not intended, some sedation may be required.",
+        "If extubation is planned, midazolam will not normally be needed and chloral may be sufficient for anxiety (folder legacy sedation — no HL24e entry; only if locally prescribed); if bleeding is a problem or extubation is not intended, some sedation may be required.",
       ]},
     ],
     watchFor: ["ST elevation on ECG — possible coronary ischaemia; report immediately to intensivist and cardiac surgeon", "Hypertension — excessive bleeding risk at aortic suture lines under systemic pressure", "Heart block — pacing wires connected to a pacing box", "Bleeding from multiple suture lines — drains every 15 minutes"],
@@ -629,15 +643,43 @@ export const LESIONS: LesionPathway[] = [
         "Clotting screen sent as soon as possible on return from theatre.",
         "Clotting checked 4–6 hours following commencement of the heparin infusion and after any change, until the APTT is in the therapeutic range 60–80 seconds.",
         "Daily blood test for INR, taken at the same time each day; a warfarin prescription sheet is used so responses to varying doses can be monitored.",
+        "INR TARGET: the folder states NO target and neither HL24e (warfarin goal 2–3 or 2.5–3.5 by indication, no mechanical-valve target) nor Nelson 22e (mechanical valves require anticoagulation, no INR range) gives one — the target MUST come from the cardiology/surgical team for this valve/position and be written on the prescription chart. Do not chart a target from this pathway.",
       ]},
       { heading: "Drugs & anticoagulation", bullets: [
         "Follow the therapeutic heparin guidelines and commence a therapeutic heparin infusion; adjust the rate as per protocol to achieve the APTT range 60–80 seconds.",
-        "Once chest drains have been removed and the patient is taking fluids orally, warfarin may be commenced depending on the INR result.",
+        "Once chest drains have been removed and the patient is taking fluids orally, warfarin may be commenced depending on the INR result. Warfarin/heparin DOSES are not in the folder — prescribe from the formulary/local anticoagulation protocol (HL heparin infusion and warfarin entries), never from this card.",
         "Anticoagulation is for life and will impact on future lifestyle, particularly for female patients who may be considering getting pregnant — advice leaflets are available for patients who need long-term anticoagulation.",
       ]},
     ],
     watchFor: ["APTT outside the therapeutic range 60–80 seconds — adjust heparin rate as per protocol and recheck 4–6 hourly"],
     source: "ICU Cardiac Information Folder — 20 Mechanical aortic valve replacement (lines 786–790); SpO2 target from 04 oxygen saturation targets (post-op valve repair).",
+  },
+  {
+    key: "norwood",
+    name: "Norwood Stage 1 (HLHS)",
+    short: "Norwood / Sano single-ventricle stage 1",
+    spo2: "75–85% (folder table); Nelson pre-op balance 70–80%",
+    accent: "#7C2D12",
+    intro: "Stage 1 palliation for hypoplastic left heart syndrome (usually first week of life): neoaorta constructed from pulmonary artery + hypoplastic arch, atrial septectomy, and pulmonary blood flow via a modified BT shunt (Norwood) or RV-to-PA conduit (Sano). The folder contains NO Norwood pathway — this card is a sourced stub (Nelson 22e Ch.480.10/483), not a unit pathway; full post-op care follows the BT-shunt/single-ventricle principles plus consultant direction.",
+    sections: [
+      { heading: "Targets & monitoring", bullets: [
+        "Balanced circulation is the goal: saturations 75–85% (folder SpO2 table). Nelson pre-op guidance: avoid supplemental oxygen and keep PaCO2 45–50 mmHg when systemic saturation is 70–80% to avoid pulmonary overcirculation stealing systemic flow.",
+        "Overcirculation signs: high saturations with low diastolic BP, rising lactate, metabolic acidosis, oliguria — systemic perfusion is being stolen.",
+        "Undercirculation/shunt problem: saturations <70% — investigate shunt patency urgently (see BT-shunt pathway).",
+        "Continuous ECG, arterial line, CVP, NIRS cerebral/renal monitoring where available (Nelson post-op principles).",
+      ]},
+      { heading: "Specific care", bullets: [
+        "Chest often left open initially — follow open-chest care.",
+        "Inotropic support and afterload reduction (milrinone) commonly required; LCOS risk is high after stage 1 — see LCOS card.",
+        "Interstage period (stage 1 to Glenn) carries the highest mortality — home monitoring of saturations/weight with red-flag escalation reduces it (Nelson Ch.483); discharge only into a formal interstage programme.",
+      ]},
+      { heading: "Drugs & anticoagulation", bullets: [
+        "Pre-op duct patency: PGE1 0.05–0.1 mcg/kg/min (Nelson) — note the unit syringe/start-rate labelling on the PGE1 calculator.",
+        "Anticoagulation/antiplatelet regimen per surgical team (folder BT-shunt practice: heparin 10 units/kg/hr then aspirin — folder-derived, dose of aspirin unstated).",
+      ]},
+    ],
+    watchFor: ["Pulmonary overcirculation stealing systemic flow — high sats, low diastolic, rising lactate", "Saturations <70% — possible shunt thrombosis", "LCOS / necrotising enterocolitis in the interstage period"],
+    source: "Nelson Textbook of Pediatrics 22e Ch.480.10 (Norwood/Sano, PGE1, balance targets) + Ch.483 (post-op/interstage); SpO2 75–85% from folder table. Folder has no Norwood pathway — stub, verify with local protocol.",
   },
   {
     key: "truncus",
@@ -648,14 +690,14 @@ export const LESIONS: LesionPathway[] = [
     intro: "Truncus arteriosus is a common arterial trunk supplying both systemic and pulmonary circulations (3 types by pulmonary artery origin); when PVR falls, blood flows preferentially to the lungs, causing heart failure and unrestricted pulmonary blood flow. Surgery in the first few weeks of life on CPB via median sternotomy disconnects the pulmonary branches from the trunk, inserts a valved conduit between the RV and pulmonary arteries (Rastelli procedure) and closes the VSD. DiGeorge syndrome is commonly associated; conduit replacement will be needed as the child grows.",
     sections: [
       { heading: "Targets & monitoring", bullets: [
-        "Pre-op: unrestricted pulmonary blood flow — caution with oxygen, a mixer should always be in the bed space; an oxygen/air mixer is always used for hand ventilation.",
+        "Pre-op: unrestricted pulmonary blood flow — caution with oxygen, a mixer should be in the bed space; an oxygen/air mixer is used for hand ventilation (folder practice).",
         "Pre-op: if ventilated, FiO2 is 21%. High saturations (high pulmonary blood flow) usually occur at the expense of systemic blood flow.",
         "Pre-op: if saturations are high with signs of poor systemic perfusion (low BP, low diastolic BP, rising lactate, metabolic acidosis), CO2 may be kept on the higher side to obtain lower pH — causing some pulmonary vasoconstriction and reducing pulmonary blood flow (not a long-term solution).",
         "Post-op: oxygen saturation target levels should be normal.",
-        "Low cardiac output is a potential problem (heart failure, and ventriculotomy for VSD closure); a high CVP may be required due to a noncompliant right ventricle; inotropic support is always required; continual core/peripheral temperature monitoring.",
+        "Low cardiac output is a potential problem (heart failure, and ventriculotomy for VSD closure); a high CVP may be required due to a noncompliant right ventricle; inotropic support is usually required in this pathway; continual core/peripheral temperature monitoring.",
         "Continuous ECG monitoring is essential — rhythm strip on return from theatre placed in the notes; patient connected to a pacing box (RBBB, JET and complete heart block can occur).",
         "Bleeding may be a problem — chest drains kept clear and measured every 15 minutes; clotting profile checked on return from theatre.",
-        "A PD catheter is always placed; significant losses can occur if CVP is kept high — drainage measured hourly.",
+        "A PD catheter is often placed in the source centre; significant losses can occur if CVP is kept high — drainage measured hourly.",
         "Pupil size and reaction checked on return until the child has woken and moved all limbs appropriately.",
         "Potassium, sodium and ionised calcium monitored with each blood gas; electrolytes within normal limits with supplementation as needed.",
       ]},
@@ -670,7 +712,7 @@ export const LESIONS: LesionPathway[] = [
       { heading: "Fluids & feeding", bullets: [
         "Fluids restricted to 1 ml/kg/hr initially, increasing each day according to bypass regime.",
         "Small amount of feed may be introduced on the first post-operative evening.",
-        "Enteral feeding after any arch manipulation surgery must always be via a nasogastric tube (risk of aspiration with oral bottle feeding); if an NG tube is pulled out it must be replaced.",
+        "Folder practice after arch manipulation surgery: enteral feeding via nasogastric tube (aspiration risk with oral bottle feeding); if an NG tube is pulled out, replace it — confirm feeding route with your surgical/speech team.",
         "Diuretic therapy is necessary to reduce post-bypass fluid accumulation and alleviate heart failure; urine output monitored hourly via an indwelling catheter.",
       ]},
       { heading: "Drugs & anticoagulation", bullets: [
@@ -719,8 +761,8 @@ export const LESIONS: LesionPathway[] = [
       ]},
       { heading: "Fluids & feeding", bullets: [
         "Fluids follow standard post-bypass regime; feeding may be delayed until the following day as gut perfusion may have been further compromised with bypass; monitor for signs of NEC — it may be necessary to commence TPN.",
-        "Enteral feeding after any arch manipulation surgery must always be via a nasogastric tube (risk of aspiration with oral bottle feeding); if an NG tube is pulled out it must be replaced.",
-        "Diuretic therapy is always required; a negative fluid balance is desirable; urine output monitored hourly via an indwelling catheter.",
+        "Folder practice after arch manipulation surgery: enteral feeding via nasogastric tube (aspiration risk with oral bottle feeding); if an NG tube is pulled out, replace it — confirm feeding route with your surgical/speech team.",
+        "Diuretic therapy is usually required in this pathway; a negative fluid balance is desirable; urine output monitored hourly via an indwelling catheter.",
       ]},
       { heading: "Drugs & anticoagulation", bullets: [
         "Antibiotics as for routine cardiac prophylaxis.",

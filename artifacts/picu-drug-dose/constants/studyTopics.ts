@@ -21,9 +21,17 @@
  * code and the source line) so readers can see these are JCI's real
  * standards; goal/chapter titles are also the official wording. All
  * explanations, teaching points, examples and checklists around the
- * quotes are our own words. Nothing is taken from the paid manual's
- * intents, measurable elements or explanatory prose (not present in
- * the source files). Ligature artefacts of the PDF text layer
+ * quotes are our own words. PROVENANCE LIMIT (audit 2026-12-12 F-19):
+ * only the quoted standard statements and titles are verified verbatim
+ * against the free standards-only list. Some operational teaching
+ * details (e.g. annual-review / data-collection / second-time-out
+ * points) summarise changes described in JCI's public Summary of
+ * Changes and general hospital practice; the app does NOT document a
+ * source for each such detail and does not reproduce the paid
+ * manual's intents or measurable elements. Do not present those
+ * details as quoted JCI requirements — check the licensed manual /
+ * local policy. Legal review of this provenance is still required
+ * before Play Store production. Ligature artefacts of the PDF text layer
  * ("Te hospital") are restored to the printed wording ("The
  * hospital") in the quotes.
  */
@@ -188,6 +196,8 @@ function lesionTopic(
     diagram: entry.key as StudyDiagramKind,
     pathophysiology,
     keyPoints: [
+      "Centre-specific practice: the care points in this topic come from the source cardiac folder / unit practice — other centres differ. Follow your local protocol and the operating surgeon's plan.",
+      "Fluid rates quoted per kg are starting rates from that source practice, not uncapped orders: cap total fluids by maintenance needs, weight and local protocol, especially in larger children (a per-kg rate that suits an infant can exceed maintenance in an older child).",
       ...keyPoints,
       ...entry.watchFor.map((w) => `Watch for: ${w}`),
     ],
@@ -247,7 +257,7 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
   lesionTopic(
     "cavsd",
     [
-      "Complete atrioventricular septal defect consists of an ASD, a VSD and usually a common straddling AV valve (at least clefts in the AV valves), with left-to-right shunting at atrial and ventricular level substantially increasing pulmonary blood flow and risking early pulmonary hypertension.",
+      "Complete atrioventricular septal defect consists of an ASD, a VSD and usually a common AV valve (with clefts in the AV valve leaflets; a straddling AV valve is a different, additional anatomical finding when present, not a synonym for the common valve), with left-to-right shunting at atrial and ventricular level substantially increasing pulmonary blood flow and risking early pulmonary hypertension.",
       "It is commonly found in Trisomy 21. Surgery on CPB via median sternotomy closes the ASD and VSD and repairs the AV valves; any previous PA band is removed.",
     ],
     [
@@ -258,7 +268,7 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
   lesionTopic(
     "glenn",
     [
-      "In a bi-directional Glenn (cavo-pulmonary) anastomosis the SVC is transected and anastomosed end-to-end to the proximal right pulmonary artery, so upper-body venous blood flows directly to the lungs.",
+      "In a bi-directional Glenn (cavo-pulmonary) anastomosis the SVC is transected and anastomosed end-to-side to the undivided right pulmonary artery, so upper-body venous blood flows to both lungs (that is what makes it bidirectional; end-to-end to a divided RPA is the classic Glenn).",
       "This improves blood flow to the lungs, takes volume load off the single ventricle and prepares for the Fontan circulation. It is stage 2 for functional single-ventricle children and is performed via median sternotomy on CPB.",
     ],
     [
@@ -270,7 +280,7 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
     "fontan",
     [
       "The TCPC (Fontan) creates separation of the systemic and pulmonary circulations in functional single ventricle and is the final (usually third-stage) surgery: the IVC is connected to the pulmonary artery via a conduit so all venous blood goes directly to the pulmonary circulation and the single ventricle acts only as the systemic pumping chamber.",
-      "A small fenestration is always made in the conduit as a 'blow-off valve' if pulmonary pressures rise acutely; it is closed in the catheter lab about a year later.",
+      "A small fenestration is sometimes (selectively, not always) made in the conduit as a 'blow-off valve' if pulmonary pressures rise acutely; whether and when it is later closed in the catheter lab varies with the child and centre. SpO2 targets after Fontan are therefore conditional on fenestration and pressures, not a single absolute number.",
     ],
     [
       "CVP is kept at a higher than normal level to drive blood forward to the lungs; if CVP falls or PVR rises, flow through the conduit and saturations fall.",
@@ -284,9 +294,9 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
       "Obstruction causes pulmonary venous hypertension and very severe pulmonary oedema. Neonatal surgery reconnects the pulmonary veins to the left atrium and closes the ASD, on CPB often with circulatory arrest, via median sternotomy.",
     ],
     [
-      "Inotropic support is always necessary — low cardiac output from a small left heart with reduced compliance and reduced stroke volume.",
-      "A left atrial monitoring line is placed during surgery and LAP is carefully managed.",
-      "The chest is often left open — follow specific care for a patient with an open chest.",
+      "Inotropic support is usually necessary (source-unit practice) — low cardiac output from a small left heart with reduced compliance and reduced stroke volume.",
+      "A left atrial monitoring line is often placed during surgery (centre-dependent) and LAP, when monitored, is carefully managed.",
+      "The chest may be left open in some centres/cases — if so, follow specific care for a patient with an open chest.",
     ],
   ),
   lesionTopic(
@@ -297,15 +307,15 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
     ],
     [
       "Volume is given by infusion, NEVER as a bolus — the LV is very poorly compliant and a bolus can suddenly distend the LV and LA and severely impair cardiac output.",
-      "LAP target is usually <12 mmHg; an LA pressure line is always in place and is watched closely when giving volume.",
-      "Changes in the ST segment may indicate myocardial ischaemia — ST-segment mapping is used for all ASOs, and the team must be prepared for emergency chest opening if there is any doubt about coronary blood flow.",
-      "A peritoneal dialysis (PD) catheter is always inserted in theatre in case it is required.",
+      "LAP target is usually <12 mmHg in the source practice; where an LA pressure line is in place (centre-dependent) it is watched closely when giving volume.",
+      "Changes in the ST segment may indicate myocardial ischaemia — ST-segment monitoring is used in the source practice, and the team must be prepared for emergency chest opening if there is any doubt about coronary blood flow.",
+      "A peritoneal dialysis (PD) catheter is inserted in theatre in some centres (source-unit practice, not universal) in case it is required.",
     ],
   ),
   lesionTopic(
     "late-tga",
     [
-      "Infants presenting late with TGA cannot undergo the arterial switch without planned cardiac ECMO due to inadequate LV function, so they undergo a staged switch.",
+      "Infants presenting late with TGA may have an LV that has lost mass/function for systemic work; whether a primary arterial switch is possible depends on age, LV mass and function, anatomy and centre experience — some centres use a staged switch, others proceed with support strategies including planned ECMO in selected cases.",
       "Stage 1 is a PA band — putting a fixed workload on the LV to 'train' it to pump systemically — and usually an MBTS to provide adequate pulmonary blood flow because of the band; they proceed to the arterial switch at a later point.",
     ],
     [
@@ -317,7 +327,7 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
     "ross",
     [
       "In the Ross procedure the patient's damaged aortic valve is replaced by their own pulmonary valve, and the pulmonary valve is replaced with a donor homograft valve, on CPB via median sternotomy.",
-      "Advantages over a mechanical valve are growth potential (avoiding repeated replacement) and, more importantly, no long-term anticoagulation — these children just require aspirin for a year after surgery.",
+      "Advantages over a mechanical valve are growth potential (avoiding repeated replacement) and, more importantly, no long-term anticoagulation — antiplatelet therapy is usually aspirin for a limited period — commonly 3–6 months, with some centres continuing up to a year; follow the operating centre's protocol.",
     ],
     [
       "Observe the ECG for coronary ischaemia (ST elevation) — the coronary arteries are re-implanted into the new aortic valve and local oedema may reduce blood flow; report any doubt immediately.",
@@ -341,7 +351,7 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
       "A mechanical aortic valve replaces the diseased aortic valve. Post-op care following insertion of a mechanical aortic valve includes commencement of therapeutic anticoagulation therapy that is continued throughout life.",
     ],
     [
-      "Therapeutic heparin infusion is titrated to an APTT in the therapeutic range 60–80 seconds, checked 4–6 hours after commencement and after any change.",
+      "Therapeutic heparin infusion is titrated to the centre's APTT target (60–80 seconds in the source practice — other centres differ), checked 4–6 hours after commencement and after any change. Warfarin target for a mechanical prosthetic valve is an INR of about 2.5–3.5 (Harriet Lane 24e warfarin entry; exact target by valve position/type and local protocol) — the INR target, not the APTT, is the long-term goal.",
       "Warfarin may be commenced once chest drains have been removed and the patient is taking fluids orally, depending on the INR result; INR is checked daily at the same time each day using a warfarin prescription sheet.",
       "Anticoagulation is for life and impacts on future lifestyle — advice leaflets are available for patients who need long-term anticoagulation.",
     ],
@@ -349,12 +359,12 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
   lesionTopic(
     "truncus",
     [
-      "Truncus arteriosus is a common arterial trunk supplying both the systemic and pulmonary circulations (3 types by pulmonary artery origin); when PVR falls, blood flows preferentially to the lungs, causing heart failure and unrestricted pulmonary blood flow.",
-      "Surgery in the first few weeks of life, on CPB via median sternotomy, disconnects the pulmonary branches from the trunk, inserts a valved conduit between the RV and pulmonary arteries (Rastelli procedure) and closes the VSD. DiGeorge syndrome is commonly associated, and conduit replacement will be needed as the child grows.",
+      "Truncus arteriosus is a common arterial trunk supplying both the systemic and pulmonary circulations (types describe the pulmonary artery origin — Collett & Edwards / Van Praagh classifications are both used, so name the system when quoting a type); when PVR falls, blood flows preferentially to the lungs, causing heart failure and unrestricted pulmonary blood flow.",
+      "Surgery in the first few weeks of life, on CPB via median sternotomy, disconnects the pulmonary branches from the trunk, inserts a valved RV-to-pulmonary-artery conduit (a Rastelli-type reconstruction; the classic Rastelli operation is for TGA with VSD and pulmonary stenosis) and closes the VSD. DiGeorge syndrome is commonly associated, and conduit replacement will be needed as the child grows.",
     ],
     [
       "Pre-op: caution with oxygen — a mixer should always be in the bed space and always used for hand ventilation; if ventilated, FiO2 is 21%. High saturations usually occur at the expense of systemic blood flow.",
-      "Inotropic support is always required post-op; a high CVP may be required due to a noncompliant right ventricle.",
+      "Inotropic support is usually required post-op (source-unit practice); a high CVP may be required due to a noncompliant right ventricle.",
     ],
   ),
   lesionTopic(
@@ -364,7 +374,7 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
       "Blood flow to the systemic circulation is maintained only via a PDA; a VSD is normally present and there is an association with DiGeorge syndrome. Once the PDA closes the infant becomes unwell and needs prostin to re-open the duct; surgery is delayed until the infant's condition improves after resuscitation.",
     ],
     [
-      "Pre-op prostin infusion is vital to maintain duct patency and systemic perfusion (dose can vary from 5 to 100 nanograms/kg/min) — IV line patency is extremely important.",
+      "Pre-op prostin (alprostadil) infusion is vital to maintain duct patency and systemic perfusion — IV line patency is extremely important. Dosing context (Harriet Lane 24e formulary, own words): the usual initial dose is 50–100 nanograms/kg/min, reduced to the lowest effective dose once perfusion/oxygenation responds (usual range about 10–400 nanograms/kg/min); this unit's recipe starts lower, at 10 nanograms/kg/min. Watch for apnoea (about 10–12%, especially under 2 kg), hypotension and bradycardia — airway support must be immediately available.",
       "Pre-op saturations of 80–90% are acceptable; oxygen is used with caution and an oxygen/air mixer is used for hand ventilation.",
       "Until DiGeorge syndrome is excluded, only irradiated blood should be given.",
     ],
@@ -393,7 +403,7 @@ export const JCI_SOURCE_LINE =
 export const JCI_ATTRIBUTION =
   "Quoted standards © The Joint Commission, on behalf of Joint Commission International (JCI). " +
   "PeadsCal is an independent educational tool — it is not affiliated with, and is not endorsed by, JCI or The Joint Commission. " +
-  "Explanations and checklists in this app are our own teaching wording, not JCI text.";
+  "Explanations and checklists in this app are our own teaching wording, not JCI text; operational details summarising publicly described 8th-edition changes are not quoted requirements — check the licensed manual and local policy.";
 
 export interface JciStandard {
   code: string;
@@ -448,7 +458,7 @@ export const JCI_TOPICS: JciTopic[] = [
       {
         heading: "New in the 8th edition",
         points: [
-          "The standard was renumbered from IPSG.1 and its guidance on newborn naming conventions was expanded — newborns cannot speak for themselves and similar names are a real mix-up risk, so naming and banding them correctly matters from the first minute.",
+          "The standard was renumbered from IPSG.1. JCI's public Summary of Changes describes expanded guidance on newborn naming conventions (teaching summary, not a quote — see the licensed manual for the exact requirement): newborns cannot speak for themselves and similar names are a real mix-up risk, so naming and banding them correctly matters from the first minute.",
         ],
       },
     ],
@@ -459,7 +469,7 @@ export const JCI_TOPICS: JciTopic[] = [
       },
       {
         front: "What did the 8th edition expand under IPSG.01.00?",
-        back: "Guidance for newborn naming conventions — part of the standard on improving the accuracy of patient identifications.",
+        back: "Expanded guidance for newborn naming conventions (per JCI's public Summary of Changes) — part of the standard on improving the accuracy of patient identifications.",
       },
     ],
     reference: `Standards: IPSG.01.00 — ${JCI_SOURCE_LINE}.`,
@@ -552,14 +562,14 @@ export const JCI_TOPICS: JciTopic[] = [
         heading: "Look-alike / sound-alike (IPSG.03.01)",
         points: [
           "Similar names and packaging are a predictable trap — slow down and read the full label, every time.",
-          "The hospital's list of LASA medications is reviewed at least annually (8th edition requirement).",
+          "The hospital's list of LASA medications is kept current and reviewed regularly — JCI's public Summary of Changes describes at-least-annual review (teaching summary, not a quote; follow the licensed manual / local policy).",
         ],
       },
       {
         heading: "Concentrated electrolytes (IPSG.03.02)",
         points: [
           "Concentrated electrolytes are stored safely and are not kept as loose ward stock — they are prepared and diluted only as policy allows.",
-          "Where concentrated electrolytes are stored, a proactive risk assessment is done at least annually (8th edition requirement).",
+          "Where concentrated electrolytes are stored, proactive risk assessment is done regularly — JCI's public Summary of Changes describes at-least-annual assessment (teaching summary, not a quote; follow the licensed manual / local policy).",
         ],
       },
     ],
@@ -597,7 +607,7 @@ export const JCI_TOPICS: JciTopic[] = [
         heading: "Before the procedure (IPSG.04.00)",
         points: [
           "Preoperative verification confirms the right patient (two identifiers), the right procedure and the consent before the patient is committed to theatre.",
-          "The site is marked where marking applies; the 8th edition also requires a defined alternative process for situations where marking is not possible, and its guidance draws on WHO recommendations.",
+          "The site is marked where marking applies; JCI's public Summary of Changes describes a defined alternative process for situations where marking is not possible, drawing on WHO recommendations (teaching summary, not a quote).",
         ],
       },
       {
@@ -605,7 +615,7 @@ export const JCI_TOPICS: JciTopic[] = [
         points: [
           "The time-out happens immediately before the procedure starts, with the whole team present: patient, procedure, site, allergies, antibiotics and equipment are confirmed out loud.",
           "The sign-out happens after the procedure: counts confirmed, specimens labelled, and recovery concerns handed over.",
-          "If different practitioners perform separate procedures during the same surgery episode, a second time-out is performed (new in the 8th edition).",
+          "If different practitioners perform separate procedures during the same surgery episode, a second time-out is performed (described in JCI's public Summary of Changes for the 8th edition — teaching summary, not a quote).",
         ],
       },
     ],
@@ -649,7 +659,7 @@ export const JCI_TOPICS: JciTopic[] = [
       {
         heading: "Measure it, don't just teach it",
         points: [
-          "The 8th edition expands the requirement to collect and analyse hand-hygiene data — observation audits (like the counter in this app's Patient Safety hub) turn a poster on the wall into a measured practice.",
+          "JCI's public Summary of Changes describes expanded emphasis on collecting and analysing hand-hygiene data (teaching summary, not a quote) — observation audits (like the counter in this app's Patient Safety hub) turn a poster on the wall into a measured practice.",
         ],
       },
     ],
@@ -671,7 +681,7 @@ export const JCI_TOPICS: JciTopic[] = [
     subtitle: "AOP.02.00 — moved out of the IPSG chapter in the 8th edition",
     codes: ["AOP.02.00"],
     intro:
-      "Falls prevention used to be the sixth patient safety goal (IPSG.6 in the 7th edition). In the 8th edition it is no longer an IPSG — the standard moved into the Assessment of Patients chapter as AOP.02.00. The work itself has not gone away: it is still a scored standard with four measurable elements focused on fall risk.",
+      "Falls prevention used to be the sixth patient safety goal (IPSG.6 in the 7th edition). In the 8th edition it is no longer an IPSG — the standard moved into the Assessment of Patients chapter as AOP.02.00. The work itself has not gone away: it is still a scored standard focused on fall risk.",
     standards: [
       {
         code: "AOP.02.00",
@@ -704,7 +714,7 @@ export const JCI_TOPICS: JciTopic[] = [
     id: "mmu-overview",
     title: "Medication Management and Use (MMU)",
     subtitle: "The medication system, end to end",
-    codes: ["MMU.01.01", "MMU.03.00", "MMU.04.01", "MMU.04.02", "MMU.05.03", "MMU.06.00", "MMU.07.01"],
+    codes: ["MMU.03.00", "MMU.03.01", "MMU.04.01", "MMU.04.02", "MMU.05.03", "MMU.06.00", "MMU.07.01"],
     intro:
       "Beyond the IPSG medication goal, the MMU chapter governs the whole life of a medication in the hospital — choosing it, storing it, ordering it, preparing it, giving it, and learning from what goes wrong. These are the bedside-relevant standards.",
     standards: [
@@ -773,7 +783,7 @@ export const JCI_TOPICS: JciTopic[] = [
     id: "pci-overview",
     title: "Prevention and Control of Infections (PCI)",
     subtitle: "The infection prevention and control programme",
-    codes: ["PCI.02.00", "PCI.03.00", "PCI.05.00", "PCI.05.01", "PCI.07.00", "PCI.08.01"],
+    codes: ["PCI.03.00", "PCI.05.00", "PCI.05.01", "PCI.07.00", "PCI.08.01"],
     intro:
       "The PCI chapter is the hospital's infection prevention and control programme: led by qualified people, coordinated across every department, and run on data. These are the standards a bedside nurse touches every shift.",
     standards: [
@@ -838,7 +848,7 @@ export const JCI_TOPICS: JciTopic[] = [
     id: "aop-overview",
     title: "Assessment of Patients (AOP)",
     subtitle: "Initial assessment, screening and reassessment",
-    codes: ["AOP.01.00", "AOP.01.01", "AOP.01.03", "AOP.01.04", "AOP.01.05", "AOP.02.00"],
+    codes: ["AOP.01.00", "AOP.01.01", "AOP.01.03", "AOP.01.04", "AOP.01.05"],
     intro:
       "Care can only be as good as the assessment underneath it. The AOP chapter defines how patients are assessed on arrival, what must be screened, and how often reassessment happens — falls (AOP.02.00) lives in this chapter too.",
     standards: [
@@ -890,7 +900,7 @@ export const JCI_TOPICS: JciTopic[] = [
         back: "Screening for pain — and a full assessment when pain is present.",
       },
     ],
-    reference: `Standards: AOP.01.00–AOP.01.05, AOP.02.00 — ${JCI_SOURCE_LINE}.`,
+    reference: `Standards: AOP.01.00–AOP.01.05 (falls AOP.02.00 has its own topic) — ${JCI_SOURCE_LINE}.`,
   },
 ];
 
@@ -903,6 +913,8 @@ export interface SafetyMcq {
   question: string;
   options: string[];
   correctIndex: number;
+  /** Why the keyed answer is correct — shown after answering. */
+  explanation: string;
   reference: string;
 }
 
@@ -911,12 +923,14 @@ export const SAFETY_MCQ: SafetyMcq[] = [
     question: "How many identifiers are used to identify a patient before a medication, specimen or procedure?",
     options: ["One, if you know the patient well", "At least two", "Three or more are mandatory", "The bed number is enough"],
     correctIndex: 1,
+    explanation: "Two identifiers (e.g. full name plus date of birth or record number) are checked before medicines, specimens, blood and procedures.",
     reference: "IPSG.01.00 — Identify Patients Correctly",
   },
   {
     question: "Which of these must never be used as a patient identifier?",
     options: ["Full name", "Date of birth", "Medical record number", "Bed or room number"],
     correctIndex: 3,
+    explanation: "Bed/room numbers identify a location, not a person — patients move, so they must never be used as an identifier.",
     reference: "IPSG.01.00 — Identify Patients Correctly",
   },
   {
@@ -928,24 +942,28 @@ export const SAFETY_MCQ: SafetyMcq[] = [
       "Acts on it immediately, then documents",
     ],
     correctIndex: 1,
+    explanation: "Read-back is write it down, read it back exactly, prescriber confirms, then document — acting first defeats the check.",
     reference: "IPSG.02.00 / IPSG.02.01 — Improve Effective Communication",
   },
   {
     question: "IPSG.02.01 requires a standardized process for which activity?",
     options: ["Handover communication", "Reporting critical results", "Site marking", "Medication reconciliation"],
     correctIndex: 0,
+    explanation: "IPSG.02.01 is the standardised handover process; IPSG.02.00 covers critical-result reporting.",
     reference: "IPSG.02.01 — Improve Effective Communication",
   },
   {
     question: "Which standard covers the safe use of concentrated electrolytes?",
     options: ["IPSG.03.00", "IPSG.03.01", "IPSG.03.02", "MMU.03.00"],
     correctIndex: 2,
+    explanation: "IPSG.03.02 is concentrated electrolytes; .00 is high-alert and .01 is look-alike/sound-alike medicines.",
     reference: "IPSG.03.02 — Improve the Safety of Medications",
   },
   {
     question: "How often is the hospital's look-alike/sound-alike (LASA) medication list reviewed?",
     options: ["Every month", "At least annually", "Only after an error", "Every five years"],
     correctIndex: 1,
+    explanation: "JCI's public Summary of Changes describes at-least-annual LASA list review — a teaching summary; check the licensed manual/local policy for the exact requirement.",
     reference: "IPSG.03.01 — Improve the Safety of Medications",
   },
   {
@@ -957,6 +975,7 @@ export const SAFETY_MCQ: SafetyMcq[] = [
       "At the start of the shift",
     ],
     correctIndex: 1,
+    explanation: "The time-out is immediately before the procedure starts, with the whole team paused (IPSG.04.01).",
     reference: "IPSG.04.01 — Ensure Safe Surgery",
   },
   {
@@ -968,30 +987,35 @@ export const SAFETY_MCQ: SafetyMcq[] = [
       "A new nurse joins the team",
     ],
     correctIndex: 2,
+    explanation: "Separate procedures by different practitioners in the same episode each need their own time-out (public Summary of Changes).",
     reference: "IPSG.04.01 — Ensure Safe Surgery",
   },
   {
     question: "In the 8th edition, falls prevention sits under which standard?",
     options: ["IPSG.06.00", "AOP.02.00", "PCI.05.00", "COP.02.00"],
     correctIndex: 1,
+    explanation: "Falls moved out of the IPSG chapter in the 8th edition to AOP.02.00 in Assessment of Patients.",
     reference: "AOP.02.00 — Assessment of Patients",
   },
   {
     question: "Which MMU standard covers medication reconciliation?",
     options: ["MMU.04.01", "MMU.05.03", "MMU.06.00", "MMU.04.02"],
     correctIndex: 3,
+    explanation: "MMU.04.02 is medication reconciliation at transitions of care.",
     reference: "MMU.04.02 — Medication Management and Use",
   },
   {
     question: "Under IPSG.05.00, hand-hygiene data must be…",
     options: ["Collected and analysed", "Kept in the ward only", "Reported only after an outbreak", "Reviewed every five years"],
     correctIndex: 0,
+    explanation: "Hand-hygiene data is collected and analysed as part of the evidence-based programme (public Summary of Changes).",
     reference: "IPSG.05.00 — Reduce the Risk of Health Care–Associated Infections",
   },
   {
     question: "Which PCI standard covers cleaning, disinfection, sterilization and storage of equipment and devices?",
     options: ["PCI.05.00", "PCI.07.00", "PCI.03.00", "PCI.08.01"],
     correctIndex: 2,
+    explanation: "PCI.03.00 covers equipment/devices/supplies cleaning, disinfection, sterilization and storage.",
     reference: "PCI.03.00 — Prevention and Control of Infections",
   },
 ];
@@ -1131,7 +1155,7 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     id: "asc-overview",
     title: "Anesthesia and Surgical Care (ASC)",
     subtitle: "Sedation, anesthesia and surgical care",
-    codes: ["ASC.01.00", "ASC.02.00", "ASC.02.01", "ASC.03.00", "ASC.03.03", "ASC.04.00"],
+    codes: ["ASC.01.00", "ASC.02.00", "ASC.02.01", "ASC.02.03", "ASC.03.00", "ASC.03.03", "ASC.04.00"],
     intro:
       "The ASC chapter standardises sedation and anesthesia wherever they happen in the hospital, and ties surgical care to the preoperative assessment. IPSG.04 covers the time-out itself; ASC covers everything around it.",
     standards: [
@@ -1197,7 +1221,7 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     id: "pcc-overview",
     title: "Patient-Centered Care (PCC)",
     subtitle: "Rights, privacy, engagement, consent and education",
-    codes: ["PCC.01.00", "PCC.01.01", "PCC.01.02", "PCC.02.00", "PCC.03.00", "PCC.04.00"],
+    codes: ["PCC.01.00", "PCC.01.01", "PCC.01.02", "PCC.02.00", "PCC.03.00", "PCC.04.00", "PCC.04.01"],
     intro:
       "The PCC chapter is the patient's side of the standards: rights that are respected in practice, privacy and confidentiality, real engagement of patients and families in care, informed consent that is genuinely understood, and education matched to the patient's needs.",
     standards: [
@@ -1328,7 +1352,7 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     id: "fms-overview",
     title: "Facility Management and Safety (FMS)",
     subtitle: "A safe, secure, working physical environment",
-    codes: ["FMS.01.00", "FMS.02.00", "FMS.03.00", "FMS.06.00", "FMS.07.00", "FMS.08.01", "FMS.09.00"],
+    codes: ["FMS.01.00", "FMS.02.00", "FMS.03.00", "FMS.04.00", "FMS.06.00", "FMS.07.00", "FMS.08.01", "FMS.09.00"],
     intro:
       "The FMS chapter covers the building and everything in it that care depends on: safety and security, hazardous materials, fire safety, medical equipment, utilities such as power, water and medical gases, and the emergency plan when any of it fails.",
     standards: [
@@ -1468,7 +1492,7 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     id: "gld-overview",
     title: "Governance, Leadership, and Direction (GLD)",
     subtitle: "Mission, quality leadership and a culture of safety",
-    codes: ["GLD.01.00", "GLD.03.00", "GLD.04.00", "GLD.04.01", "GLD.07.00", "GLD.07.01"],
+    codes: ["GLD.01.00", "GLD.03.00", "GLD.04.00", "GLD.04.01", "GLD.05.02", "GLD.07.00", "GLD.07.01"],
     intro:
       "The GLD chapter sits above the clinical chapters: who governs the hospital, how leaders define its mission and services, how they lead quality and patient safety, and the ethical framework and safety culture everything else stands on.",
     standards: [
@@ -1539,6 +1563,26 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
   },
 ];
 
+/* Single source for JCI quotes: every screen (Patient Safety hub,
+ * tracer, print) must read standard text from here by code, never
+ * re-type it. `codes` on each topic equals its quoted standards. */
+export const ALL_JCI_TOPICS: JciTopic[] = [...JCI_TOPICS, ...JCI_CHAPTER_TOPICS];
+
+export const JCI_STANDARD_BY_CODE: Record<string, JciStandard> = Object.fromEntries(
+  ALL_JCI_TOPICS.flatMap((t) => t.standards.map((s) => [s.code, s])),
+);
+
+export function jciStandard(code: string): JciStandard {
+  const s = JCI_STANDARD_BY_CODE[code];
+  if (!s) throw new Error(`studyTopics: unknown JCI standard code "${code}"`);
+  return s;
+}
+
+/** Selected chapter coverage, stated honestly (audit F-23): 8 chapter
+ *  overviews are included; QPS, HCT, GHI, APR and HRP/MPE are not. */
+export const JCI_CHAPTER_COVERAGE_NOTE =
+  "Selected JCI chapter overviews (8 chapters) — QPS, HCT, GHI, APR and HRP/MPE are not covered in this app.";
+
 /* ================================================================== */
 /* Clinical topics — by system                                         */
 /*                                                                     */
@@ -1585,16 +1629,16 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
     system: "Respiratory",
     diagram: "vent",
     intro: [
-      "Safe ventilation is mostly about not injuring the lung you are supporting: the right tidal volume for the lung in front of you, enough PEEP to keep it open, and pressures kept under the limits the app's Ventilator & ABG module works to (PALICC 2023 · Harriet Lane 24e).",
+      "Safe ventilation is mostly about not injuring the lung you are supporting: the right tidal volume for the lung in front of you, enough PEEP to keep it open, and pressures kept under PALICC-2 limits. Harriet Lane 24e does not set Vt/plateau/driving-pressure/PARDS-severity targets, so those numbers are PALICC-2, not Harriet Lane.",
     ],
     keyPoints: [
-      "Tidal volume targets (mL/kg): normal lungs 6–8 · asthma 8–10 · mild–moderate PARDS 5–8 · severe PARDS 3–6.",
-      "Plateau pressure (Pplat): target < 28 cmH₂O (limit ≤ 30 cmH₂O). Driving pressure (Pplat − PEEP): target ≤ 15 cmH₂O.",
+      "Tidal volume targets (mL/kg, PALICC-2): generally 6–8, reduced below 6 if needed to respect plateau/driving-pressure limits, with caution below 4. There is no separate PALICC-2 asthma Vt of 8–10 or severe-PARDS Vt of 3–6 as a routine target — asthma strategy is rate/expiratory time (below), and PARDS Vt is titrated to pressures.",
+      "Plateau pressure (Pplat): keep ≤ 28 cmH₂O in PALICC-2 terms (some app screens show < 28 as the working target). Driving pressure (Pplat − PEEP): target ≤ 15 cmH₂O.",
       "PEEP: minimum 5 cmH₂O, titrated to FiO₂ using the ARDSNet low-PEEP/high-FiO₂ table in the ventilator module. Standard I:E is 1:2 in normal lungs.",
-      "Oxygenation targets: SpO₂ 92–98% in mild–moderate PARDS; SpO₂ 88–92% is acceptable in severe PARDS (permissive hypoxaemia). Avoid FiO₂ > 0.60 if achievable — optimise PEEP first.",
-      "Permissive hypercapnia: pH target ≥ 7.20 (7.15 acceptable in severe PARDS), PaCO₂ up to 50–70 mmHg tolerated if the pH is maintained. Contraindicated with raised ICP, pulmonary hypertension or cardiac dysfunction.",
+      "Oxygenation targets (PALICC-2): SpO₂ 92–97% in mild–moderate PARDS; SpO₂ 88–92% is acceptable in severe PARDS (permissive hypoxaemia). Avoid FiO₂ > 0.60 if achievable — optimise PEEP first.",
+      "Permissive hypercapnia (PALICC-2): keep pH ≥ 7.20 — 7.15 is below the PALICC-2 floor, not an accepted severe-PARDS target. PaCO₂ may be tolerated above normal only while that pH floor and the clinical picture allow. Avoid permissive hypercapnia with raised ICP, pulmonary hypertension or cardiac dysfunction.",
       "Age-based rate guide (Vent Starter card): neonate 40–60 · infant 30–40 · 1–5 yr 20–30 · 6–11 yr 18–24 · ≥12 yr 12–20 per minute — a starting guide, then adjusted to the blood gas.",
-      "PARDS severity by oxygenation: mild OI 4–8 (OSI 5–7.5) · moderate OI 8–16 (OSI 7.5–12.3) · severe OI ≥ 16 (OSI ≥ 12.3).",
+      "PARDS severity (PALICC-2, assessed at least 4 hours after diagnosis): mild/moderate vs severe — severe is OI ≥ 16 or OSI ≥ 12. The older three-tier mild/moderate/severe split with OSI ≥ 12.3 is not PALICC-2 wording.",
     ],
     carePoints: [
       "Dead space matters most in small children: the circuit and HME dead space is part of every breath — use the smallest suitable HME and re-check a blood gas after changing settings.",
@@ -1604,7 +1648,7 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
       "Daily extubation screen (from the module): underlying disease improving · FiO₂ ≤ 0.4–0.5 with SpO₂ in target · PEEP ≤ 5–8 cmH₂O · pH > 7.25 · adequate cough/gag, manageable secretions · awake with sedation lightened · haemodynamically stable · no procedure needing deep sedation today.",
     ],
     reference:
-      "Ventilator & ABG module (PALICC 2023 · Harriet Lane 24e) and Vent Starter card — both in this app.",
+      "PALICC-2 for Vt/pressure/oxygenation/severity targets; Vent Starter card in this app for the age rate guide. Harriet Lane 24e is silent on those ventilator targets.",
   },
   {
     id: "abg-interpretation",
@@ -1619,8 +1663,8 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
       "Normal arterial values used by the analyzer: pH 7.35–7.45 · pCO₂ 35–45 mmHg · HCO₃ 22–26 mmol/L (neonate HCO₃ baseline 20). Venous: pH 7.31–7.41 · pCO₂ 40–50 mmHg.",
       "Step 1 — pH: acidosis, alkalosis or normal. Step 2 — primary disorder: follow the pCO₂ for a respiratory cause, the HCO₃ for a metabolic cause.",
       "Step 3 — compensation. Metabolic acidosis: Winter's formula — expected pCO₂ = 1.5 × HCO₃ + 8 (±2). Respiratory acidosis: HCO₃ rises ~1 per 10 mmHg pCO₂ acutely, ~3.5 chronically. Respiratory alkalosis: HCO₃ falls ~2 per 10 mmHg acutely, ~4 chronically. A value outside the expected band means a second (mixed) disorder.",
-      "Step 4 — anion gap = Na − (Cl + HCO₃). High is > 14 in this app; correct for albumin by adding 2.5 for every 1 g/dL the albumin is below 4.0. Delta ratio then separates pure HAGMA (≈0.8–2.0) from combined high + normal gap acidosis (< 0.4) and HAGMA with metabolic alkalosis (> 2.0).",
-      "Step 5 — oxygenation (arterial samples): P/F ratio > 300 normal · 200–300 mild impairment · 100–200 moderate · < 100 severe.",
+      "Step 4 — anion gap = Na − (Cl + HCO₃). Correct for albumin by adding 2.5 for every 1 g/dL the albumin is below 4.0 (normal gap about 12 ± 2 in Harriet Lane terms; this app flags > 14). Delta ratio = (AG − 12) / (24 − HCO₃): < 0.4 predominantly normal-gap acidosis · 0.4–0.8 combined high-gap + normal-gap acidosis · 0.8–2.0 predominantly high-gap acidosis · > 2.0 added metabolic alkalosis or a raised baseline HCO₃. Harriet Lane instead teaches delta gap; either method must be applied consistently.",
+      "Step 5 — oxygenation (arterial samples): P/F ratio > 300 normal · 200–300 · 100–200 · < 100 are adult Berlin-style bands, shown for orientation only — in children, PARDS severity uses OI/OSI (PALICC-2), not P/F bands.",
       "Consistency check: the entered pH should match the Henderson–Hasselbalch expected pH within 0.05 — if not, suspect a transcription or lab error before treating the numbers.",
       "Lactate bands used by the analyzer: < 2 mmol/L normal · 2–4 elevated (sepsis / hypoperfusion check) · > 4 high — urgent review.",
     ],
@@ -1646,7 +1690,7 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
       "Verbal response (V): 5 — Alert / babbling / oriented words · 4 — Confused / less than usual words · 3 — Inappropriate words / cries to pain · 2 — Incomprehensible / moans to pain · 1 — None.",
       "Motor response (M): 6 — Obeys commands / normal spontaneous · 5 — Localises pain · 4 — Withdraws to pain · 3 — Abnormal flexion (decorticate) · 2 — Extension (decerebrate) · 1 — None.",
       "Total = E + V + M, from 3 to 15. Always score the BEST response.",
-      "Interpretation bands used in this app: ≥ 14 mild impairment · 9–13 moderate impairment · ≤ 8 severe impairment — consider intubation if GCS ≤ 8.",
+      "Conventional severity bands: 13–15 mild · 9–12 moderate · ≤ 8 severe. A GCS ≤ 8 should prompt urgent airway assessment, but intubation is a clinical decision (airway protection, oxygenation/ventilation, trajectory), not an automatic rule from the number alone.",
     ],
     carePoints: [
       "Record the components (E, V, M), not just the total — a falling motor score means something different from a falling verbal score, and the trend is the early-warning sign.",
@@ -1664,9 +1708,9 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
       "Status epilepticus is treated against the clock: each step of the app's pathway has a time window, and the drug changes as the minutes pass. The pathway below is the one in this app's Status Epilepticus tool (Neurocritical Care Society guideline · Harriet Lane 24e).",
     ],
     keyPoints: [
-      "Step 1 (0–5 min) — benzodiazepine: lorazepam 0.1 mg/kg IV (max 4 mg), or diazepam 0.3 mg/kg PR (max 10 mg). A benzodiazepine may be repeated once after 5 min if there is no response.",
-      "Step 2 (5–15 min) — second line: phenytoin 20 mg/kg IV (slow, with ECG monitoring), or phenobarbitone 20 mg/kg IV (at ≤ 30 mg/min), or levetiracetam 40–60 mg/kg IV.",
-      "Step 3 (> 15 min) — refractory: thiopental RSI and intubation, midazolam infusion titrated up, phenobarbitone if not already used — with ICU admission, EEG and a neurology consult.",
+      "Step 1 (0–5 min) — stabilise airway/breathing/circulation, check bedside glucose immediately and treat hypoglycaemia, and give a benzodiazepine: lorazepam 0.1 mg/kg IV (max 4 mg); midazolam 0.2 mg/kg IV/IM/intranasal or 0.5 mg/kg buccal (max 10 mg); or rectal diazepam by age — 0.5 mg/kg (2–5 years), 0.3 mg/kg (6–11 years), 0.2 mg/kg (≥12 years), max 20 mg. If there is no response, lorazepam may be repeated once after 5–10 min and rectal diazepam once after 5 min; midazolam is a single dose — do not repeat it.",
+      "Step 2 (5–15 min) — second line (one agent, full dose, with max caps): fosphenytoin 20 mg PE/kg IV (preferred where available; phenytoin 20 mg/kg IV slow with ECG/BP monitoring, max 1,500 mg), or levetiracetam 60 mg/kg IV (max 4,500 mg), or phenobarbitone 15–20 mg/kg IV (max 1,000 mg; rate no faster than 1 mg/kg/min and no more than 30 mg/min).",
+      "Step 3 (> 15 min) — refractory status: ICU + anaesthesia/neurology help, secure the airway as clinically indicated, continuous EEG, and a consultant-led anaesthetic infusion (midazolam, pentobarbital or propofol infusions are the Harriet Lane refractory options; thiopental RSI is not the listed default). Look for and treat the cause in parallel.",
     ],
     carePoints: [
       "Start the timer at seizure onset, not at arrival — the pathway step is chosen by elapsed time, and the app's pathway tool runs that timer for you.",
@@ -1687,17 +1731,17 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
       "Maintenance fluids and deficit correction are the two calculations behind most fluid orders. Both live in this app — the IV Fluids tool and the Electrolyte Correction section — and this topic is their rule set.",
     ],
     keyPoints: [
-      "Holliday-Segar daily maintenance: 100 mL/kg/day for the first 10 kg · 50 mL/kg/day for each kg from 11–20 kg · 20 mL/kg/day for each kg above 20 kg.",
+      "Holliday-Segar daily maintenance: 100 mL/kg/day for the first 10 kg · 50 mL/kg/day for each kg from 11–20 kg · 20 mL/kg/day for each kg above 20 kg. Caveats: it is not suitable as a stand-alone rule in the first 14 days of life, and total maintenance is usually capped around 120 mL/hr in larger children unless cardiac/hepatic/renal pathology or losses dictate otherwise — follow local protocol.",
       "The same rule by the hour (4-2-1): 4 mL/kg/hr for the first 10 kg · add 2 mL/kg/hr for each kg from 11–20 kg · add 1 mL/kg/hr for each kg above 20 kg.",
       "The formulary's maintenance-fluid entry names the preferred fluid: 0.9% NaCl + 5% dextrose ± KCl 20 mmol/L (per electrolytes). Above 60 kg the app shows Holliday-Segar in full and warns that many units cap total fluids in larger children — confirm with your unit protocol.",
       "Potassium deficit (mEq) = (target − actual) × 0.3 × weight (kg) — the factor 0.3 is the one this app's correction section uses.",
-      "Potassium infusion limits in the correction section: maximum 0.3 mEq/kg/hr peripherally and 0.5 mEq/kg/hr centrally; standard concentration 0.04 mmol/mL, or 0.08 mmol/mL for central lines or fluid-restricted patients; KCl stock is 2 mEq/mL.",
+      "Potassium infusion limits in this app's correction section (conservative app limits for routine correction — NOT the Harriet Lane severe-hypokalaemia maxima): maximum 0.3 mEq/kg/hr peripherally and 0.5 mEq/kg/hr centrally; standard concentration 0.04 mmol/mL, or 0.08 mmol/mL for central lines or fluid-restricted patients; KCl stock is 2 mEq/mL. Cross-reference: the drug calculator's severe-hypokalaemia regimen (Harriet Lane 24e p.1177) is 0.5-1 mEq/kg/dose as 0.5 mEq/kg/hr x 1-2 hr, max rate 1 mEq/kg/hr in critical situations with ECG monitoring over 0.5 mEq/kg/hr, peripheral concentration max 40 mEq/L and central 150-200 mEq/L — that monitored severe regimen sits above these conservative correction-section limits, so follow local policy and specialist direction for severe hypokalaemia rather than mixing the two rule sets.",
       "Before a potassium infusion, the correction section's checklist must be complete: renal function / urine output checked, ECG monitoring, and magnesium checked.",
       "Sodium deficit (mEq) = (target − actual) × 0.6 × weight (kg) — the factor 0.6 is the one this app's correction section uses.",
     ],
     carePoints: [
       "Maintenance is a starting prescription, not a set-and-forget rate — it is reviewed against intake, output, weight and electrolytes, and the app's Fluid Balance chart is where that review happens.",
-      "Never give potassium faster than the route allows: the peripheral limit exists because of vein and cardiac risk — if the calculated rate exceeds it, the answer is a central line and monitoring, not a faster peripheral infusion.",
+      "Never give potassium faster than the route allows: the correction section's conservative peripheral limit (0.3 mEq/kg/hr) exists because of vein and cardiac risk — if the calculated rate exceeds it, the answer is a central line and monitoring, not a faster peripheral infusion. The only faster route in this app is the separately labelled Harriet Lane severe-hypokalaemia regimen in the drug calculator, with its own ECG/concentration limits.",
       "Correct the magnesium as well: the pre-infusion checklist includes it because potassium is hard to correct while magnesium is low.",
     ],
     reference:
@@ -1705,23 +1749,23 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
   },
   {
     id: "aki-kdigo",
-    title: "Acute Kidney Injury — the KDIGO Approach in This App",
+    title: "Acute Kidney Injury — KDIGO Staging & Urine Output",
     subtitle: "Renal & Fluids — creatinine, urine output, nephrotoxins",
     system: "Renal & Fluids",
     diagram: "aki",
     intro: [
-      "This app does not carry a drug-style AKI protocol; it carries the KDIGO approach at the points where decisions are made — in Lab Scan interpretation, in the Fluid Balance chart, and on drug pages. This topic gathers exactly those points, and says plainly what the app does not carry.",
+      "AKI is staged with KDIGO criteria — change from baseline creatinine plus urine output — at the points where decisions are made: Lab Scan interpretation, the Fluid Balance chart, and drug pages. This topic gathers those points with the staging thresholds.",
     ],
     keyPoints: [
       "Lab Scan's own interpretation line for a raised creatinine: stage any AKI with KDIGO criteria — change from baseline creatinine plus urine output — and review nephrotoxic drugs and perfusion.",
-      "Urine output below 1 mL/kg/hr is flagged as the oliguria range (KDIGO) in the app's Fluid Balance chart, computed live from the charted entries and the child's weight.",
+      "Oliguria thresholds are age-dependent: below 1 mL/kg/hr in infants and below 0.5 mL/kg/hr in children/adolescents, sustained for at least 6 hours (Harriet Lane 24e). The KDIGO urine-output criterion itself is < 0.5 mL/kg/hr for 6 hours. This app's Fluid Balance chart flags < 1 mL/kg/hr as an early warning — that is an app warning level (the infant threshold), not the KDIGO criterion for every age.",
       "Proteinuria is classified the KDIGO way in Lab Scan: spot urine protein/creatinine < 0.2 mg/mg is normal over 2 years of age (< 0.5 at 6–24 months) and > 2 mg/mg is nephrotic-range; 24-hour protein is BSA-based in children (normal < 4 mg/m²/hr, nephrotic-range > 40 mg/m²/hr).",
       "Drug pages flag renal risk in two honest levels: drugs with a renal dose-adjustment table in the app say so, and well-known renally-cleared drugs without a table carry a caution to check the monograph or pharmacy — the app never invents a renal dose.",
     ],
     carePoints: [
       "Chart intake and output strictly: the oliguria flag is only as good as the chart — the Fluid Balance tool computes mL/kg/hr live so a falling trend is seen during the shift, not after it.",
       "When creatinine rises, work the app's own three checks: What is the change from baseline? What is the urine output doing? Which nephrotoxic drugs is this child on, and how is perfusion?",
-      "Gap, stated openly: the full KDIGO creatinine/urine-output staging table is not reproduced in this app. Stage the child with your unit's KDIGO reference, and use this topic for the app's thresholds and checks.",
+      "KDIGO staging in brief (children; neonatal modified KDIGO differs — use a neonatal reference for newborns): Stage 1 — creatinine 1.5–1.9× baseline or urine < 0.5 mL/kg/hr for 6–12 h. Stage 2 — creatinine 2.0–2.9× baseline or urine < 0.5 for ≥ 12 h. Stage 3 — creatinine ≥ 3× baseline (or ≥ 4 mg/dL, or dialysis) or urine < 0.3 for ≥ 24 h or anuria ≥ 12 h. Always stage against the child's own baseline, not a population normal.",
     ],
     reference:
       "Lab Scan interpretation, Fluid Balance chart and renal flags in this app · KDIGO as cited in those tools · Harriet Lane 24e.",
@@ -1729,21 +1773,21 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
   {
     id: "sepsis-phoenix",
     title: "Sepsis — Recognition & the First Hour",
-    subtitle: "Sepsis — Phoenix score and the bundle this app starts",
+    subtitle: "Sepsis — Phoenix definition and SSC treatment timing",
     system: "Sepsis",
     diagram: "sepsis",
     intro: [
-      "Sepsis care in this app is built around the Phoenix Sepsis Score 2024: a score that names sepsis objectively, and a first-hour bundle that starts the moment the score says so.",
+      "Sepsis care in this app uses the Phoenix Sepsis Score 2024 to define sepsis objectively once infection is suspected, alongside Surviving Sepsis Campaign timing for treatment. Phoenix is a definition/stratification score, not an early screening trigger — do not wait for a score before treating a child you suspect is septic.",
     ],
     keyPoints: [
       "The Phoenix score has four domains: respiratory (max 3), cardiovascular (max 6), coagulation (max 2) and neurological (max 2) — the neurological domain is driven by the GCS and whether both pupils are fixed.",
-      "A total score of ≥ 2 meets the Phoenix sepsis criteria. Cardiovascular dysfunction on top of that means septic shock should be considered.",
-      "The bundle this app starts at that point: blood cultures, empiric antibiotics within 1 hour, IV access, and fluid resuscitation assessment.",
-      "Lactate supports the picture (ABG Analyzer bands): < 2 mmol/L normal · 2–4 elevated — raised, sepsis/hypoperfusion check · > 4 high — urgent review.",
+      "Phoenix sepsis = suspected or confirmed infection PLUS a total score of ≥ 2 (a score ≥ 2 without infection is not Phoenix sepsis). Septic shock = Phoenix sepsis PLUS a cardiovascular domain score of ≥ 1.",
+      "Treatment timing (Surviving Sepsis Campaign, children): blood cultures and empiric antibiotics within 1 hour of recognition for septic shock; within 3 hours after evaluation for sepsis-associated organ dysfunction without shock. IV access and fluid resuscitation assessment run in parallel — there is no blanket 1-hour antibiotic rule for every Phoenix-positive child.",
+      "Lactate supports the picture, but the ABG Analyzer bands (< 2 normal · 2–4 elevated · > 4 high) are app bands, not Phoenix thresholds — in the Phoenix cardiovascular domain, lactate only scores from ≥ 5 mmol/L.",
     ],
     carePoints: [
       "Score early and re-score: the Phoenix tool in this app takes under a minute, and a rising score is itself an escalation trigger.",
-      "The antibiotic clock starts at recognition — cultures first if they do not delay the dose, but the 1-hour target is for the antibiotics, as the bundle states.",
+      "The antibiotic clock starts at recognition: within 1 hour for septic shock, within 3 hours after evaluation for sepsis-associated organ dysfunction without shock — cultures first only if they do not delay the dose.",
       "Fluid is an assessment, not an automatic volume: the bundle says fluid resuscitation assessment — reassess perfusion after each step rather than running a fixed total.",
     ],
     reference:
@@ -1762,8 +1806,8 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
       "Neonates: no fixed range — bilirubin is plotted against age in hours. AAP 2022 (infants ≥ 35 weeks): phototherapy and exchange-transfusion thresholds are hour-specific curves set by gestational age.",
       "Thresholds are lowered by neurotoxicity risk factors: albumin < 3.0 g/dL, isoimmune haemolytic disease, G6PD deficiency or other haemolysis, sepsis, and clinical instability in the last 24 hours.",
       "The Bhutani nomogram zones predict later significant hyperbilirubinaemia: above the 95th percentile is the high-risk zone.",
-      "A total serum bilirubin ≥ 25 mg/dL is an emergency.",
-      "Direct bilirubin > 1 mg/dL or > 20% of the total is cholestasis — that baby needs a workup, not just phototherapy.",
+      "Escalation is judged by proximity to the exchange-transfusion threshold for that baby (gestation, age in hours, risk factors) — a level within about 2 mg/dL of the exchange threshold, or signs of acute bilirubin encephalopathy, is an emergency. There is no universal 25 mg/dL emergency number: a lower value can be an emergency in a preterm or high-risk baby.",
+      "Direct (conjugated) bilirubin is abnormal above 1.0 mg/dL when total bilirubin is ≤ 5 mg/dL, or above 20% of the total when total is > 5 mg/dL (AAP/NASPGHAN) — that baby needs a cholestasis workup, not just phototherapy. (Harriet Lane's older > 2 mg/dL wording is less sensitive; modern guidance governs here.)",
     ],
     carePoints: [
       "Always read a neonatal bilirubin with three companions: the age in hours, the gestational age, and the risk-factor list — the same number is routine in one baby and an emergency in another.",
@@ -1779,12 +1823,12 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
     system: "Neonatal",
     diagram: "rds",
     intro: [
-      "This topic is deliberately narrow: it teaches the surfactant therapy this app's formulary actually carries for neonatal RDS (prophylaxis and rescue in the ventilated preterm infant), with the doses, handling and monitoring from that entry — and it flags, rather than fills, what the app does not cover.",
+      "This topic teaches surfactant therapy for neonatal RDS — CPAP stabilisation with early selective rescue, doses, handling and monitoring — and flags what it does not cover.",
     ],
     keyPoints: [
       "Beractant (Survanta): 100 mg/kg intratracheally (4 mL/kg of the 25 mg/mL preparation). Divide the dose into 4 aliquots and position the neonate in different positions. May repeat every 6 hours, up to 4 doses.",
-      "Poractant (Curosurf): 100 mg/kg intratracheally (1.25 mL/kg of the 80 mg/mL preparation), given as a faster bolus instillation; 200 mg/kg initial dose in severe RDS. May repeat 100 mg/kg at 6 and 12 hours.",
-      "Prophylaxis: for infants < 27 weeks, give within 30 minutes of birth.",
+      "Poractant (Curosurf): initial dose 200 mg/kg intratracheally (2.5 mL/kg of the 80 mg/mL preparation); repeat 100 mg/kg (1.25 mL/kg) every 12 hours if needed, maximum 2 further doses (maximum total 5 mL/kg). Some formularies allow 6–12-hourly repeats — the maximum number of doses still applies; follow the product label / local protocol.",
+      "Routine prophylaxis for every baby under 27 weeks is outdated practice: stabilise on CPAP and give early selective rescue surfactant when oxygen need rises (commonly FiO₂ > 0.30 on CPAP ≥ 6 cmH₂O), by LISA/MIST where feasible. Prophylactic/very early dosing is a context decision (e.g. an intubated baby with severe RDS), not a blanket rule.",
       "Before any dose: the endotracheal tube must be confirmed in the correct position. During instillation, SpO₂ may drop transiently — monitor closely.",
       "After the dose: check SpO₂, chest X-ray and ABG within 1–2 hours — and reduce FiO₂ and ventilator settings promptly as oxygenation improves, because the improvement can be fast.",
     ],
@@ -1810,22 +1854,25 @@ export interface CategorisedMcq extends SafetyMcq {
 export const TOPIC_MCQ: CategorisedMcq[] = [
   {
     question: "In severe PARDS, which SpO₂ range is acceptable (permissive hypoxaemia)?",
-    options: ["92–98%", "88–92%", "95–100%", "80–85%"],
+    options: ["92–97%", "88–92%", "95–100%", "80–85%"],
     correctIndex: 1,
-    reference: "Ventilator Basics — PALICC 2023, as cited in the Ventilator & ABG module",
+    explanation: "PALICC-2: 92–97% for mild–moderate PARDS and 88–92% acceptable in severe PARDS (permissive hypoxaemia).",
+    reference: "Ventilator Basics — PALICC-2",
     category: "Respiratory",
   },
   {
     question: "What is the driving pressure target in lung-protective ventilation?",
     options: ["≤ 10 cmH₂O", "≤ 15 cmH₂O", "≤ 20 cmH₂O", "≤ 25 cmH₂O"],
     correctIndex: 1,
-    reference: "Ventilator Basics — PALICC 2023, as cited in the Ventilator & ABG module",
+    explanation: "Driving pressure (plateau − PEEP) target is ≤ 15 cmH₂O, with plateau ≤ 28 cmH₂O (PALICC-2).",
+    reference: "Ventilator Basics — PALICC-2",
     category: "Respiratory",
   },
   {
     question: "By Winter's formula, the expected pCO₂ in metabolic acidosis is…",
     options: ["1.5 × HCO₃ + 8 (±2)", "HCO₃ + 15", "40 − HCO₃", "1.5 × HCO₃ − 8"],
     correctIndex: 0,
+    explanation: "Winter's formula: expected pCO₂ = 1.5 × HCO₃ + 8 (±2) in metabolic acidosis; outside that band means a second disorder.",
     reference: "ABG Interpretation — ABG Analyzer in this app",
     category: "Respiratory",
   },
@@ -1833,6 +1880,7 @@ export const TOPIC_MCQ: CategorisedMcq[] = [
     question: "The anion gap is calculated as…",
     options: ["Na + Cl + HCO₃", "Na − (Cl + HCO₃)", "(Na + K) − Cl", "Cl − (Na + HCO₃)"],
     correctIndex: 1,
+    explanation: "Anion gap = Na − (Cl + HCO₃), corrected upward for low albumin.",
     reference: "ABG Interpretation — ABG Analyzer in this app",
     category: "Respiratory",
   },
@@ -1840,6 +1888,7 @@ export const TOPIC_MCQ: CategorisedMcq[] = [
     question: "A GCS of 8 or less is interpreted in this app as…",
     options: ["Mild impairment", "Moderate impairment", "Severe impairment — consider intubation", "Normal for age"],
     correctIndex: 2,
+    explanation: "≤ 8 is the severe band (13–15 mild, 9–12 moderate); intubation is a clinical airway decision, not automatic from the score.",
     reference: "GCS — Pediatric GCS tool in this app",
     category: "Neuro",
   },
@@ -1847,6 +1896,7 @@ export const TOPIC_MCQ: CategorisedMcq[] = [
     question: "The best possible GCS total is…",
     options: ["10", "12", "15", "20"],
     correctIndex: 2,
+    explanation: "E4 + V5 + M6 = 15 is the maximum; the minimum is 3.",
     reference: "GCS — Pediatric GCS tool in this app",
     category: "Neuro",
   },
@@ -1854,6 +1904,7 @@ export const TOPIC_MCQ: CategorisedMcq[] = [
     question: "The first-line (0–5 min) treatment in the status epilepticus pathway is…",
     options: ["Phenytoin 20 mg/kg IV", "Lorazepam 0.1 mg/kg IV", "Levetiracetam 40–60 mg/kg IV", "Thiopental RSI"],
     correctIndex: 1,
+    explanation: "Benzodiazepine first in 0–5 min (with glucose check); second-line agents follow at 5–15 min.",
     reference: "Status Epilepticus Pathway in this app — Neurocritical Care Society · Harriet Lane 24e",
     category: "Neuro",
   },
@@ -1861,6 +1912,7 @@ export const TOPIC_MCQ: CategorisedMcq[] = [
     question: "Step 2 of the status epilepticus pathway runs in which time window?",
     options: ["0–5 min", "5–15 min", "15–30 min", "After 1 hour"],
     correctIndex: 1,
+    explanation: "Step 2 (second-line) runs at 5–15 min in the Harriet Lane/AES timed pathway.",
     reference: "Status Epilepticus Pathway in this app — Neurocritical Care Society · Harriet Lane 24e",
     category: "Neuro",
   },
@@ -1868,6 +1920,7 @@ export const TOPIC_MCQ: CategorisedMcq[] = [
     question: "By the 4-2-1 rule, the hourly maintenance rate for the first 10 kg is…",
     options: ["1 mL/kg/hr", "2 mL/kg/hr", "4 mL/kg/hr", "10 mL/kg/hr"],
     correctIndex: 2,
+    explanation: "4-2-1: 4 mL/kg/hr for the first 10 kg, then 2, then 1 (with neonatal/total-cap caveats).",
     reference: "Fluids & Electrolytes — IV Fluids tool in this app",
     category: "Renal & Fluids",
   },
@@ -1880,14 +1933,16 @@ export const TOPIC_MCQ: CategorisedMcq[] = [
       "actual × 0.3 × weight",
     ],
     correctIndex: 0,
+    explanation: "This app's potassium deficit factor is 0.3 × weight; 0.6 is the sodium factor.",
     reference: "Fluids & Electrolytes — Electrolyte Correction section in this app",
     category: "Renal & Fluids",
   },
   {
-    question: "Urine output below which value is flagged as the oliguria range in this app's Fluid Balance chart?",
-    options: ["< 0.5 mL/kg/hr", "< 1 mL/kg/hr", "< 2 mL/kg/hr", "< 0.1 mL/kg/hr"],
-    correctIndex: 1,
-    reference: "AKI — Fluid Balance chart in this app (KDIGO)",
+    question: "What is the KDIGO urine-output criterion for AKI (children)?",
+    options: ["< 0.5 mL/kg/hr for 6 hours", "< 1 mL/kg/hr for 1 hour", "< 2 mL/kg/hr for 6 hours", "< 0.1 mL/kg/hr for 24 hours"],
+    correctIndex: 0,
+    explanation: "KDIGO urine criterion is < 0.5 mL/kg/hr for 6 h. The app's < 1 flag is an early warning (infant oliguria threshold), not KDIGO for all ages.",
+    reference: "AKI — KDIGO criteria (app Fluid Balance < 1 flag is an early warning, the infant threshold)",
     category: "Renal & Fluids",
   },
   {
@@ -1899,34 +1954,39 @@ export const TOPIC_MCQ: CategorisedMcq[] = [
       "The PEWS score",
     ],
     correctIndex: 0,
+    explanation: "AKI is staged by change from baseline creatinine plus urine output (KDIGO), not by a single value alone.",
     reference: "AKI — Lab Scan interpretation in this app (KDIGO)",
     category: "Renal & Fluids",
   },
   {
-    question: "A Phoenix Sepsis Score of what total meets the sepsis criteria?",
+    question: "Phoenix sepsis is defined as suspected/confirmed infection plus a total score of…",
     options: ["≥ 1", "≥ 2", "≥ 4", "≥ 6"],
     correctIndex: 1,
+    explanation: "Phoenix sepsis needs suspected/confirmed infection plus score ≥ 2; shock adds cardiovascular score ≥ 1.",
     reference: "Sepsis — Phoenix Sepsis Score tool (JAMA 2024)",
     category: "Sepsis",
   },
   {
-    question: "In the sepsis bundle this app starts, empiric antibiotics should be given within…",
-    options: ["15 minutes", "1 hour", "4 hours", "The same shift"],
+    question: "A child has septic shock (Phoenix sepsis + cardiovascular score ≥ 1). Empiric antibiotics should be given within…",
+    options: ["15 minutes", "1 hour of recognition", "4 hours", "The same shift"],
     correctIndex: 1,
-    reference: "Sepsis — Phoenix Sepsis Score tool in this app",
+    explanation: "Septic shock: antibiotics within 1 h. Sepsis-associated organ dysfunction without shock: within 3 h after evaluation (SSC children).",
+    reference: "Sepsis — Surviving Sepsis Campaign (children): shock ≤ 1 h; organ dysfunction without shock ≤ 3 h after evaluation",
     category: "Sepsis",
   },
   {
-    question: "A total serum bilirubin of what level is an emergency in a neonate?",
-    options: ["≥ 10 mg/dL", "≥ 15 mg/dL", "≥ 25 mg/dL", "≥ 40 mg/dL"],
+    question: "When is neonatal hyperbilirubinaemia an escalation emergency?",
+    options: ["Only above 25 mg/dL in every baby", "Only above 40 mg/dL", "When within about 2 mg/dL of that baby's exchange threshold, or with encephalopathy signs", "Never — phototherapy always suffices"],
     correctIndex: 2,
+    explanation: "Escalation depends on proximity (≈2 mg/dL) to that baby's exchange threshold and encephalopathy signs — no universal 25 mg/dL number.",
     reference: "Neonatal Jaundice — AAP 2022, as cited in Lab Scan",
     category: "Neonatal",
   },
   {
     question: "Direct bilirubin suggesting cholestasis is…",
-    options: ["> 0.5 mg/dL", "> 1 mg/dL or > 20% of the total", "> 5 mg/dL", "Any detectable direct fraction"],
+    options: ["> 0.5 mg/dL in all cases", "> 1 mg/dL if total ≤ 5 mg/dL, or > 20% of total if total > 5 mg/dL", "> 5 mg/dL", "Any detectable direct fraction"],
     correctIndex: 1,
+    explanation: "Direct bilirubin > 1 mg/dL (total ≤ 5) or > 20% of total (total > 5) is cholestasis until proven otherwise.",
     reference: "Neonatal Jaundice — Lab Scan LFT panel in this app",
     category: "Neonatal",
   },
@@ -1934,6 +1994,7 @@ export const TOPIC_MCQ: CategorisedMcq[] = [
     question: "The beractant (Survanta) dose for neonatal RDS is…",
     options: ["25 mg/kg orally", "100 mg/kg intratracheally (4 mL/kg)", "200 mg/kg IV", "4 mg/kg intratracheally"],
     correctIndex: 1,
+    explanation: "Beractant 100 mg/kg intratracheally (4 mL/kg), in aliquots with position changes; may repeat 6-hourly to 4 doses.",
     reference: "Neonatal RDS — Surfactant formulary entry in this app",
     category: "Neonatal",
   },
@@ -1946,7 +2007,19 @@ export const TOPIC_MCQ: CategorisedMcq[] = [
       "Repeat the dose immediately",
     ],
     correctIndex: 1,
+    explanation: "Surfactant can improve oxygenation fast — leaving FiO₂/pressures unchanged risks hyperoxia and air leak; wean promptly.",
     reference: "Neonatal RDS — Surfactant formulary entry in this app",
     category: "Neonatal",
   },
 ];
+
+/* Truthful topic counts (audit F-17): 44 topics total, of which only
+ * those with a diagram field are illustrated (lesions all carry a
+ * diagram/schematic; most JCI topics and one clinical topic do not).
+ * Never describe all 44 as illustrated. */
+export const TOTAL_STUDY_TOPICS =
+  STUDY_TOPICS.length + ALL_JCI_TOPICS.length + CLINICAL_TOPICS.length;
+export const ILLUSTRATED_STUDY_TOPICS =
+  STUDY_TOPICS.length +
+  ALL_JCI_TOPICS.filter((t) => t.diagram).length +
+  CLINICAL_TOPICS.filter((t) => t.diagram).length;

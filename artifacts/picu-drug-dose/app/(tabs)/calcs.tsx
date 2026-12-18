@@ -20,9 +20,11 @@ import Colors from "@/constants/colors";
 import { StarButton } from "@/components/StarButton";
 import { useFavorites } from "@/context/FavoritesContext";
 import { useTheme } from "@/context/ThemeContext";
-import { useWeight } from "@/context/WeightContext";
+import { useWeight, useSyncedWeightText, usePatientChangeReset } from "@/context/WeightContext";
+import { deepLinkPrefillAllowed } from "@/lib/syncBackup";
 import { useDrawer } from "@/context/DrawerContext";
 import { ProfessionalFooter } from "@/components/ProfessionalFooter";
+import { abgImpossibleCombos, cappedBolusMl, enteredImplausibleWarning, inPlausibleRange, isPlausibleWeightKg, strictNumber } from "@/lib/plausibility";
 
 const C = Colors.light;
 
@@ -137,7 +139,10 @@ function interpretABG(
   pao2: number = NaN, fio2: number = NaN, lactate: number = NaN, albumin: number = NaN,
   ageBand: "neonate" | "child" = "child"
 ) {
-  if (!pH || !pco2 || !hco3) return null;
+  // Plausibility (reaudit-loop4-2 M5 sweep): pH 74 / pCO2 4000 /
+  // HCO3 240 are decimal slips, not interpretations. Optional values
+  // outside plausible ranges are ignored below, never computed with.
+  if (!inPlausibleRange(pH, 6.5, 7.9) || !inPlausibleRange(pco2, 5, 200) || !inPlausibleRange(hco3, 2, 60)) return null;
   const base = {
     arterial: { phMin: 7.35, phMax: 7.45, pco2Min: 35, pco2Max: 45, pco2Normal: 40 },
     venous: { phMin: 7.31, phMax: 7.41, pco2Min: 40, pco2Max: 50, pco2Normal: 45 },
@@ -178,16 +183,28 @@ function interpretABG(
   }
 
   // ── Anion gap — calculated whenever Na, Cl and HCO₃ are present ──────────
-  if (na > 0 && cl > 0) {
-    ag = Math.round(na - (cl + hco3));
-    if (albumin > 0) agCorrected = +(ag + 2.5 * (4.0 - albumin)).toFixed(1);
+  if (inPlausibleRange(na, 80, 200) && inPlausibleRange(cl, 50, 160)) {
+    ag = +(na - (cl + hco3)).toFixed(1); // classify unrounded: 9.6 is low, never rounded to 10 (m4)
+    if (inPlausibleRange(albumin, 0.5, 6)) agCorrected = +(ag + 2.5 * (4.0 - albumin)).toFixed(1);
     const agEff = agCorrected !== null ? agCorrected : ag;
     agHigh = agEff > 14;
-    agLabel = agHigh ? `High Anion Gap (HAGMA) = ${agEff}` : `Normal Anion Gap (NAGMA) = ${agEff}`;
+    // A negative/low gap is not "Normal" (normal ~12): label it low
+    // so -4 never reads as a reassuring NAGMA (W1 family).
+    // Low gap is not "Normal (NAGMA)" (M5): NAGMA names a metabolic
+    // acidosis; AG 2 with normal pH/HCO3 is a low gap to re-check
+    // (albumin, paraprotein, lab/entry slip), not a reassuring label.
+    const metabolicAcidosis = hco3 < hco3Min;
+    // HL normal AG 10-14 (loop8-2 M6): 8-9.9 is BELOW usual, never
+    // "within usual range" / "Normal (NAGMA)" green.
+    agLabel = agHigh ? `High Anion Gap (HAGMA) = ${agEff}`
+      : agEff < 10 ? `Low / below-usual anion gap = ${agEff} (HL normal 10–14) — re-check albumin/Na⁺/Cl⁻/HCO₃ entries (hypoalbuminaemia, paraprotein or lab slip); not a normal-gap acidosis label`
+      : metabolicAcidosis ? `Normal Anion Gap (NAGMA) = ${agEff}`
+      : `Anion gap = ${agEff} (within usual range; no metabolic acidosis to classify)`;
     if (agCorrected !== null) agLabel += " (albumin-corrected)";
+    if (agEff < 10 && color === "#16A34A") color = "#D97706"; // below-usual gap never green-normal (M6)
     // ── Delta ratio (only when AG is high) ──
     if (agHigh) {
-      const denom = 24 - hco3;
+      const denom = hco3Base - hco3; // neonate base 20, child 24 (M6)
       if (denom > 0) {
         deltaRatio = +((agEff - 12) / denom).toFixed(2);
         deltaLabel = deltaRatio < 0.4 ? "HAGMA + NAGMA together (combined high + normal gap acidosis)"
@@ -201,9 +218,9 @@ function interpretABG(
   }
 
   // ── Oxygenation (PaO₂ / FiO₂) ────────────────────────────────────────────
-  if (pao2 > 0 && fio2 > 0) {
+  if (inPlausibleRange(pao2, 10, 700) && inPlausibleRange(fio2, 21, 100)) {
     pfRatio = Math.round(pao2 / (fio2 / 100));
-    pfLabel = pfRatio > 300 ? "Normal oxygenation" : pfRatio >= 200 ? "Mild impairment" : pfRatio >= 100 ? "Moderate impairment" : "Severe impairment";
+    pfLabel = (pfRatio > 300 ? "Normal oxygenation" : pfRatio >= 200 ? "Mild impairment" : pfRatio >= 100 ? "Moderate impairment" : "Severe impairment") + " (P/F bands assume PEEP/ARDS context — interpret with mean airway pressure, e.g. OI/OSI in PARDS)";
     if (source === "arterial") {
       const PAO2 = (fio2 / 100) * (760 - 47) - pco2 / 0.8;
       aaGradient = +(PAO2 - pao2).toFixed(1);
@@ -216,7 +233,7 @@ function interpretABG(
   }
 
   // ── Lactate ──────────────────────────────────────────────────────────────
-  if (lactate > 0) {
+  if (inPlausibleRange(lactate, 0.1, 40)) {
     lactateValue = lactate;
     if (lactate < 2) { lactateLabel = "Normal"; lactateColor = "#16A34A"; }
     else if (lactate <= 4) { lactateLabel = "Elevated — raised, sepsis/hypoperfusion check"; lactateColor = "#D97706"; }
@@ -262,7 +279,9 @@ function interpretABG(
     } else {
       primary = "Metabolic Acidosis";
       compensation = wintersComp();
-      if (wt > 0 && bd > 0) bicarbDose = +(0.3 * wt * bd).toFixed(1);
+      // Bicarbonate number ONLY behind its own indication gate (pH < 7.15);
+      // above that, guidance text only — never a computed dose.
+      if (isPlausibleWeightKg(wt) && inPlausibleRange(bd, 0.1, 40) && pH < 7.15) bicarbDose = +(0.3 * wt * bd).toFixed(1);
       kWarning = "Serum K\u207a drops as acidosis corrects. Monitor for hypokalemia.";
       color = "#E53E3E";
     }
@@ -312,10 +331,33 @@ function interpretABG(
     }
   }
 
+  // Mutually impossible combinations (reaudit-loop5-2 W2): AG -104
+  // labelled "Normal Anion Gap" and P/F 3333 / A-a -600 labelled
+  // "Normal oxygenation" inside a green box. Contradiction overrides
+  // every Normal label and the green colour — never measured-normal.
+  // BOTH gaps tested (reaudit-loop6-2 W1): corrected -9 / 43.8 used
+  // to bypass because only the raw gap was passed here.
+  const contradictions = abgImpossibleCombos({ ag, agCorrected, pfRatio, aaGradient });
+  if (contradictions.length > 0) {
+    color = "#DC2626";
+    if (primary === "Normal acid-base status")
+      primary = "Contradictory values — re-check entries, do NOT interpret as normal";
+    if ((ag !== null && (ag < -5 || ag > 40)) || (agCorrected !== null && (agCorrected < -5 || agCorrected > 40)))
+      agLabel = `IMPOSSIBLE anion gap = ${agCorrected !== null ? agCorrected + " (albumin-corrected; raw " + ag + ")" : ag} — Na⁺/Cl⁻/HCO₃/albumin contradict each other, re-check entries`;
+    if (pfRatio !== null && pfRatio > 700)
+      pfLabel = "IMPOSSIBLE P/F — PaO₂/FiO₂ entries contradict each other, re-check both";
+    mixed = [mixed, ...contradictions].filter(Boolean).join(" ");
+  } else if (hhWarning && primary === "Normal acid-base status") {
+    // Henderson-Hasselbalch-inconsistent values in normal bands are
+    // still impossible together — amber, never green Normal.
+    color = "#D97706";
+    primary = "Values inconsistent (Henderson–Hasselbalch) — not normal, re-check entries";
+  }
+
   if (pH < 7.20 || pH > 7.60) critical = "CRITICAL: Severe Acid-Base Derangement. Immediate intervention required.";
 
   const hypoxia = pco2 > 50 ? "Hypercapnia present" : pco2 < b.pco2Min ? "Hypocapnia present" : "pCO\u2082 normal";
-  return { acidBase, primary, compensation, color, hypoxia, ag, agCorrected, agLabel, agHigh, deltaRatio, deltaLabel, mixed, bicarbDose, kWarning, critical, hhWarning, pfRatio, pfLabel, aaGradient, pao2Note, lactateValue, lactateLabel, lactateColor };
+  return { acidBase, primary, compensation, color, hypoxia, ag, agCorrected, agLabel, agHigh, deltaRatio, deltaLabel, mixed, bicarbDose, kWarning, critical, hhWarning, contradictions, pfRatio, pfLabel, aaGradient, pao2Note, lactateValue, lactateLabel, lactateColor };
 }
 
 // ─── Status Epilepticus timer ──────────────────────────────────────────────────
@@ -349,7 +391,7 @@ function fmtTime(s: number) {
 export default function CalcsScreen() {
   const insets = useSafeAreaInsets();
   const { isDark, toggleDark } = useTheme();
-  const { weight: ctxWeight } = useWeight();
+  const { weight: ctxWeight, weightConfirmed: ctxWeightConfirmed, age: ctxAge, ageConfirmed: ctxAgeConfirmed, identityEpoch: ctxIdentityEpoch } = useWeight();
   const { openDrawer } = useDrawer();
   const { isFav, toggleFav } = useFavorites();
   const topPadding = insets.top;
@@ -376,23 +418,39 @@ export default function CalcsScreen() {
   const textMuted = isDark ? "#83ACA1" : "#8A9BB0";
 
   // ── 1. Electrolyte state ──────────────────────────────────────────────────
-  const [eWt, setEWt] = useState(ctxWeight > 0 ? ctxWeight.toString() : "");
+  const [eWt, setEWt] = useState(ctxWeightConfirmed ? ctxWeight.toString() : "");
+  useSyncedWeightText(setEWt); // follow patient changes; clear on unconfirm (M1)
   const [eIon, setEIon] = useState<"K" | "Na">("K");
   const [actualK, setActualK] = useState("");
   const [targetK, setTargetK] = useState("4.0");
   const [actualNa, setActualNa] = useState("");
   const [targetNa, setTargetNa] = useState("135");
-  const eWtN = parseFloat(eWt) || 0;
-  const kDeficit = eIon === "K" ? +((parseFloat(targetK) - parseFloat(actualK)) * 0.3 * eWtN).toFixed(2) : 0;
-  const naDeficit = eIon === "Na" ? +((parseFloat(targetNa) - parseFloat(actualNa)) * 0.6 * eWtN).toFixed(1) : 0;
+  const eWtN = strictNumber(eWt) || 0;
+  // Plausibility (reaudit-loop4-2 M5): target K typed 10 gave a
+  // 240 mEq deficit + 6000 mL recipe. Weight 0.5-150 kg, actual K
+  // 1-8, target K 2.5-5.5 mEq/L — outside, nothing is calculated.
+  const eWtPlausible = isPlausibleWeightKg(eWtN);
+  const actualKN = strictNumber(actualK), targetKN = strictNumber(targetK);
+  const kInputsPlausible = eWtPlausible && inPlausibleRange(actualKN, 1, 8) && inPlausibleRange(targetKN, 2.5, 5.5);
+  const kDeficit = eIon === "K" && kInputsPlausible ? +((targetKN - actualKN) * 0.3 * eWtN).toFixed(2) : 0;
+  const naActualN = strictNumber(actualNa) || 0;
+  const naTargetRaw = strictNumber(targetNa) || 0;
+  // HL24e correction limits enforced in code: hyponatraemia rise
+  // <=8 mEq/L/24 hr (chronic 4-6); hypernatraemia fall <=10-12/24 hr.
+  const naTargetCapped = naActualN > 0 && naTargetRaw > naActualN ? Math.min(naTargetRaw, naActualN + 8) : naTargetRaw;
+  const naInputsPlausible = eWtPlausible && inPlausibleRange(naActualN, 80, 200) && inPlausibleRange(naTargetRaw, 100, 160);
+  const naDeficit = eIon === "Na" && naInputsPlausible && naTargetCapped > naActualN ? +((naTargetCapped - naActualN) * 0.6 * eWtN).toFixed(1) : 0;
+  const freeWaterDeficitL = naActualN > 145 && inPlausibleRange(naActualN, 80, 200) && eWtPlausible ? +(0.6 * eWtN * (naActualN / 140 - 1)).toFixed(2) : 0;
   const kMaxPeriph = +(eWtN * 0.3).toFixed(1);
   const kMaxCentral = +(eWtN * 0.5).toFixed(1);
   // KCl recipe + pre-infusion checklist (ported from the Tools electrolytes screen)
   const [kCentral, setKCentral] = useState(false);
   const [kRestrict, setKRestrict] = useState(false);
-  const [kChecklist, setKChecklist] = useState({ renal: false, ecg: false, mg: false });
-  const kChecklistDone = kChecklist.renal && kChecklist.ecg && kChecklist.mg;
-  const kConc = (kCentral || kRestrict) ? 0.08 : 0.04;
+  const [kChecklist, setKChecklist] = useState({ renal: false, ecg: false, mg: false, urine: false });
+  const kChecklistDone = kChecklist.renal && kChecklist.ecg && kChecklist.mg && kChecklist.urine;
+  // Peripheral concentration can NEVER exceed 40 mEq/L (HL24e) — fluid
+  // restriction alone does not authorise 80 mEq/L peripherally.
+  const kConc = kCentral ? 0.08 : 0.04;
   const kKClML = kDeficit > 0 ? Math.round((kDeficit / 2) * 10) / 10 : 0;
   const kTotalVol = kKClML > 0 ? Math.round(kDeficit / kConc) : 0;
   const kNSML = Math.max(0, kTotalVol - kKClML);
@@ -409,40 +467,72 @@ export default function CalcsScreen() {
   useEffect(() => {
     if (!kParam && !naParam && !ionParam && !wtParam) return;
     if (appliedPrefillRef.current === prefillKey) return;
+    const k = strictNumber(kParam ?? "");
+    const na = strictNumber(naParam ?? "");
+    const wt = strictNumber(wtParam ?? "");
+    // Deep-link labs seed ONLY for the exact confirmed patient at
+    // FIRST evaluation, bound to that identity epoch (loop10-2 W5):
+    // wt mismatch/absent/unconfirmed rejects the WHOLE prefill
+    // forever — it never retries into a later same-weight child
+    // typed after the link opened. Exact weight is not identity.
+    // Consumed either way (loop11-2 m2: dead bound-epoch ref
+    // removed; consumption is the guard). Re-opening the identical
+    // link does not re-seed — deliberate: a re-arm on focus/re-open
+    // could retry into a later same-weight child.
     appliedPrefillRef.current = prefillKey;
-    const k = parseFloat(kParam ?? "");
-    const na = parseFloat(naParam ?? "");
-    const wt = parseFloat(wtParam ?? "");
-    if (Number.isFinite(wt) && wt >= 0.5 && wt <= 250) setEWt(String(wt));
+    if (!deepLinkPrefillAllowed(wt, ctxWeight, ctxWeightConfirmed)) return;
+    setEWt(String(wt));
     if (Number.isFinite(k) && k >= 0.5 && k <= 12) setActualK(String(k));
     if (Number.isFinite(na) && na >= 80 && na <= 200) setActualNa(String(na));
     if (ionParam === "K" || ionParam === "Na") setEIon(ionParam);
     else if (Number.isFinite(k)) setEIon("K");
     else if (Number.isFinite(na)) setEIon("Na");
-  }, [prefillKey, kParam, naParam, ionParam, wtParam]);
+  }, [prefillKey, kParam, naParam, ionParam, wtParam, ctxWeight, ctxWeightConfirmed, ctxIdentityEpoch]);
 
   // ── 2. ABG state ──────────────────────────────────────────────────────────
   const [abgPH, setAbgPH] = useState("");
   const [abgPCO2, setAbgPCO2] = useState("");
   const [abgHCO3, setAbgHCO3] = useState("");
-  const [abgSource, setAbgSource] = useState<"arterial" | "venous" | "capillary">("arterial");
+  const [abgSource, setAbgSource] = useState<"arterial" | "venous" | "capillary" | null>(null); // null-start (m2): never assume arterial
   const [abgNa, setAbgNa] = useState("");
   const [abgCl, setAbgCl] = useState("");
   const [abgBD, setAbgBD] = useState("");
-  const [abgWt, setAbgWt] = useState(ctxWeight > 0 ? ctxWeight.toString() : "");
+  const [abgWt, setAbgWt] = useState(ctxWeightConfirmed ? ctxWeight.toString() : "");
+  useSyncedWeightText(setAbgWt); // follow patient changes; clear on unconfirm (M1)
   const [abgPaO2, setAbgPaO2] = useState("");
   const [abgFiO2, setAbgFiO2] = useState("");
   const [abgLactate, setAbgLactate] = useState("");
   const [abgAlbumin, setAbgAlbumin] = useState("");
-  const [abgAgeBand, setAbgAgeBand] = useState<"neonate" | "child">("child");
+  const [abgAgeBand, setAbgAgeBand] = useState<"neonate" | "child" | null>(null); // never silently assume child (age-default census)
   const [abgCopied, setAbgCopied] = useState(false);
-  const abgResult = interpretABG(parseFloat(abgPH), parseFloat(abgPCO2), parseFloat(abgHCO3), abgSource, parseFloat(abgNa), parseFloat(abgCl), parseFloat(abgBD), parseFloat(abgWt), parseFloat(abgPaO2), parseFloat(abgFiO2), parseFloat(abgLactate), parseFloat(abgAlbumin), abgAgeBand);
+  // FiO2 fraction guard (reaudit-loop5-2 M6, same as OSI): 0.21 means
+  // 21% — convert and SAY so, never silently drop the P/F.
+  const abgFiO2Raw = strictNumber(abgFiO2);
+  const abgFiO2IsFraction = abgFiO2Raw > 0 && abgFiO2Raw <= 1;
+  const abgFiO2Pct = abgFiO2IsFraction ? abgFiO2Raw * 100 : abgFiO2Raw;
+  const abgResult = abgAgeBand === null || abgSource === null ? null : interpretABG(strictNumber(abgPH), strictNumber(abgPCO2), strictNumber(abgHCO3), abgSource, strictNumber(abgNa), strictNumber(abgCl), strictNumber(abgBD), strictNumber(abgWt), strictNumber(abgPaO2), abgFiO2Pct, strictNumber(abgLactate), strictNumber(abgAlbumin), abgAgeBand);
+  // Entered-but-implausible warnings (M6): optional/core values typed
+  // outside plausible ranges used to vanish silently (albumin 40 g/L,
+  // lactate 0, negative base deficit, pH 74 -> result disappeared).
+  const abgEnteredWarnings = [
+    enteredImplausibleWarning("pH", abgPH, 6.5, 7.9),
+    enteredImplausibleWarning("pCO₂", abgPCO2, 5, 200, " mmHg"),
+    enteredImplausibleWarning("HCO₃", abgHCO3, 2, 60, " mEq/L"),
+    enteredImplausibleWarning("Na⁺", abgNa, 80, 200, " mEq/L"),
+    enteredImplausibleWarning("Cl⁻", abgCl, 50, 160, " mEq/L"),
+    enteredImplausibleWarning("Base deficit", abgBD, 0, 40, " mEq/L — enter as a positive deficit"),
+    enteredImplausibleWarning("Weight", abgWt, 0.5, 150, " kg"),
+    enteredImplausibleWarning("PaO₂", abgPaO2, 10, 700, " mmHg"),
+    abgFiO2.trim() !== "" && !abgFiO2IsFraction ? enteredImplausibleWarning("FiO₂", abgFiO2, 21, 100, "% (or fraction 0.21–1.0)") : null,
+    enteredImplausibleWarning("Lactate", abgLactate, 0.1, 40, " mmol/L"),
+    enteredImplausibleWarning("Albumin", abgAlbumin, 0.5, 6, " g/dL — 40 is g/L, divide by 10"),
+  ].filter((w): w is string => w !== null);
 
   const buildAbgSummary = () => {
     if (!abgResult) return "";
     const lines: string[] = [];
     lines.push("PeadsCal — ABG Result");
-    lines.push(`Source: ${abgSource[0].toUpperCase() + abgSource.slice(1)} · Age band: ${abgAgeBand === "neonate" ? "Neonate" : "Infant–Child"}`);
+    lines.push(`Source: ${abgSource ? abgSource[0].toUpperCase() + abgSource.slice(1) : "not selected"} · Age band: ${abgAgeBand === "neonate" ? "Neonate" : "Infant–Child"}`);
     const vals: string[] = [`pH ${abgPH}`, `pCO₂ ${abgPCO2} mmHg`, `HCO₃ ${abgHCO3} mEq/L`];
     if (abgPaO2) vals.push(`PaO₂ ${abgPaO2} mmHg`);
     if (abgFiO2) vals.push(`FiO₂ ${abgFiO2}%`);
@@ -462,7 +552,10 @@ export default function CalcsScreen() {
     if (abgResult.pfRatio !== null) lines.push(`P/F ratio: ${abgResult.pfRatio} (${abgResult.pfLabel})`);
     if (abgResult.aaGradient !== null) lines.push(`A–a gradient: ${abgResult.aaGradient} mmHg`);
     if (abgResult.lactateValue !== null) lines.push(`Lactate: ${abgResult.lactateValue} mmol/L — ${abgResult.lactateLabel}`);
-    if (abgResult.bicarbDose !== null) lines.push(`Bicarbonate: consider ${abgResult.bicarbDose} mEq slow IV`);
+    if (abgResult.bicarbDose !== null && isPlausibleWeightKg(strictNumber(abgWt))) lines.push(`Bicarbonate (pH<7.15, at ${abgWt} kg): ${abgResult.bicarbDose} mEq slow IV, ≤0.5 mEq/mL, ≤1 mEq/kg/hr, adequate ventilation required`);
+    if (abgFiO2IsFraction) lines.push(`FiO₂ entered as fraction ${abgFiO2} = ${abgFiO2Pct}%`);
+    for (const w of abgEnteredWarnings) lines.push(`⚠ ${w}`);
+    for (const c of abgResult.contradictions) lines.push(`⚠ CONTRADICTION: ${c}`);
     if (abgResult.hhWarning) lines.push(`⚠ ${abgResult.hhWarning}`);
     if (abgResult.critical) lines.push(`⚠ ${abgResult.critical}`);
     lines.push("Verify against the prescription before administration.");
@@ -489,12 +582,17 @@ export default function CalcsScreen() {
   };
 
   // ── 3. Osmotherapy state ──────────────────────────────────────────────────
-  const [osmoWt, setOsmoWt] = useState(ctxWeight > 0 ? ctxWeight.toString() : "");
+  const [osmoWt, setOsmoWt] = useState(ctxWeightConfirmed ? ctxWeight.toString() : "");
+  useSyncedWeightText(setOsmoWt); // follow patient changes; clear on unconfirm (M1)
   const [mDose, setMDose] = useState("0.75");
-  const [saline3Dose, setSaline3Dose] = useState("3");
-  const osmoWtN = parseFloat(osmoWt) || 0;
-  const mDoseN = Math.min(Math.max(parseFloat(mDose) || 0.75, 0.5), 1.0);
-  const salineN = Math.min(Math.max(parseFloat(saline3Dose) || 3, 2), 5);
+  const [saline3Dose, setSaline3Dose] = useState("5");
+  const osmoWtN = strictNumber(osmoWt) || 0;
+  const osmoWtPlausible = isPlausibleWeightKg(osmoWtN); // 1000 kg -> mannitol 750 g blocked (M5)
+  const mDoseEntered = strictNumber(mDose);
+  const mDoseN = Math.min(Math.max(mDoseEntered || 0.75, 0.5), 1.0);
+  const salineEntered = strictNumber(saline3Dose);
+  // HL24e: 3% saline 5-10 mL/kg for acute deterioration/herniation.
+  const salineN = Math.min(Math.max(salineEntered || 5, 2), 10);
   const mannitolGrams = +(mDoseN * osmoWtN).toFixed(1);
   const mannitolVol20 = +(mannitolGrams / 0.2).toFixed(0);
   const mannitolVol25 = +(mannitolGrams / 0.25).toFixed(0);
@@ -504,68 +602,157 @@ export default function CalcsScreen() {
   // ── 4. Airway & Lines state ───────────────────────────────────────────────
   const [airAge, setAirAge] = useState("");
   const [airBW, setAirBW] = useState("");
-  const airAgeN = parseFloat(airAge) || 0;
-  const airBWN = parseFloat(airBW) || 0;
-  const uncuffed = airAgeN > 0 ? +(airAgeN / 4 + 4).toFixed(1) : null;
-  const cuffed = airAgeN > 0 ? +(airAgeN / 4 + 3.5).toFixed(1) : null;
-  const ettDepth = airAgeN > 0 ? +(airAgeN / 2 + 12).toFixed(1) : null;
-  const blade = airAgeN < 1 ? "0 (Straight)" : airAgeN < 3 ? "1 (Straight)" : airAgeN < 8 ? "2 (Straight)" : "3 (Curved)";
-  const uacLow = airBWN > 0 ? +(airBWN + 9).toFixed(1) : null;
-  const uacHigh = airBWN > 0 ? +(3 * airBWN + 9).toFixed(1) : null;
-  const uvc = airBWN > 0 ? +(airBWN / 2 + 2.5).toFixed(1) : null;
+  const airAgeN = strictNumber(airAge) || 0;
+  const airBWN = strictNumber(airBW) || 0;
+  // HL24e: ETT age formula 2-10 yr only, 0.5 mm sizes, depth = size x 3.
+  const roundHalf = (n: number) => Math.round(n * 2) / 2;
+  const ettInRange = airAgeN >= 2 && airAgeN <= 10;
+  const uncuffed = ettInRange ? roundHalf(airAgeN / 4 + 4) : null;
+  const cuffed = ettInRange ? roundHalf(airAgeN / 4 + 3.5) : null;
+  const ettDepth = cuffed !== null ? +(cuffed * 3).toFixed(1) : null;
+  const blade = !(airAgeN >= 0 && airAgeN <= 18) || airAge.trim() === "" ? "—" : airAgeN < 1 / 12 ? "Miller 00–0" : airAgeN <= 3 ? "Miller 1" : airAgeN <= 8 ? "Mac 2" : "Mac 3";
+  // Birthweight gate (M5: 100 kg -> UAC 309 cm). Neonatal 0.3-6 kg.
+  const airBWPlausible = inPlausibleRange(airBWN, 0.3, 6);
+  const uacLow = airBWPlausible ? +(airBWN + 9).toFixed(1) : null;
+  const uacHigh = airBWPlausible ? +(3 * airBWN + 9).toFixed(1) : null;
+  // HL24e UVC length = 0.5 x UAC (high) length + 1.
+  const uvc = airBWPlausible ? +(0.5 * (3 * airBWN + 9) + 1).toFixed(1) : null;
 
   // ── 6. Transfusion state ──────────────────────────────────────────────────
-  const [tranWt, setTranWt] = useState(ctxWeight > 0 ? ctxWeight.toString() : "");
+  const [tranWt, setTranWt] = useState(ctxWeightConfirmed ? ctxWeight.toString() : "");
+  useSyncedWeightText(setTranWt); // follow patient changes; clear on unconfirm (M1)
   const [tranHct, setTranHct] = useState("");
-  const [tranTargetHct, setTranTargetHct] = useState("35");
-  const tranWtN = parseFloat(tranWt) || 0;
+  const [tranTargetHct, setTranTargetHct] = useState(""); // target is a clinical decision — never prefilled
+  const tranWtN = strictNumber(tranWt) || 0;
+  const tranWtPlausible = isPlausibleWeightKg(tranWtN); // 1000 kg -> PRBC 10 L blocked (M5)
   const prbcSimple = +(tranWtN * 10).toFixed(0);
-  const prbcFormula = tranHct && tranTargetHct
-    ? +((parseFloat(tranTargetHct) - parseFloat(tranHct)) * tranWtN * 3).toFixed(0) : null;
-  const ffpVol = +(tranWtN * 10).toFixed(0);
-  const plateletsUnits = Math.ceil(tranWtN / 5);
-  const cryoVol = +(tranWtN * 5).toFixed(0);
+  // HL24e Table 14.15: volume = EBV x (desired - actual Hct) / unit Hct
+  // (unit Hct 55-70%). EBV assumed 80 mL/kg (infant/child) — stated on
+  // screen. The old delta-Hct x kg x 3 formula (~2x overdose) is removed.
+  const actualHctN = strictNumber(tranHct);
+  const targetHctN = strictNumber(tranTargetHct);
+  // Plausibility: actual Hct 1% or target 90% must not compute a huge
+  // volume without a warning — the formula simply does not run.
+  const hctPlausible = Number.isFinite(actualHctN) && Number.isFinite(targetHctN)
+    && actualHctN >= 5 && actualHctN <= 70 && targetHctN >= 10 && targetHctN <= 60;
+  const hctEntered = tranHct.trim() !== "" || tranTargetHct.trim() !== "";
+  const hctDelta = hctPlausible ? targetHctN - actualHctN : 0;
+  const prbcFormula = hctPlausible && hctDelta > 0 && tranWtPlausible
+    ? Math.round((80 * tranWtN * hctDelta) / 60) : null;
+  const prbcFormulaRange = prbcFormula !== null
+    ? `${Math.round((80 * tranWtN * hctDelta) / 70)}–${Math.round((80 * tranWtN * hctDelta) / 55)} mL (unit Hct 70–55%)` : null;
+  const prbcFormulaPerKg = prbcFormula !== null && tranWtN > 0 ? prbcFormula / tranWtN : null;
+  const ffpVol = Math.round(tranWtN * 15);
+  // HL platelets: <=30 kg 5-10 mL/kg or 1 equivalent unit (~50 mL) per
+  // 5-10 kg; >30 kg 1 apheresis unit (~300 mL).
+  const plateletsText = tranWtN <= 30
+    ? `${Math.round(tranWtN * 5)}–${Math.round(tranWtN * 10)} mL (5–10 mL/kg) ≈ ${Math.max(1, Math.ceil(tranWtN / 10))}–${Math.max(1, Math.ceil(tranWtN / 5))} equivalent units`
+    : "1 apheresis unit (~300 mL)";
+  // HL cryoprecipitate by units: <5 kg 1 unit; 5-50 kg 1 unit/5-10 kg; >50 kg 1-2 pools.
+  const cryoText = tranWtN < 5 ? "1 unit" : tranWtN <= 50
+    ? `${Math.max(1, Math.ceil(tranWtN / 10))}–${Math.max(1, Math.ceil(tranWtN / 5))} units (1 unit/5–10 kg)`
+    : "1–2 pools";
 
   // ── 7. Status Epilepticus state ───────────────────────────────────────────
-  const [seWt, setSeWt] = useState(ctxWeight > 0 ? ctxWeight.toString() : "");
+  const [seWt, setSeWt] = useState(ctxWeightConfirmed ? ctxWeight.toString() : "");
+  useSyncedWeightText(setSeWt); // follow patient changes; clear on unconfirm (M1)
+  const [seAge, setSeAge] = useState("");
   const { elapsed, running, start, pause, reset } = useSeizureTimer();
-  const seWtN = Math.min(parseFloat(seWt) || 0, 40);
-  const lorzDose = +(0.1 * seWtN).toFixed(2);
-  const lorzMax = 4;
-  const phenytoinDose = +(20 * seWtN).toFixed(0);
-  const phenytoinRate = +(1 * seWtN).toFixed(0);
-  const thiopentalMin = +(3 * seWtN).toFixed(0);
-  const thiopentalMax = +(5 * seWtN).toFixed(0);
-  const phenobarb = +(20 * seWtN).toFixed(0);
-  const midazInf = +(seWtN * 0.06).toFixed(2);
+  // BLOCKING weight gate (reaudit-loop5-2 M1): absurd weight used to
+  // warn and compute — midazolam infusion start mg/hr was uncapped at
+  // 1000 kg. Outside 0.5-150 kg no SE dose line is calculated (the
+  // timer still runs). Per-dose caps still apply inside the gate.
+  const seWtRaw = strictNumber(seWt) || 0;
+  const seWtPlausible = isPlausibleWeightKg(seWtRaw);
+  const seWtN = seWtPlausible ? seWtRaw : 0;
+  const seWtOutOfRange = seWt.trim() !== "" && !seWtPlausible;
+  const seAgeN = strictNumber(seAge) || 0;
+  // HL rectal diazepam age bands: 2-5 yr 0.5, 6-11 yr 0.3, >=12 yr 0.2 mg/kg, max 20 mg.
+  // Age must be plausible (0-18): age 100 used to fall into the >=12 band.
+  const diazPrPerKg = !(seAgeN >= 0 && seAgeN <= 18) ? null : seAgeN >= 12 ? 0.2 : seAgeN >= 6 ? 0.3 : seAgeN >= 2 ? 0.5 : null;
+  const diazPrDose = diazPrPerKg !== null ? Math.min(+(diazPrPerKg * seWtN).toFixed(2), 20) : null;
+  const lorzDose = Math.min(+(0.1 * seWtN).toFixed(2), 4);
+  const phenytoinDose = Math.min(+(20 * seWtN).toFixed(0), 1500);
+  const phenytoinRate = Math.min(+(1 * seWtN).toFixed(0), 50);
+  const fosRate = Math.min(+(2 * seWtN).toFixed(0), 150);
+  const phenobarbLow = Math.min(+(15 * seWtN).toFixed(0), 1000);
+  const phenobarb = Math.min(+(20 * seWtN).toFixed(0), 1000);
+  const midazLoad = Math.min(+(0.2 * seWtN).toFixed(2), 10);
   const seStep = elapsed < 300 ? 0 : elapsed < 900 ? 1 : 2;
 
   // ── 8. Cardiac / Tet Spells state ─────────────────────────────────────────
-  const [cardWt, setCardWt] = useState(ctxWeight > 0 ? ctxWeight.toString() : "");
+  const [cardWt, setCardWt] = useState(ctxWeightConfirmed ? ctxWeight.toString() : "");
+  useSyncedWeightText(setCardWt); // follow patient changes; clear on unconfirm (M1)
   const [pge1Dose, setPge1Dose] = useState("0.01");
-  const cardWtN = parseFloat(cardWt) || 0;
-  const pge1Conc = +(500 / 50).toFixed(0);
-  const pge1DoseN = parseFloat(pge1Dose) || 0.01;
-  const pge1Rate = cardWtN > 0 ? +((pge1DoseN * cardWtN * 60) / pge1Conc).toFixed(2) : null;
-  const morphineTet = +(0.1 * cardWtN).toFixed(2);
-  const propranololTet = +(0.015 * cardWtN).toFixed(2);
-  const phenylephrineTet = +(0.02 * cardWtN).toFixed(2);
+  const [pge1ConcChoice, setPge1ConcChoice] = useState<1 | 10>(1);
+  const cardWtN = strictNumber(cardWt) || 0;
+  const cardWtPlausible = isPlausibleWeightKg(cardWtN);
+  // Default = UNIT syringe 20 mcg/20 mL = 1 mcg/mL. 10 mcg/mL selectable
+  // only explicitly — a rate for the wrong syringe is a 10x error.
+  const pge1Conc = pge1ConcChoice;
+  const pge1DoseEntered = strictNumber(pge1Dose);
+  const pge1DoseValid = Number.isFinite(pge1DoseEntered) && pge1DoseEntered >= 0.005 && pge1DoseEntered <= 0.4;
+  const pge1DoseN = pge1DoseValid ? pge1DoseEntered : 0;
+  const pge1Rate = cardWtPlausible && pge1DoseValid ? +((pge1DoseN * cardWtN * 60) / pge1Conc).toFixed(2) : null;
+  // Formulary caps (HL): morphine IV bolus adult max 5 mg; ketamine
+  // 1-2 mg/kg max 200 mg/dose — uncapped at 100 kg before (M5).
+  const morphineTet = Math.min(+(0.1 * cardWtN).toFixed(2), 5);
+  const propranololTetLow = Math.min(+(0.15 * cardWtN).toFixed(2), 1);
+  const propranololTetHigh = Math.min(+(0.25 * cardWtN).toFixed(2), 1);
+  const phenylephrineTetLowMcg = Math.min(Math.round(5 * cardWtN), 200);
+  const phenylephrineTetHighMcg = Math.min(Math.round(20 * cardWtN), 200);
+  const ketamineTetLow = Math.min(+(1 * cardWtN).toFixed(1), 200);
+  const ketamineTetHigh = Math.min(+(2 * cardWtN).toFixed(1), 200);
 
   // ── 9. GIR & TPN — removed in v14: the GIR tool is the single home (hub: Calculators & Protocols) ──
 
   // ── 10. Burns state ───────────────────────────────────────────────────────
-  const [burnWt, setBurnWt] = useState(ctxWeight > 0 ? ctxWeight.toString() : "");
+  const [burnWt, setBurnWt] = useState(ctxWeightConfirmed ? ctxWeight.toString() : "");
+  useSyncedWeightText(setBurnWt); // follow patient changes; clear on unconfirm (M1)
   const [burnBsa, setBurnBsa] = useState("");
-  const [burnAge, setBurnAge] = useState<"child" | "infant">("child");
-  const burnWtN = parseFloat(burnWt) || 0;
-  const burnBsaN = parseFloat(burnBsa) || 0;
-  const parkland24 = burnWtN > 0 && burnBsaN > 0 ? +(4 * burnWtN * burnBsaN).toFixed(0) : 0;
+  const [burnAge, setBurnAge] = useState<"child" | "infant" | null>(null); // never silently assume child (age-default census)
+  const burnWtN = strictNumber(burnWt) || 0;
+  const burnWtPlausible = isPlausibleWeightKg(burnWtN); // 1000 kg x 100% -> 400 L blocked (M5)
+  const burnBsaRaw = strictNumber(burnBsa) || 0;
+  // %TBSA entered as a fraction (0.5 for 50%) must not compute 40 mL:
+  // <=1% is blocked with an explicit percent-vs-fraction warning.
+  const burnBsaFractionTrap = burnBsaRaw > 0 && burnBsaRaw <= 1;
+  const burnBsaValid = burnBsaRaw > 1 && burnBsaRaw <= 100;
+  const burnBsaN = burnBsaValid ? burnBsaRaw : 0;
+  const parkland24 = burnWtPlausible && burnBsaN > 0 ? +(4 * burnWtN * burnBsaN).toFixed(0) : 0;
   const parklandFirst8Rate = parkland24 > 0 ? Math.round(parkland24 * 0.5 / 8) : 0;
   const parklandNext16Rate = parkland24 > 0 ? Math.round(parkland24 * 0.5 / 16) : 0;
   const maintBurn = burnWtN <= 10 ? burnWtN * 100
     : burnWtN <= 20 ? 1000 + (burnWtN - 10) * 50
     : 1500 + (burnWtN - 20) * 20;
   const totalBurn24 = parkland24 + Math.round(maintBurn);
+
+  // Patient-change reset (loop8-2 M1/M5): local age/assessment state
+  // and prefilled labs belong to the previous patient — clear them
+  // (age fields re-seed from the NEW confirmed age, bands re-derive,
+  // ABG source un-selects) instead of compositing weight-new+age-old.
+  usePatientChangeReset(() => {
+    // Census-wide reset (M1): EVERY patient-bound local field, not a
+    // field list — electrolytes+checklist, full ABG, osmotherapy,
+    // airway, transfusion, SE (+timer), cardiac/PGE1, burns.
+    const ageTxt = ctxAgeConfirmed ? String(ctxAge) : "";
+    setEIon("K"); setActualK(""); setTargetK("4.0"); setActualNa(""); setTargetNa("135");
+    setKCentral(false); setKRestrict(false);
+    setKChecklist({ renal: false, ecg: false, mg: false, urine: false });
+    setAbgPH(""); setAbgPCO2(""); setAbgHCO3(""); setAbgSource(null);
+    setAbgNa(""); setAbgCl(""); setAbgBD(""); setAbgPaO2(""); setAbgFiO2("");
+    setAbgLactate(""); setAbgAlbumin(""); setAbgCopied(false);
+    setAbgAgeBand(ctxAgeConfirmed ? (ctxAge < 1 / 12 ? "neonate" : "child") : null);
+    setMDose("0.75"); setSaline3Dose("5");
+    setAirAge(ageTxt); setAirBW("");
+    setTranHct(""); setTranTargetHct("");
+    setSeAge(ageTxt); reset(); // seizure timer belongs to previous patient
+    setPge1Dose("0.01"); setPge1ConcChoice(1);
+    setBurnBsa("");
+    setBurnAge(ctxAgeConfirmed ? (ctxAge < 1 ? "infant" : "child") : null);
+    // appliedPrefillRef deliberately NOT cleared (M2): a stale link
+    // never re-applies its labs to the next patient.
+  });
 
   // ─── render helpers ───────────────────────────────────────────────────────
   // (Body is hoisted to module level above — see the note there.)
@@ -585,7 +772,7 @@ export default function CalcsScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[sh.headerTitle, { color: textPrimary }]}>PeadsCal</Text>
             <Text style={[sh.headerSub, { color: textMuted }]}>
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 548 drugs
+              Pediatric Clinical Guide • Harriet Lane 24e · PALS 2025
             </Text>
           </View>
           <TouchableOpacity onPress={toggleDark}
@@ -604,20 +791,24 @@ export default function CalcsScreen() {
             open={openSection === "elec"} onToggle={() => toggle("elec")} isDark={isDark} />
           {openSection === "elec" && (
             <Body isDark={isDark}>
-              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e · Nelson 22e</Text>
+              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e</Text>
               <View style={sh.chipRow}>
                 <Chip label="K⁺ Potassium" selected={eIon === "K"} color="#0D9488" onPress={() => setEIon("K")} />
                 <Chip label="Na⁺ Sodium" selected={eIon === "Na"} color="#1E3A8A" onPress={() => setEIon("Na")} />
               </View>
               <InputField label="Weight (kg)" value={eWt} onChange={setEWt} placeholder="e.g. 15" isDark={isDark} />
+              {eWt.trim() !== "" && !eWtPlausible && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Weight outside 0.5–150 kg — re-check the entry; no correction is calculated.</Text>}
+              {eIon === "K" && (actualK.trim() !== "" || targetK.trim() !== "") && eWtPlausible && !kInputsPlausible && actualK.trim() !== "" && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ K⁺ values implausible (actual 1–8, target 2.5–5.5 mEq/L) — re-check; no deficit/recipe is calculated.</Text>}
+              {eIon === "Na" && actualNa.trim() !== "" && eWtPlausible && !naInputsPlausible && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Na⁺ values implausible (actual 80–200, target 100–160 mEq/L) — re-check; no deficit is calculated.</Text>}
 
               {eIon === "K" ? (
                 <>
                   <InputField label="Actual K⁺ (mEq/L)" value={actualK} onChange={setActualK} placeholder="e.g. 2.8" isDark={isDark} />
-                  <InputField label="Target K⁺ (mEq/L)" value={targetK} onChange={setTargetK} placeholder="4.0" isDark={isDark} />
+                  <InputField label="Target K⁺ (mEq/L) — default 4.0, edit if needed" value={targetK} onChange={setTargetK} placeholder="4.0" isDark={isDark} />
                   {kDeficit > 0 && eWtN > 0 && (
                     <ResultBox color="#0D9488">
-                      <ResultRow label="K⁺ Deficit" value={`${kDeficit} mEq`} color="#0D9488" large />
+                      <ResultRow label="K⁺ deficit ESTIMATE (formula, not a prescription)" value={`${kDeficit} mEq`} color="#0D9488" large />
+                      <Text style={[sh.refText, { color: textMuted }]}>Serum-K deficit formulas are rough estimates. HL24e: mild/moderate replacement 1–2 mEq/kg/day, max 60 mEq/day; IV generally ≤1 mEq/kg over 1 hr with ECG monitoring. {kDeficit > 60 ? "⚠ This estimate exceeds 60 mEq — split, recheck levels, consultant decision. " : ""}Recheck K⁺ after each aliquot.</Text>
                       <ResultRow label="Max peripheral rate" value={`${kMaxPeriph} mEq/hr`} color="#0D9488" />
                       <ResultRow label="Max central rate" value={`${kMaxCentral} mEq/hr`} color="#0D9488" />
                     </ResultBox>
@@ -628,7 +819,7 @@ export default function CalcsScreen() {
                   </View>
                   <View style={[sh.infoBox, { backgroundColor: "#D9770612", borderColor: "#D9770650" }]}>
                     <Text style={[sh.infoTitle, { color: "#D97706" }]}>⚠ Safety Checklist — Required Before Infusion</Text>
-                    {([{ key: "renal", label: "Renal function (Cr / BUN) checked?" }, { key: "ecg", label: "Baseline ECG performed?" }, { key: "mg", label: "Magnesium levels normal (≥ 0.7 mmol/L)?" }] as { key: keyof typeof kChecklist; label: string }[]).map((item) => (
+                    {([{ key: "renal", label: "Renal function (Cr / BUN) checked?" }, { key: "ecg", label: "Baseline ECG performed?" }, { key: "mg", label: "Magnesium levels normal (≥ 0.7 mmol/L)?" }, { key: "urine", label: "Urine output established / adequate?" }] as { key: keyof typeof kChecklist; label: string }[]).map((item) => (
                       <TouchableOpacity key={item.key} onPress={() => setKChecklist((p) => ({ ...p, [item.key]: !p[item.key] }))} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6 }}>
                         <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: kChecklist[item.key] ? "#16A34A" : "#D97706", backgroundColor: kChecklist[item.key] ? "#16A34A" : "transparent", justifyContent: "center", alignItems: "center" }}>
                           {kChecklist[item.key] && <Feather name="check" size={13} color="#FFFFFF" />}
@@ -639,11 +830,11 @@ export default function CalcsScreen() {
                   </View>
                   {kDeficit > 0 && eWtN > 0 && kChecklistDone && (
                     <ResultBox color="#0D9488">
-                      <Text style={[sh.infoTitle, { color: "#2563EB", marginBottom: 4 }]}>{(kCentral || kRestrict) ? "Central / Fluid-Restricted Recipe" : "Peripheral Line Recipe"}</Text>
+                      <Text style={[sh.infoTitle, { color: "#2563EB", marginBottom: 4 }]}>{kCentral ? "Central Line Recipe" : "Peripheral Line Recipe"}{kRestrict && !kCentral ? " — fluid-restricted PERIPHERAL stays at 40 mEq/L max; concentrated KCl needs a central line" : ""}</Text>
                       <ResultRow label="KCl drawn (from 2 mEq/mL ampoule)" value={`${kKClML} mL`} color="#0D9488" />
                       <ResultRow label="Add NS" value={`${kNSML} mL`} color="#0D9488" />
                       <ResultRow label="Total syringe" value={`${kTotalVol} mL`} color="#0D9488" />
-                      <ResultRow label="Concentration" value={`${(kCentral || kRestrict) ? 80 : 40} mEq/L`} color="#0D9488" />
+                      <ResultRow label="Concentration" value={`${kCentral ? 80 : 40} mEq/L`} color="#0D9488" />
                       <ResultRow label="Infusion rate" value={`${kRateMLHr} mL/hr`} color="#0D9488" />
                       <ResultRow label="Infusion duration" value={`~${kDurationHr} hr`} color="#0D9488" />
                       <ResultRow label="Rate" value={`${kCentral ? 0.5 : 0.3} mEq/kg/hr`} color="#0D9488" />
@@ -656,14 +847,21 @@ export default function CalcsScreen() {
               ) : (
                 <>
                   <InputField label="Actual Na⁺ (mEq/L)" value={actualNa} onChange={setActualNa} placeholder="e.g. 122" isDark={isDark} />
-                  <InputField label="Target Na⁺ (mEq/L)" value={targetNa} onChange={setTargetNa} placeholder="135" isDark={isDark} />
+                  <InputField label="Target Na⁺ (mEq/L) — default 135, edit if needed" value={targetNa} onChange={setTargetNa} placeholder="135" isDark={isDark} />
                   {naDeficit > 0 && eWtN > 0 && (
                     <ResultBox color="#1E3A8A">
-                      <ResultRow label="Na⁺ Deficit" value={`${naDeficit} mEq`} color="#1E3A8A" large />
+                      <ResultRow label={`Na⁺ deficit to capped target ${naTargetCapped} mEq/L (ΔNa × 0.6 × kg, HL Eq.)`} value={`${naDeficit} mEq`} color="#1E3A8A" large />
+                      {naTargetRaw > naTargetCapped && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Target capped: rise limited to ≤8 mEq/L in 24 hr (chronic hyponatraemia 4–6). Recheck Na 2–4-hourly.</Text>}
+                    </ResultBox>
+                  )}
+                  {freeWaterDeficitL > 0 && (
+                    <ResultBox color="#1E3A8A">
+                      <ResultRow label="Free-water deficit (hypernatraemia)" value={`${freeWaterDeficitL} L`} color="#1E3A8A" large />
+                      <Text style={[sh.refText, { color: textMuted }]}>Correct over ≥48 hr, fall ≤10–12 mEq/L/24 hr (HL24e), 2–4-hourly labs. Fluid choice/rate per consultant protocol.</Text>
                     </ResultBox>
                   )}
                   <InfoBox color="#DC2626" title="Safety Rules — Na⁺" isDark={isDark}
-                    text={"• Correct Na⁺ slowly — max 0.5 mEq/L/hr (10–12 mEq/L per day)\n• Rapid correction of hyponatraemia → Osmotic Demyelination Syndrome\n• Use 3% NaCl ONLY for symptomatic severe hyponatraemia\n• For hypernatraemia: correct over 48–72h to prevent cerebral oedema"} />
+                    text={"• Hyponatraemia: rise ≤8 mEq/L/24 hr (chronic 4–6) — HL24e; calculator caps the target\n• Rapid correction of hyponatraemia → Osmotic Demyelination Syndrome\n• Use 3% NaCl ONLY for symptomatic severe hyponatraemia\n• Hypernatraemia: fall ≤10–12 mEq/L/24 hr, free-water deficit over ≥48 hr; recheck 2–4-hourly"} />
                 </>
               )}
             </Body>
@@ -677,9 +875,13 @@ export default function CalcsScreen() {
           {openSection === "abg" && (
             <Body isDark={isDark}>
               <Text style={[sh.refText, { color: textMuted }]}>
-                {abgSource === "venous"
-                  ? `Normal VBG${abgAgeBand === "neonate" ? " (neonate)" : ""}: pH 7.31–7.41 · pCO₂ 40–50 · HCO₃ ${abgAgeBand === "neonate" ? "20" : "22"}–26`
-                  : `Normal${abgAgeBand === "neonate" ? " (neonate)" : ""}: pH 7.35–7.45 · pCO₂ 35–45 · HCO₃ ${abgAgeBand === "neonate" ? "20" : "22"}–26`}
+                {abgSource === null
+                  ? "Select the sample source and age band below first — neither is assumed (a venous gas read on arterial bands misleads)."
+                  : abgAgeBand === null
+                  ? "Select the age band below first — HCO₃ baseline differs (neonate 20 · infant–child 24); no band is assumed."
+                  : abgSource === "venous"
+                    ? `Normal VBG${abgAgeBand === "neonate" ? " (neonate)" : ""}: pH 7.31–7.41 · pCO₂ 40–50 · HCO₃ ${abgAgeBand === "neonate" ? "20" : "22"}–26`
+                    : `Normal${abgAgeBand === "neonate" ? " (neonate)" : ""}: pH 7.35–7.45 · pCO₂ 35–45 · HCO₃ ${abgAgeBand === "neonate" ? "20" : "22"}–26`}
               </Text>
               <View style={sh.chipRow}>
                 {(["arterial", "venous", "capillary"] as const).map((s) => (
@@ -733,8 +935,23 @@ export default function CalcsScreen() {
                   <InputField label="Albumin (g/dL, optional)" value={abgAlbumin} onChange={setAbgAlbumin} placeholder="e.g. 3.5" isDark={isDark} />
                 </View>
               </View>
+              {abgFiO2IsFraction && <Text style={[sh.refText, { color: "#D97706" }]}>⚠ FiO₂ entered as fraction {abgFiO2} — read as {abgFiO2Pct}% for P/F and A–a.</Text>}
+              {abgEnteredWarnings.map((w) => (
+                <Text key={w} style={[sh.refText, { color: "#DC2626" }]}>⚠ {w}</Text>
+              ))}
+              {abgSource === null && (abgPH.trim() !== "" || abgPCO2.trim() !== "" || abgHCO3.trim() !== "") && (
+                <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Select the sample source above (arterial / venous / capillary) — no interpretation is shown until chosen (never assumed arterial).</Text>
+              )}
+              {abgAgeBand === null && (abgPH.trim() !== "" || abgPCO2.trim() !== "" || abgHCO3.trim() !== "") && (
+                <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Select Neonate or Infant–Child above — no interpretation is shown until the age band is chosen (never assumed).</Text>
+              )}
               {abgResult && (
                 <>
+                  {abgResult.contradictions.map((c) => (
+                    <View key={c} style={[sh.resultBox, { backgroundColor: "#FF4C6015", borderColor: "#FF4C6040", marginBottom: 6 }]}>
+                      <Text style={[sh.resultValue, { color: "#FF4C60", fontSize: 13 }]}>⚠ CONTRADICTION: {c}</Text>
+                    </View>
+                  ))}
                   {abgResult.critical ? (
                     <View style={[sh.resultBox, { backgroundColor: "#FF4C6015", borderColor: "#FF4C6040", marginBottom: 6 }]}>
                       <Text style={[sh.resultValue, { color: "#FF4C60", fontSize: 14 }]}>⚠ {abgResult.critical}</Text>
@@ -765,7 +982,7 @@ export default function CalcsScreen() {
                       <ResultRow label="P/F ratio" value={`${abgResult.pfRatio} — ${abgResult.pfLabel}`} color={abgResult.color} />
                     ) : null}
                     {abgResult.aaGradient !== null ? (
-                      <ResultRow label="A–a gradient" value={`${abgResult.aaGradient} mmHg (expected roughly <15–20 mmHg on room air in children; rises with FiO₂)`} color={abgResult.color} />
+                      <ResultRow label="A–a gradient" value={`${abgResult.aaGradient} mmHg (assumes Patm 760 mmHg, RQ 0.8 — HL24e; expected roughly <15–20 on room air, rises with FiO₂)`} color={abgResult.color} />
                     ) : null}
                     {abgResult.lactateValue !== null ? (
                       <ResultRow label="Lactate" value={`${abgResult.lactateValue} mmol/L — ${abgResult.lactateLabel}`} color={abgResult.lactateColor} />
@@ -780,7 +997,7 @@ export default function CalcsScreen() {
                   ) : null}
                   {abgResult.bicarbDose !== null ? (
                     <View style={[sh.resultBox, { backgroundColor: "#7C3AED15", borderColor: "#7C3AED40" }]}>
-                      <Text style={[sh.resultValue, { color: "#7C3AED", fontSize: 14 }]}>ℹ Bicarbonate Replacement: Consider {abgResult.bicarbDose} mEq (or mL of 8.4% NaHCO₃) slow IV infusion</Text>
+                      <Text style={[sh.resultValue, { color: "#7C3AED", fontSize: 14 }]}>ℹ Bicarbonate (pH &lt; 7.15 gate met): {abgResult.bicarbDose} mEq = 0.3 × kg × base deficit (HL24e). Give slow IV, max concentration 0.5 mEq/mL, rate ≤1 mEq/kg/hr, ONLY with adequate ventilation (generates CO₂) — treat the cause first; recheck gas. No fixed maximum — consultant decision.</Text>
                     </View>
                   ) : null}
                   {abgResult.kWarning ? (
@@ -810,11 +1027,12 @@ export default function CalcsScreen() {
             open={openSection === "osmo"} onToggle={() => toggle("osmo")} isDark={isDark} />
           {openSection === "osmo" && (
             <Body isDark={isDark}>
-              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e · Nelson 22e</Text>
+              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e</Text>
               <InputField label="Weight (kg)" value={osmoWt} onChange={setOsmoWt} placeholder="e.g. 20" isDark={isDark} />
+              {osmoWt.trim() !== "" && !osmoWtPlausible && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Weight outside 0.5–150 kg — re-check; no osmotherapy dose is calculated.</Text>}
               <Text style={[sh.sectionLabel, { color: textPrimary }]}>Mannitol (20% or 25%)</Text>
-              <InputField label="Dose (0.5–1.0 g/kg)" value={mDose} onChange={setMDose} placeholder="0.75" isDark={isDark} />
-              {osmoWtN > 0 && (
+              <InputField label="Dose (0.5–1.0 g/kg) — default 0.75, edit if needed" value={mDose} onChange={setMDose} placeholder="0.75" isDark={isDark} />
+              {osmoWtPlausible && (
                 <ResultBox color="#EA580C">
                   <ResultRow label="Mannitol dose" value={`${mannitolGrams} g`} color="#EA580C" large />
                   <ResultRow label="Volume (20% solution)" value={`${mannitolVol20} mL`} color="#EA580C" />
@@ -823,15 +1041,18 @@ export default function CalcsScreen() {
                 </ResultBox>
               )}
               <Text style={[sh.sectionLabel, { color: textPrimary, marginTop: 10 }]}>3% Hypertonic Saline</Text>
-              <InputField label="Dose (2–5 mL/kg)" value={saline3Dose} onChange={setSaline3Dose} placeholder="3" isDark={isDark} />
-              {osmoWtN > 0 && (
+              <InputField label="Dose (HL herniation 5–10 mL/kg; calculator accepts 2–10) — default 5, edit if needed" value={saline3Dose} onChange={setSaline3Dose} placeholder="5" isDark={isDark} />
+              {(mDoseEntered !== mDoseN || salineEntered !== salineN) && (
+                <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Entered dose was clamped to the calculator range — mannitol used {mDoseN} g/kg, 3% saline used {salineN} mL/kg. Check your entry.</Text>
+              )}
+              {osmoWtPlausible && (
                 <ResultBox color="#1E3A8A">
                   <ResultRow label="3% NaCl volume" value={`${salineVol} mL`} color="#1E3A8A" large />
                   <ResultRow label="Infuse over 30 min at" value={`${Math.round(salineVol / 0.5)} mL/hr`} color="#1E3A8A" />
                 </ResultBox>
               )}
               <InfoBox color="#EA580C" title="Raised ICP Protocol" isDark={isDark}
-                text={"• Head elevated 30°, neutral position, avoid jugular vein compression\n• Target ICP <20 mmHg, CPP >50 mmHg (age-adjusted)\n• Mannitol: repeat q4–6h; monitor serum osmolality (<320 mOsm/kg)\n• 3% NaCl: target serum Na 150–160 mEq/L\n• Avoid hyperthermia, hyperglycaemia, hypercapnia"} />
+                text={"• Head elevated 30°, neutral position, avoid jugular vein compression\n• Target ICP <20 mmHg, CPP >40 mmHg (HL24e; higher age-adjusted targets per unit protocol — infants lower)\n• Mannitol 0.5–1 g/kg: caution renal failure, hypotension/hypovolaemia; monitor osmolality/osmolal gap, electrolytes, urine output\n• 3% NaCl 5–10 mL/kg (HL) for acute deterioration/herniation; monitor serum Na closely\n• Avoid hyperthermia, hyperglycaemia, hypercapnia"} />
             </Body>
           )}
         </View>
@@ -844,26 +1065,31 @@ export default function CalcsScreen() {
             <Body isDark={isDark}>
               <Text style={[sh.sectionLabel, { color: textPrimary }]}>Endotracheal Tube (OETT)</Text>
               <InputField label="Age (years)" value={airAge} onChange={setAirAge} placeholder="e.g. 4" isDark={isDark} />
+              {airAgeN > 0 && !ettInRange && (
+                <InfoBox color="#D97706" title="ETT formula age limit" isDark={isDark}
+                  text={"Age formula applies at 2–10 years only (HL24e). Under 2 yr size by weight/length tape (neonatal depth ≈ weight kg + 6 cm); over 10 yr size by length/weight. Keep ±0.5 mm sizes ready."} />
+              )}
               {uncuffed !== null && (
                 <ResultBox color="#0D9488">
-                  <ResultRow label="Uncuffed OETT (Age/4 + 4)" value={`${uncuffed} mm`} color="#0D9488" large />
-                  <ResultRow label="Cuffed OETT (Age/4 + 3.5)" value={`${cuffed} mm`} color="#0D9488" />
-                  <ResultRow label="Insertion depth (Age/2 + 12)" value={`${ettDepth} cm at lip`} color="#0D9488" />
-                  <ResultRow label="Laryngoscope blade" value={blade} color="#0D9488" />
+                  <ResultRow label="Uncuffed OETT (Age/4 + 4, 0.5 mm steps)" value={`${uncuffed.toFixed(1)} mm`} color="#0D9488" large />
+                  <ResultRow label="Cuffed OETT (Age/4 + 3.5, 0.5 mm steps)" value={`${cuffed?.toFixed(1)} mm`} color="#0D9488" />
+                  <ResultRow label="Insertion depth (cuffed size × 3)" value={`${ettDepth} cm at lip`} color="#0D9488" />
+                  <ResultRow label="Laryngoscope blade (HL bands)" value={blade} color="#0D9488" />
                 </ResultBox>
               )}
 
               <Text style={[sh.sectionLabel, { color: textPrimary, marginTop: 10 }]}>Umbilical Catheters (Neonates)</Text>
               <InputField label="Birthweight (kg)" value={airBW} onChange={setAirBW} placeholder="e.g. 2.5" isDark={isDark} />
+              {airBW.trim() !== "" && !airBWPlausible && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Birthweight outside 0.3–6 kg — re-check (kg, not grams); no UAC/UVC length is calculated.</Text>}
               {uacLow !== null && (
                 <ResultBox color="#0D9488">
                   <ResultRow label="UAC low position (BW + 9)" value={`${uacLow} cm`} color="#0D9488" large />
                   <ResultRow label="UAC high position (3×BW + 9)" value={`${uacHigh} cm`} color="#0D9488" />
-                  <ResultRow label="UVC depth (BW/2 + 2.5)" value={`${uvc} cm`} color="#0D9488" />
+                  <ResultRow label="UVC depth (0.5 × UAC-high length + 1, HL)" value={`${uvc} cm`} color="#0D9488" />
                 </ResultBox>
               )}
               <InfoBox color="#0D9488" title="Airway Reference" isDark={isDark}
-                text={"• Always have one size smaller and larger tube available\n• Confirm ET position: bilateral breath sounds, CXR (tip at T2–T3)\n• UAC tip: T6–T9 (low) or T6–T8 (high — above diaphragm)\n• UVC tip: junction of IVC and right atrium (T8–T9 on CXR)\n• Confirm catheter position with X-ray before use"} />
+                text={"• Always have one size (0.5 mm) smaller and larger tube available\n• Confirm ET position: bilateral breath sounds, CXR (tip at T2–T3)\n• UAC tip: LOW position L3–L4 · HIGH position T6–T9 (above diaphragm, HL24e)\n• UVC tip: junction of IVC and right atrium (T8–T9 on CXR)\n• Confirm catheter position with X-ray before use"} />
             </Body>
           )}
         </View>
@@ -874,30 +1100,37 @@ export default function CalcsScreen() {
             open={openSection === "tran"} onToggle={() => toggle("tran")} isDark={isDark} />
           {openSection === "tran" && (
             <Body isDark={isDark}>
-              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e · Nelson 22e</Text>
+              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e</Text>
               <InputField label="Weight (kg)" value={tranWt} onChange={setTranWt} placeholder="e.g. 20" isDark={isDark} />
-              <Text style={[sh.refText, { color: textMuted }]}>Optional: Use haematocrit formula for PRBC volume</Text>
+              {tranWt.trim() !== "" && !tranWtPlausible && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Weight outside 0.5–150 kg — re-check; no transfusion volume is calculated.</Text>}
+              <Text style={[sh.refText, { color: textMuted }]}>Optional Hct formula (HL): EBV × ΔHct ÷ unit Hct — assumes EBV 80 mL/kg, unit Hct 55–70%. Restrictive threshold generally Hb &lt;7 g/dL in stable PICU patients; target Hct is a clinical decision, not a default.</Text>
               <View style={sh.triRow}>
                 <View style={{ flex: 1 }}>
                   <InputField label="Actual Hct (%)" value={tranHct} onChange={setTranHct} placeholder="25" isDark={isDark} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <InputField label="Target Hct (%)" value={tranTargetHct} onChange={setTranTargetHct} placeholder="35" isDark={isDark} />
+                  <InputField label="Target Hct (%) — your clinical decision" value={tranTargetHct} onChange={setTranTargetHct} placeholder="e.g. 30" isDark={isDark} />
                 </View>
               </View>
-              {tranWtN > 0 && (
+              {tranWtPlausible && (
                 <ResultBox color="#B91C1C">
                   <ResultRow label="PRBC (10–15 mL/kg standard)" value={`${prbcSimple}–${Math.round(tranWtN * 15)} mL`} color="#B91C1C" large />
-                  {prbcFormula !== null && prbcFormula > 0 && (
-                    <ResultRow label="PRBC formula (Hct-based, ×3)" value={`${prbcFormula} mL`} color="#B91C1C" />
+                  {hctEntered && !hctPlausible && (
+                    <ResultRow label="Hct values implausible or incomplete (actual 5–70%, target 10–60%, both required) — formula not calculated. Re-check the entries." value="Check Hct" color="#DC2626" />
                   )}
-                  <ResultRow label="FFP (10–15 mL/kg)" value={`${ffpVol}–${Math.round(tranWtN * 15)} mL`} color="#B91C1C" />
-                  <ResultRow label="Platelets (1 unit / 5 kg)" value={`${plateletsUnits} unit${plateletsUnits > 1 ? "s" : ""}`} color="#B91C1C" />
-                  <ResultRow label="Cryoprecipitate (5–10 mL/kg)" value={`${cryoVol}–${Math.round(tranWtN * 10)} mL`} color="#B91C1C" />
+                  {hctPlausible && hctDelta <= 0 && (
+                    <ResultRow label="Target Hct is not above actual Hct — no PRBC volume by formula." value="ΔHct ≤ 0" color="#D97706" />
+                  )}
+                  {prbcFormula !== null && prbcFormula > 0 && (
+                    <ResultRow label={`PRBC formula (HL EBV × ΔHct ÷ unit Hct)${prbcFormulaPerKg !== null && prbcFormulaPerKg > 15 ? " — ⚠ exceeds the standard 10–15 mL/kg: reassess target/rate, consider staged transfusion" : ""}`} value={`~${prbcFormula} mL · ${prbcFormulaRange}`} color="#B91C1C" />
+                  )}
+                  <ResultRow label="FFP (15 mL/kg, HL)" value={`${ffpVol} mL`} color="#B91C1C" />
+                  <ResultRow label="Platelets (HL: ≤30 kg 5–10 mL/kg; >30 kg 1 apheresis unit)" value={plateletsText} color="#B91C1C" />
+                  <ResultRow label="Cryoprecipitate (HL, by units)" value={cryoText} color="#B91C1C" />
                 </ResultBox>
               )}
               <InfoBox color="#B91C1C" title="Transfusion Guidelines" isDark={isDark}
-                text={"• PRBC: infuse over 3–4 hours (max 5 mL/kg/hr in haemodynamically stable patient)\n• FFP: give within 30 min of thawing; for INR >1.5 with active bleeding\n• Platelets: target >50K for bleeding, >100K pre-surgery\n• Cryoprecipitate: fibrinogen <100 mg/dL or DIC with bleeding\n• Pre-medicate with paracetamol ± chlorphenamine to prevent reactions"} />
+                text={"• PRBC 10–15 mL/kg, max rate 2–4 mL/kg/hr (HL), transfuse within 4 hr of leaving blood bank; restrictive Hb <7 g/dL threshold in stable patients\n• FFP 15 mL/kg (HL) — unlikely to have significant effect if INR ≤1.6; give promptly after thawing per blood-bank instruction\n• Platelets: ≤30 kg 5–10 mL/kg or 1 equivalent unit/5–10 kg; >30 kg 1 apheresis unit (HL). Targets >50K bleeding, >100K pre-surgery\n• Cryoprecipitate for hypofibrinogenaemia (HL units above); post-bypass bleeding usually aims fibrinogen ≥150 mg/dL per surgical protocol — <100 is late\n• NO routine premedication (little evidence, HL) — consider only after a previous febrile reaction"} />
             </Body>
           )}
         </View>
@@ -908,8 +1141,10 @@ export default function CalcsScreen() {
             open={openSection === "seiz"} onToggle={() => toggle("seiz")} isDark={isDark} />
           {openSection === "seiz" && (
             <Body isDark={isDark}>
-              <Text style={[sh.refText, { color: textMuted }]}>Ref: Neurocritical Care Society status epilepticus guideline · Harriet Lane 24e</Text>
-              <InputField label="Weight (kg, 0.5–150)" value={seWt} onChange={setSeWt} placeholder="e.g. 18" isDark={isDark} />
+              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e Ch.1 Table 1.11 pathway (immediate 0–5 · urgent 5–15 · refractory 15–60 min). Neonatal seizures follow a separate pathway.</Text>
+              <InputField label="Weight (kg, 0.5–150 — no silent cap; each dose capped)" value={seWt} onChange={setSeWt} placeholder="e.g. 18" isDark={isDark} />
+              <InputField label="Age (years — needed for rectal diazepam band)" value={seAge} onChange={setSeAge} placeholder="e.g. 4" isDark={isDark} />
+              {seWtOutOfRange && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Weight {seWt} kg is outside the plausible 0.5–150 kg range — re-check for a decimal/unit slip; NO status-epilepticus dose is calculated until a plausible weight is entered.</Text>}
 
               {/* Timer */}
               <View style={[sh.timerBox, { backgroundColor: elapsed >= 900 ? "#DC262618" : elapsed >= 300 ? "#D9770618" : "#16A34A18", borderColor: elapsed >= 900 ? "#DC2626" : elapsed >= 300 ? "#D97706" : "#16A34A" }]}>
@@ -933,28 +1168,33 @@ export default function CalcsScreen() {
                     {
                       step: 1, time: "0–5 min", color: "#16A34A", active: seStep === 0,
                       lines: [
-                        `Lorazepam 0.1 mg/kg IV → ${Math.min(lorzDose, lorzMax).toFixed(2)} mg (max 4 mg)`,
-                        `OR Diazepam 0.3 mg/kg PR → ${+(0.3 * seWtN).toFixed(2)} mg (max 10 mg)`,
-                        `NO IV ACCESS → Midazolam 0.2 mg/kg IM → ${Math.min(+(0.2 * seWtN).toFixed(2), 10)} mg (max 10 mg)`,
-                        "OR Buccal midazolam (age-banded): 6 mo–1 yr 2.5 mg · 1–4 yr 5 mg · 5–9 yr 7.5 mg · 10–17 yr 10 mg",
-                        "Can repeat BZD once after 5 min if no response",
+                        "Airway + oxygen, check glucose NOW, IV access, bloods (glucose, electrolytes, Ca/Mg, gas, anticonvulsant levels); treat the cause; ask about regular medication / missed doses",
+                        `Lorazepam 0.1 mg/kg IV → ${lorzDose.toFixed(2)} mg (max 4 mg)`,
+                        `OR Diazepam IV 0.15–0.2 mg/kg → ${Math.min(+(0.15 * seWtN).toFixed(2), 10)}–${Math.min(+(0.2 * seWtN).toFixed(2), 10)} mg (max 10 mg)`,
+                        diazPrDose !== null
+                          ? `OR Diazepam PR ${diazPrPerKg} mg/kg (age band) → ${diazPrDose} mg (max 20 mg)`
+                          : "OR Diazepam PR — enter age: 2–5 yr 0.5 mg/kg · 6–11 yr 0.3 · ≥12 yr 0.2 (max 20 mg)",
+                        `NO IV ACCESS → Midazolam 0.2 mg/kg IM/IN → ${midazLoad} mg (max 10 mg) · Buccal midazolam 0.5 mg/kg → ${Math.min(+(0.5 * seWtN).toFixed(2), 10)} mg (max 10 mg)`,
+                        "Maximum TWO benzodiazepine doses in total, INCLUDING any given prehospital — then move to step 2",
                       ],
                     },
                     {
                       step: 2, time: "5–15 min", color: "#D97706", active: seStep === 1,
                       lines: [
-                        `Phenytoin 20 mg/kg IV → ${phenytoinDose} mg at ≤${phenytoinRate} mg/min (ECG monitor)`,
-                        `OR Phenobarbitone 20 mg/kg IV → ${phenobarb} mg at ≤30 mg/min`,
-                        `OR Levetiracetam 40–60 mg/kg IV → ${+(40 * seWtN).toFixed(0)}–${Math.min(+(60 * seWtN).toFixed(0), 4500)} mg (max 4500 mg)`,
+                        `Fosphenytoin PREFERRED 20 mg PE/kg IV → ${phenytoinDose} mg PE (max 1,500 mg PE) at ≤${fosRate} mg PE/min (≤2 mg PE/kg/min, max 150 mg PE/min)`,
+                        `OR Phenytoin 20 mg/kg IV → ${phenytoinDose} mg (max 1,500 mg) at ≤${phenytoinRate} mg/min (≤1 mg/kg/min, max 50 mg/min; ECG/BP monitor)`,
+                        `OR Levetiracetam 60 mg/kg IV → ${Math.min(+(60 * seWtN).toFixed(0), 4500)} mg (max 4,500 mg)`,
+                        `OR Phenobarbitone 15–20 mg/kg IV → ${phenobarbLow}–${phenobarb} mg (max 1,000 mg) at ≤30 mg/min`,
                       ],
                     },
                     {
                       step: 3, time: ">15 min", color: "#DC2626", active: seStep === 2,
                       lines: [
-                        `Thiopental RSI: ${thiopentalMin}–${thiopentalMax} mg IV bolus — INTUBATE`,
-                        `Midazolam infusion: start ${midazInf} mg/kg/hr, titrate up`,
-                        `Phenobarbitone if not used: ${phenobarb} mg IV`,
-                        "ICU admission · EEG · Neurology consult",
+                        "Refractory SE — ICU/anaesthesia now: secure airway, continuous EEG, neurology consult",
+                        `Midazolam: LOAD 0.2 mg/kg IV → ${midazLoad} mg (max 10 mg; breakthrough 0.1–0.2 mg/kg), THEN infusion 0.05–2 mg/kg/hr — start at the LOW end (0.05 mg/kg/hr = ${+(0.05 * seWtN).toFixed(2)} mg/hr total at this weight) and titrate to seizure/EEG control`,
+                        "Alternatives per HL refractory list (consultant/ICU only): pentobarbital or propofol infusion — thiopental is not in the HL list",
+                        `Phenobarbitone if not already used: ${phenobarbLow}–${phenobarb} mg IV (max 1,000 mg)`,
+                        "Re-check glucose/electrolytes, consider pyridoxine in infants, neuroimaging when stable",
                       ],
                     },
                   ].map((s) => (
@@ -983,31 +1223,40 @@ export default function CalcsScreen() {
             open={openSection === "card"} onToggle={() => toggle("card")} isDark={isDark} />
           {openSection === "card" && (
             <Body isDark={isDark}>
-              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e · Nelson 22e</Text>
+              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e</Text>
               <InputField label="Weight (kg)" value={cardWt} onChange={setCardWt} placeholder="e.g. 5" isDark={isDark} />
+              {cardWt.trim() !== "" && !cardWtPlausible && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Weight outside 0.5–150 kg — re-check; no cardiac/tet dose is calculated.</Text>}
               <Text style={[sh.sectionLabel, { color: textPrimary }]}>PGE1 (Alprostadil) Infusion</Text>
-              <Text style={[sh.refText, { color: textMuted }]}>Standard: 500 mcg in 50 mL = 10 mcg/mL</Text>
-              <InputField label="Dose (mcg/kg/min, 0.01–0.1)" value={pge1Dose} onChange={setPge1Dose} placeholder="0.01" isDark={isDark} />
-              {cardWtN > 0 && pge1Rate !== null && (
+              <Text style={[sh.refText, { color: textMuted }]}>Syringe concentration — confirm against the actual syringe label</Text>
+              <View style={sh.chipRow}>
+                <Chip label="UNIT: 1 mcg/mL (20 mcg/20 mL)" selected={pge1ConcChoice === 1} color="#E53E3E" onPress={() => setPge1ConcChoice(1)} />
+                <Chip label="10 mcg/mL (500 mcg/50 mL)" selected={pge1ConcChoice === 10} color="#E53E3E" onPress={() => setPge1ConcChoice(10)} />
+              </View>
+              <InputField label="Dose (mcg/kg/min — default/unit start 0.01, edit if needed; HL initial 0.05–0.1, usual 0.01–0.4)" value={pge1Dose} onChange={setPge1Dose} placeholder="0.01" isDark={isDark} />
+              {!pge1DoseValid && pge1Dose.trim() !== "" && (
+                <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Dose outside 0.005–0.4 mcg/kg/min — no rate calculated. Check for a decimal/unit error (0.01 mcg = 10 ng).</Text>
+              )}
+              {cardWtPlausible && pge1Rate !== null && (
                 <ResultBox color="#E53E3E">
-                  <ResultRow label="PGE1 infusion rate" value={`${pge1Rate} mL/hr`} color="#E53E3E" large />
-                  <ResultRow label="Concentration" value="10 mcg/mL (500 mcg/50 mL)" color="#E53E3E" />
+                  <ResultRow label={`PGE1 rate at ${pge1DoseN} mcg/kg/min (${Math.round(pge1DoseN * 1000)} ng/kg/min)`} value={`${pge1Rate} mL/hr`} color="#E53E3E" large />
+                  <ResultRow label="Concentration used" value={pge1Conc === 1 ? "1 mcg/mL (20 mcg/20 mL) — unit syringe" : "10 mcg/mL (500 mcg/50 mL)"} color="#E53E3E" />
                 </ResultBox>
               )}
               <InfoBox color="#E53E3E" title="PGE1 Indications & Side Effects" isDark={isDark}
-                text={"• Duct-dependent CHD: TGA, pulmonary atresia, critical CoA, HLHS\n• Start at 0.01 mcg/kg/min; increase to 0.05–0.1 if no response\n• Side effects: apnoea (may need intubation), fever, hypotension, seizures\n• Have bag-mask and intubation ready before starting"} />
+                text={"• Duct-dependent CHD: TGA, pulmonary atresia, critical CoA, HLHS\n• UNIT start 0.01 mcg/kg/min (10 ng/kg/min); HL24e initial 0.05–0.1, may advance to 0.2, usual range 0.01–0.4 mcg/kg/min — authority labelled, prescriber decides\n• Side effects: apnoea (may need intubation), fever, hypotension, seizures\n• Have bag-mask and intubation ready before starting"} />
 
               <Text style={[sh.sectionLabel, { color: textPrimary, marginTop: 10 }]}>Hypercyanotic (Tet) Spell Management</Text>
-              {cardWtN > 0 ? (
+              {cardWtPlausible ? (
                 <View style={[sh.tetBox, { backgroundColor: isDark ? "#1C0A0A" : "#FFF1F1", borderColor: "#DC262640" }]}>
                   {[
                     { step: "1", label: "Knee-chest position immediately", sub: "Increases systemic vascular resistance" },
                     { step: "2", label: "100% O₂ via face mask", sub: "Reduces hypoxic pulmonary vasoconstriction" },
-                    { step: "3", label: `Morphine ${morphineTet} mg IV/SC (0.1 mg/kg)`, sub: "Reduces infundibular spasm and agitation" },
-                    { step: "4", label: `Propranolol ${propranololTet} mg IV slow push (0.01–0.02 mg/kg)`, sub: "Relaxes RVOT spasm; max 1 mg total" },
-                    { step: "5", label: `Phenylephrine ${phenylephrineTet} mg IV (0.02 mg/kg)`, sub: "Raises SVR → reduces R→L shunting" },
-                    { step: "6", label: "IV fluid bolus 10–20 mL/kg NS", sub: "Maintains preload" },
-                    { step: "7", label: "Urgent cardiology consult / surgical repair", sub: "" },
+                    { step: "3", label: `Morphine ${morphineTet} mg IV/SC (0.1 mg/kg, max 5 mg IV)`, sub: "Reduces infundibular spasm and agitation" },
+                    { step: "4", label: `Propranolol ${propranololTetLow}–${propranololTetHigh} mg IV slow (0.15–0.25 mg/kg, HL)`, sub: "Relaxes RVOT spasm; max initial 1 mg, may repeat ×1 in 15 min" },
+                    { step: "5", label: `Phenylephrine ${phenylephrineTetLowMcg}–${phenylephrineTetHighMcg} mcg IV (5–20 mcg/kg, max 200 mcg)`, sub: "Raises SVR → reduces R→L shunting" },
+                    { step: "6", label: `IV fluid bolus 5–10 mL/kg NS (${cappedBolusMl(5, cardWtN)}–${cappedBolusMl(10, cardWtN)} mL, max 1 L per bolus)`, sub: "Maintains preload (HL)" },
+                    { step: "7", label: `Ketamine ${ketamineTetLow}–${ketamineTetHigh} mg IM/IV (1–2 mg/kg, max 200 mg, HL) if spell persists`, sub: "Raises SVR, sedates" },
+                    { step: "8", label: "Urgent cardiology consult / surgical repair", sub: "" },
                   ].map((item) => (
                     <View key={item.step} style={sh.tetStep}>
                       <View style={[sh.tetNum, { backgroundColor: "#DC2626" }]}>
@@ -1046,17 +1295,21 @@ export default function CalcsScreen() {
                 <Chip label="Child (>1 yr)" selected={burnAge === "child"} color="#B45309" onPress={() => setBurnAge("child")} />
                 <Chip label="Infant (<1 yr)" selected={burnAge === "infant"} color="#D97706" onPress={() => setBurnAge("infant")} />
               </View>
+              {burnBsaRaw > 100 && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ %TBSA cannot exceed 100 — check the entry; no volume calculated.</Text>}
+              {burnBsaFractionTrap && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ %TBSA entered as {burnBsaRaw} — enter a PERCENT (e.g. 50 for 50%), not a fraction (0.5). No volume calculated.</Text>}
+              {burnWt.trim() !== "" && !burnWtPlausible && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Weight outside 0.5–150 kg — re-check; no Parkland volume is calculated.</Text>}
+              {burnBsaValid && burnBsaN < 15 && <Text style={[sh.refText, { color: "#D97706" }]}>⚠ Parkland resuscitation is for burns ≥15% TBSA (HL24e) — below that, maintenance + oral/IV replacement usually suffices; volumes below are shown for reference only.</Text>}
               {parkland24 > 0 && (
                 <ResultBox color="#B45309">
                   <ResultRow label="Total fluid (Ringer's Lactate) 24h" value={`${parkland24} mL`} color="#B45309" large />
                   <ResultRow label="First 8 hrs (50%) rate" value={`${parklandFirst8Rate} mL/hr`} color="#B45309" />
                   <ResultRow label="Next 16 hrs (50%) rate" value={`${parklandNext16Rate} mL/hr`} color="#B45309" />
-                  <ResultRow label="+ Maintenance (24h)" value={`${Math.round(maintBurn)} mL/day`} color="#B45309" />
+                  <ResultRow label={`+ Maintenance (24h)${burnAge === "infant" ? " — dextrose-containing for infants/younger children (HL)" : burnAge === "child" ? " — isotonic; dextrose maintenance is for infants/younger children" : " — select Infant/Child above for maintenance fluid type (not assumed)"}`} value={`${Math.round(maintBurn)} mL/day`} color="#B45309" />
                   <ResultRow label="Grand total fluid 24h" value={`${totalBurn24} mL`} color="#B45309" />
                 </ResultBox>
               )}
               <InfoBox color="#B45309" title="Pediatric Burns Notes" isDark={isDark}
-                text={"• Use Lund-Browder chart for %TBSA in children (Rule of 9s less accurate)\n• Count time from injury, not from hospital arrival\n• Add maintenance fluids (D5W/0.45% NaCl) to Parkland volume in children\n• Monitor urine output: target 0.5–1 mL/kg/hr; titrate fluids accordingly\n• Colloid (albumin 5%) may be added after 8–12h if haemodynamically unstable\n• Nasogastric feeding: start early once resuscitation stable"} />
+                text={"• Use Lund-Browder chart for %TBSA in children; count partial + full thickness only (HL)\n• Parkland 4 mL/kg/%TBSA for ≥15% TBSA, half in first 8 hr from injury (HL)\n• Maintenance: dextrose-containing fluids for infants/younger children to prevent hypoglycaemia; avoid hypotonic maintenance in older children\n• Withhold potassium for the first 48 hr (HL) unless documented hypokalaemia\n• Monitor urine output: target 0.5–1 mL/kg/hr (HL, all ages); titrate fluids accordingly\n• Nasogastric feeding: start early once resuscitation stable"} />
             </Body>
           )}
         </View>
@@ -1070,10 +1323,12 @@ export default function CalcsScreen() {
               <Text style={[sh.refText, { color: textMuted }]}>Ref: Normal values & volumes — Harriet Lane 24e · Nelson 22e</Text>
               <View style={sh.resultBox}>
                 {[
-                  { label: "Packed Red Blood Cells", val: "10–15 mL/kg" },
-                  { label: "FFP / Platelets", val: "10–20 mL/kg" },
-                  { label: "10% Calcium Gluconate", val: "50–100 mg/kg IV" },
-                  { label: "KCl (IV replacement)", val: "0.5–1 mEq/kg IV" },
+                  { label: "Packed Red Blood Cells", val: "10–15 mL/kg, max 2–4 mL/kg/hr" },
+                  { label: "FFP", val: "15 mL/kg (HL)" },
+                  { label: "Platelets", val: "≤30 kg: 5–10 mL/kg · >30 kg: 1 apheresis unit" },
+                  { label: "10% Calcium Gluconate", val: "60 mg/kg IV, max 3 g" },
+                  { label: "10% Calcium Chloride (central)", val: "20 mg/kg IV, max 1 g" },
+                  { label: "KCl (IV replacement)", val: "0.5–1 mEq/kg IV slow — ECG monitoring, peripheral ≤40 mEq/L, never bolus" },
                 ].map((r) => (
                   <View key={r.label} style={sh.resultRow}>
                     <Text style={[sh.resultLabel, { color: textPrimary }]}>{r.label}</Text>
