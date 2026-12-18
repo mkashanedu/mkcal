@@ -1,6 +1,7 @@
 {
-  "apkUrl": "https://drive.usercontent.google.com/download?id=1yQPb3SsQdncXReqCFxeizBF8KQ8Gbw5h&export=download&confirm=t",
-  "notes": "Scan fix: photo picker + camera ab APK ke andar chalte hein.",
-  "versionCode": 8,
-  "versionName": "1.3"
+  "versionCode": 9,
+  "versionName": "1.4",
+  "apkUrl": "",
+  "apkVersionCode": null,
+  "notes": "Accuracy rebuild: drug, infusion, emergency, lab and study data re-checked against their references. Confirm on the drug page before giving anything. No Android APK update is offered until an APK matching this version is uploaded (apkUrl/apkVersionCode are set together at upload time)."
 }
