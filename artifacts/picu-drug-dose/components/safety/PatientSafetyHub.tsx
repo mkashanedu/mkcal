@@ -12,9 +12,13 @@
  * list of the JCI Accreditation Standards for Hospitals, 8th
  * Edition (2025), each with its standard code and the source line.
  * All explanations, checklists and teaching points around the
- * quotes are original bedside-education wording. Nothing is taken
- * from the paid manual's intents or measurable elements, and no
- * hospital is named.
+ * quotes are original bedside-education wording. Provenance limit
+ * (audit F-19): operational details summarising JCI's public Summary
+ * of Changes are teaching summaries, not quoted requirements; the
+ * app does not document a source for each such detail and legal
+ * review is required before Play Store production. Quote text is
+ * single-sourced from constants/studyTopics.ts (jciStandard) — never
+ * re-typed here. No hospital is named.
  *
  * DECLARATION ORDER: module data constants first, helper components
  * next, exported component LAST. Do not move a component above a
@@ -40,6 +44,7 @@ import { highAlertInfo } from "@/lib/highAlert";
 import { TracerChecklists } from "./TracerChecklists";
 import { LASA_PAIRS } from "@/lib/lasa";
 import { DRUGS } from "@/constants/allDrugs";
+import { JCI_ATTRIBUTION, jciStandard } from "@/constants/studyTopics";
 
 // ---------------------------------------------------------------------------
 // Colours
@@ -105,7 +110,7 @@ const SBAR_ROWS: { letter: string; label: string; prompt: string }[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// IPSG.03 — Improve the Safety of High-Alert Medications
+// IPSG.03 — Improve the Safety of Medications
 // ---------------------------------------------------------------------------
 
 const DOUBLE_CHECK_ITEMS: string[] = [
@@ -339,7 +344,7 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
   const [opportunities, setOpportunities] = useState(0);
   const [actions, setActions] = useState(0);
   const compliance =
-    opportunities === 0 ? null : Math.round((actions / opportunities) * 100);
+    opportunities === 0 ? null : Math.min(100, Math.round((actions / opportunities) * 100));
 
   const highAlertDrugs = DRUGS.filter((d) => highAlertInfo(d).high);
   const visibleHighAlert = highAlertDrugs.slice(0, 40);
@@ -364,8 +369,8 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
         <StandardQuote
           isDark={isDark}
           code="IPSG.01.00"
-          text="The hospital implements a process to improve accuracy of patient identifications."
-        />
+          text={jciStandard("IPSG.01.00").text}
+          />
         <CBullets isDark={isDark} items={IPSG01_ITEMS} color={TEAL} />
       </CCard>
       <SectionGap />
@@ -378,13 +383,13 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
         <StandardQuote
           isDark={isDark}
           code="IPSG.02.00"
-          text="The hospital implements a process for reporting critical results of diagnostic tests."
-        />
+          text={jciStandard("IPSG.02.00").text}
+          />
         <StandardQuote
           isDark={isDark}
           code="IPSG.02.01"
-          text="The hospital implements a standardized process for handover communication."
-        />
+          text={jciStandard("IPSG.02.01").text}
+          />
         <CBody isDark={isDark}>
           Verbal and telephone orders are a common source of error. Use read-back every time:
         </CBody>
@@ -474,23 +479,23 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
       {/* 4. IPSG.03 */}
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={RED}>
-          IPSG.03 — Improve the Safety of High-Alert Medications
+          IPSG.03 — Improve the Safety of Medications
         </CTitle>
         <StandardQuote
           isDark={isDark}
           code="IPSG.03.00"
-          text="The hospital implements a process to improve the safety of high-alert medications."
-        />
+          text={jciStandard("IPSG.03.00").text}
+          />
         <StandardQuote
           isDark={isDark}
           code="IPSG.03.01"
-          text="The hospital implements a process to improve the safety of look-alike/sound-alike medications."
-        />
+          text={jciStandard("IPSG.03.01").text}
+          />
         <StandardQuote
           isDark={isDark}
           code="IPSG.03.02"
-          text="The hospital implements a process to manage the safe use of concentrated electrolytes."
-        />
+          text={jciStandard("IPSG.03.02").text}
+          />
         <CTitle isDark={isDark}>Independent double-check</CTitle>
         <CBullets isDark={isDark} items={DOUBLE_CHECK_ITEMS} color={RED} />
         <View style={{ height: 12 }} />
@@ -592,13 +597,13 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
         <StandardQuote
           isDark={isDark}
           code="IPSG.04.00"
-          text="The hospital implements a process for the preoperative verification and surgical/invasive procedure site marking."
-        />
+          text={jciStandard("IPSG.04.00").text}
+          />
         <StandardQuote
           isDark={isDark}
           code="IPSG.04.01"
-          text="The hospital implements a process for the time-out that is performed immediately prior to the start of the surgical/invasive procedure and the sign-out that is conducted after the procedure."
-        />
+          text={jciStandard("IPSG.04.01").text}
+          />
         <CTitle isDark={isDark}>Time-out — immediately before incision</CTitle>
         <CChecklist isDark={isDark} items={TIME_OUT_ITEMS} color={PURPLE} />
         <View style={{ height: 12 }} />
@@ -615,8 +620,8 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
         <StandardQuote
           isDark={isDark}
           code="IPSG.05.00"
-          text="The hospital implements evidence-based hand-hygiene guidelines to reduce the risk of health care–associated infections."
-        />
+          text={jciStandard("IPSG.05.00").text}
+          />
         <CTitle isDark={isDark}>WHO Five Moments for Hand Hygiene</CTitle>
         <View style={{ gap: 6 }}>
           {FIVE_MOMENTS.map((moment, idx) => (
@@ -658,7 +663,7 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
           isDark={isDark}
           label="Opportunities observed"
           value={opportunities}
-          onDecrement={() => setOpportunities((v) => Math.max(0, v - 1))}
+          onDecrement={() => setOpportunities((v) => Math.max(actions, v - 1))}
           onIncrement={() => setOpportunities((v) => v + 1)}
         />
         <CounterRow
@@ -666,7 +671,7 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
           label="Actions performed"
           value={actions}
           onDecrement={() => setActions((v) => Math.max(0, v - 1))}
-          onIncrement={() => setActions((v) => v + 1)}
+          onIncrement={() => setActions((v) => Math.min(opportunities, v + 1))}
         />
         <View
           style={{
@@ -699,7 +704,7 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
         </View>
         <View style={{ height: 10 }} />
         <CBody isDark={isDark}>
-          For unit audits — data stays on this device, resets when you leave the screen.
+          For unit audits — counts are held in memory only for this screen visit (not saved); actions cannot exceed opportunities.
         </CBody>
       </CCard>
       <SectionGap />
@@ -728,8 +733,8 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
         <StandardQuote
           isDark={isDark}
           code="AOP.02.00"
-          text="The hospital develops and implements a process to reduce the risk of falls, and patient harm resulting from falls."
-        />
+          text={jciStandard("AOP.02.00").text}
+          />
         <CBullets isDark={isDark} items={FALLS_ITEMS} color={AMBER} />
         <View style={{ height: 12 }} />
         <CBody isDark={isDark}>
@@ -774,23 +779,23 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
         <StandardQuote
           isDark={isDark}
           code="MMU.03.00"
-          text="Medications are properly and safely stored."
-        />
+          text={jciStandard("MMU.03.00").text}
+          />
         <StandardQuote
           isDark={isDark}
           code="MMU.04.02"
-          text="The hospital has a medication reconciliation process."
-        />
+          text={jciStandard("MMU.04.02").text}
+          />
         <StandardQuote
           isDark={isDark}
           code="MMU.05.03"
-          text="A system is used to safely dispense medications in the right dose to the right patient at the right time."
-        />
+          text={jciStandard("MMU.05.03").text}
+          />
         <StandardQuote
           isDark={isDark}
           code="MMU.07.01"
-          text="The hospital implements a process for identifying, reporting, managing, and tracking all medication errors and near miss events (or close calls)."
-        />
+          text={jciStandard("MMU.07.01").text}
+          />
         <CTitle isDark={isDark}>Storage</CTitle>
         <CBullets isDark={isDark} items={MMU_STORAGE_ITEMS} color={INDIGO} />
         <View style={{ height: 12 }} />
@@ -823,18 +828,18 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
         <StandardQuote
           isDark={isDark}
           code="PCI.03.00"
-          text="The hospital reduces the risk of infections associated with medical/surgical equipment, devices, and supplies by proper cleaning, disinfection, sterilization, and storage."
-        />
+          text={jciStandard("PCI.03.00").text}
+          />
         <StandardQuote
           isDark={isDark}
           code="PCI.05.00"
-          text="The hospital implements processes for proper disposal of waste, proper management of human tissues, and safe handling and disposal of sharps and needles."
-        />
+          text={jciStandard("PCI.05.00").text}
+          />
         <StandardQuote
           isDark={isDark}
           code="PCI.07.00"
-          text="The hospital protects patients, visitors, and staff from transmission of infections and communicable diseases."
-        />
+          text={jciStandard("PCI.07.00").text}
+          />
         <CTitle isDark={isDark}>Standard precautions &amp; bundles</CTitle>
         <CBullets isDark={isDark} items={PCI_PRECAUTION_ITEMS} color={GREEN} />
         <View style={{ height: 12 }} />
@@ -852,7 +857,7 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
       </CRef>
       <View style={{ height: 6 }} />
       <CRef isDark={isDark}>
-        Quoted standards are from the JCI Accreditation Standards for Hospitals, 8th Edition (2025), © The Joint Commission, on behalf of Joint Commission International (JCI). PeadsCal is an independent educational tool — it is not affiliated with, and is not endorsed by, JCI or The Joint Commission. All explanations and checklists are our own teaching wording.
+        {JCI_ATTRIBUTION}
       </CRef>
     </View>
   );

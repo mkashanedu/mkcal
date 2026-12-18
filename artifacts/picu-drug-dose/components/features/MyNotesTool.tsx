@@ -88,7 +88,7 @@ export function MyNotesTool({ isDark }: { isDark: boolean }) {
             )}
           </View>
           <TouchableOpacity onPress={() => setEditing(null)} activeOpacity={0.8} style={{ paddingVertical: 10, alignItems: "center" }}>
-            <Text style={{ color: p.tm, fontWeight: "700", fontSize: Math.round(13 * ts) }}>← Notes par wapas</Text>
+            <Text style={{ color: p.tm, fontWeight: "700", fontSize: Math.round(13 * ts) }}>← Back to notes</Text>
           </TouchableOpacity>
           {feedback ? <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, textAlign: "center" }}>{feedback}</Text> : null}
         </CCard>

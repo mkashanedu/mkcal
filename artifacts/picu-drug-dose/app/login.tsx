@@ -212,6 +212,29 @@ export default function LoginScreen() {
   const [editingRole, setEditingRole] = useState(false);
   const [profileRole, setProfileRole] = useState<ClinicalRole>(user?.role ?? "rn");
 
+  // Account-change resync (loop13-2 m4): profileRole was
+  // mount-seeded and never followed sign-in/account switch (the
+  // picker could show "rn" for a physician), and email/password
+  // fields plus editingRole survived sign-out in the same mount.
+  // Role follows the current user; credentials and editing state
+  // clear whenever the account identity changes.
+  const prevUserIdRef = useRef<string | null>(user?.id ?? null);
+  useEffect(() => {
+    setProfileRole(user?.role ?? "rn");
+  }, [user?.id, user?.role]);
+  useEffect(() => {
+    const uid = user?.id ?? null;
+    if (prevUserIdRef.current === uid) return;
+    prevUserIdRef.current = uid;
+    setEditingRole(false);
+    // Role pickers reset too (loop14-2 m7): a previous account's
+    // lRole/rRole selection must not stamp the next sign-in.
+    setLRole("rn"); setRRole("rn");
+    setLEmail(""); setLPass(""); setLError(""); setLPassVisible(false);
+    setRName(""); setREmail(""); setRPass(""); setRConfirm("");
+    setRError(""); setRPassVisible(false); setRSuccess(false);
+  }, [user?.id]);
+
   // Embedded environments (APK WebView, in-app browsers, installed
   // standalone web apps): Google sign-in cannot run there, so the
   // social buttons are replaced with an explanatory notice below and

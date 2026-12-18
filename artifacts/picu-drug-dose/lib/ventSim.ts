@@ -6,20 +6,36 @@
  * such in the UI and the build report. Not for patient care.
  *
  * Constants traced to this app's own data:
- *  - Vt bands, Pplat target < 28 (limit ≤ 30), driving pressure ≤ 15,
- *    PEEP ≥ 5, SpO₂ 92–98 (mild–moderate PARDS) and 88–92 (severe
- *    PARDS), permissive hypercapnia pH ≥ 7.20 (7.15 severe):
- *    Ventilator & ABG module (PALICC 2023 · Harriet Lane 24e).
+ *  - Vt bands, plateau ≤ 28, driving pressure ≤ 15, SpO₂ 92–97
+ *    (mild–moderate PARDS) and 88–92 (severe PARDS), permissive
+ *    hypercapnia pH floor 7.20: PALICC-2. (Harriet Lane 24e sets no
+ *    Vt/plateau/driving-pressure targets — do not cite it for these.)
+ *    PEEP ≥ 5 warning is the app module's working minimum (PALICC-
+ *    based; Harriet Lane initial PEEP is 3–5).
  *  - Age rate guide: Vent Starter card (lib/ventStarter.ts).
  *  - pH from PaCO₂ + HCO₃: Henderson–Hasselbalch, the same relation
  *    the app's ABG Analyzer uses for its consistency check.
  *  - Post-op SpO₂ target "Normal >95%": lesion pathways.
  * Modelling simplifications (labelled, NOT sourced physiology):
- *  - per-case compliance / shunt / dead-space numbers, the recruitment
+ *  - per-case compliance / shunt / dead-space / CO₂-production
+ *    numbers, the recruitment
  *    drift per 15-minute step, the SpO₂ curve (standard Hill-type
  *    approximation, P50 26.6 mmHg), the HR response to hypoxaemia, and
  *    case SpO₂ targets where no sourced band exists (bronchiolitis,
  *    neonatal RDS).
+ *  - CO₂ model (audit 2026-12-12 fix): PaCO₂ = 863 × VCO₂ / alveolar
+ *    ventilation (mL/min), with a per-case VCO₂ (mL/kg/min, higher in
+ *    neonates) and dead space rescaled so protective settings pass:
+ *    RDS at neonatal rate/Vt, ARDS at rate ≤ 30 with permissive
+ *    hypercapnia. The previous anchor-to-initial model made RDS
+ *    mathematically unpassable and ARDS pass only at rate ≥ 40.
+ *  - Surfactant response (RDS): compliance rises as recruitment steps
+ *    run (×1.8 when fully recruited), so unchanged Pinsp delivers a
+ *    rising Vt — settings must come down, as the story says.
+ *  - Trigger is wired in SIMV: a higher (less sensitive) flow trigger
+ *    misses spontaneous breaths, scaling the effective spontaneous
+ *    rate. In (S)CMV/PCV+ it is display-only and labelled as such.
+ *    P ramp / ETS shape traces only and are labelled trace-only.
  *  - Round 4 (Hamilton C3 parameter completion): pressure support in
  *    SIMV delivers a spontaneous tidal volume of PS × the case's own
  *    compliance (the same compliance every other breath uses — no new
@@ -48,7 +64,7 @@ export interface VentSettings {
   rampMs: number; // P ramp / rise time, ms — shapes the pressure rise in PC + PS breaths
   etsPct: number; // expiratory trigger sensitivity, % of peak flow — cycles PS breaths off
   plimit: number; // high-pressure alarm limit (P limit), cmH2O
-  apneaSec: number; // apnea backup time, s — SIMV spontaneous-breath watch
+  apneaSec: number; // apnea backup time, s — spontaneous-breath watch (all modes)
 }
 
 export interface VentCase {
@@ -65,6 +81,7 @@ export interface VentCase {
   complianceMlPerCm: number; // total lung compliance mL/cmH2O
   resistanceFactor: number; // added pressure above plateau (flow/resistive)
   deadSpaceMl: number; // anatomic + apparatus, combined (simplification)
+  vco2MlKgMin: number; // CO2 production mL/kg/min (simplification; neonates higher)
   baseShunt: number; // 0–1 effective shunt at step 0
   recruitGain: number; // shunt reduction when fully recruited
   recruitPeep: number; // PEEP at/above which recruitment progresses
@@ -105,6 +122,7 @@ export const VENT_CASES: VentCase[] = [
     complianceMlPerCm: 2.5,
     resistanceFactor: 9,
     deadSpaceMl: 12,
+    vco2MlKgMin: 6,
     baseShunt: 0.18,
     recruitGain: 0.05,
     recruitPeep: 5,
@@ -136,6 +154,7 @@ export const VENT_CASES: VentCase[] = [
     complianceMlPerCm: 8,
     resistanceFactor: 4,
     deadSpaceMl: 45,
+    vco2MlKgMin: 5,
     baseShunt: 0.38,
     recruitGain: 0.16,
     recruitPeep: 10,
@@ -143,15 +162,15 @@ export const VENT_CASES: VentCase[] = [
     pao2Anchor: 58,
     hrBase: 130,
     spontRate: 2,
-    apneaPauseSec: 0,
+    apneaPauseSec: 9,
     initial: { mode: "volume", fio2: 0.8, peep: 5, vtMlKg: 9, pinsp: 25, rate: 22, tiSec: 0.9, triggerLMin: 1, ps: 10, rampMs: 100, etsPct: 25, plimit: 40, apneaSec: 15 },
     initialNote: "Vt 9 mL/kg with PEEP 5 — too big and too little PEEP for this lung.",
     spo2Low: 88,
     spo2High: 92,
-    spo2TargetLabel: "SpO₂ 88–92% acceptable in severe PARDS (PALICC 2023, Ventilator module)",
+    spo2TargetLabel: "SpO₂ 88–92% acceptable in severe PARDS (PALICC-2)",
     vtLow: 4,
     vtHigh: 6,
-    vtTargetLabel: "Vt 4–6 mL/kg in severe PARDS (Ventilator module)",
+    vtTargetLabel: "Vt 4–6 mL/kg case band (PALICC-2: generally 6–8, below 6 if needed for pressure limits, caution below 4)",
     hintTopicId: "vent-basics",
     hintLabel: "Ventilator Basics study topic",
   },
@@ -167,6 +186,7 @@ export const VENT_CASES: VentCase[] = [
     complianceMlPerCm: 7,
     resistanceFactor: 4,
     deadSpaceMl: 32,
+    vco2MlKgMin: 5,
     baseShunt: 0.28,
     recruitGain: 0.1,
     recruitPeep: 8,
@@ -174,12 +194,12 @@ export const VENT_CASES: VentCase[] = [
     pao2Anchor: 62,
     hrBase: 135,
     spontRate: 4,
-    apneaPauseSec: 0,
+    apneaPauseSec: 9,
     initial: { mode: "volume", fio2: 0.6, peep: 5, vtMlKg: 8, pinsp: 21, rate: 24, tiSec: 0.8, triggerLMin: 1, ps: 10, rampMs: 100, etsPct: 25, plimit: 40, apneaSec: 15 },
     initialNote: "PEEP 5 is below what the consolidated, recruitable lung needs.",
     spo2Low: 92,
-    spo2High: 98,
-    spo2TargetLabel: "SpO₂ 92–98% (PALICC mild–moderate band, Ventilator module)",
+    spo2High: 97, // matches the 92–97% label below (loop 3D: 98 must alarm as hyperoxia)
+    spo2TargetLabel: "SpO₂ 92–97% (PALICC-2 mild–moderate band)",
     vtLow: 6,
     vtHigh: 8,
     vtTargetLabel: "Vt 6–8 mL/kg (Ventilator module)",
@@ -198,6 +218,7 @@ export const VENT_CASES: VentCase[] = [
     complianceMlPerCm: 3.5,
     resistanceFactor: 4,
     deadSpaceMl: 16,
+    vco2MlKgMin: 6,
     baseShunt: 0.22,
     recruitGain: 0.08,
     recruitPeep: 6,
@@ -205,10 +226,10 @@ export const VENT_CASES: VentCase[] = [
     pao2Anchor: 70,
     hrBase: 145,
     spontRate: 3,
-    apneaPauseSec: 0,
+    apneaPauseSec: 9,
     initial: { mode: "volume", fio2: 0.5, peep: 4, vtMlKg: 8, pinsp: 22, rate: 28, tiSec: 0.7, triggerLMin: 1, ps: 10, rampMs: 100, etsPct: 25, plimit: 40, apneaSec: 15 },
     initialNote: "PEEP 4 is below the module minimum of 5 for a stiff post-bypass lung.",
-    spo2Low: 95,
+    spo2Low: 96, // label is ">95%": 95 itself is below target (loop 4D)
     spo2High: 100,
     spo2TargetLabel: "SpO₂ normal >95% after biventricular repair (lesion pathways)",
     vtLow: 6,
@@ -228,7 +249,8 @@ export const VENT_CASES: VentCase[] = [
     cxrCaption: "Diffuse ground-glass / white-out, low volumes (schematic)",
     complianceMlPerCm: 0.7,
     resistanceFactor: 5,
-    deadSpaceMl: 4,
+    deadSpaceMl: 2.8, // ≈2 mL/kg anatomic, low-dead-space neonatal circuit (rescaled, audit fix)
+    vco2MlKgMin: 7.5,
     baseShunt: 0.3,
     recruitGain: 0.14,
     recruitPeep: 5,
@@ -236,7 +258,7 @@ export const VENT_CASES: VentCase[] = [
     pao2Anchor: 55,
     hrBase: 155,
     spontRate: 0,
-    apneaPauseSec: 0,
+    apneaPauseSec: 9,
     initial: { mode: "pressure", fio2: 0.6, peep: 5, vtMlKg: 6, pinsp: 19, rate: 50, tiSec: 0.35, triggerLMin: 1, ps: 10, rampMs: 100, etsPct: 25, plimit: 40, apneaSec: 15 },
     initialNote: "Pressure mode at PIP 24 — watch what Vt that delivers as compliance changes.",
     spo2Low: 88,
@@ -295,7 +317,7 @@ export interface VentResult {
   spontRate: number;
   /** highest pressure any breath reaches: max(mandatory Ppeak, PEEP + PS) */
   peakPressure: number;
-  /** SIMV apnea watch fired: the case's longest spontaneous pause
+  /** Apnea watch fired (all modes): the case's longest spontaneous pause
    *  exceeds the set apnea time (backup breaths continue) */
   apnea: boolean;
   warnings: string[];
@@ -331,8 +353,13 @@ export function spo2FromPao2(pao2: number): number {
 /** Core deterministic step computation. Pure — same inputs, same outputs. */
 export function computeVent(c: VentCase, s: VentState): VentResult {
   const st = s.settings;
-  const comp = c.complianceMlPerCm;
-  const totalRate = st.mode === "simv" ? st.rate + c.spontRate : st.rate;
+  // Surfactant response (RDS): compliance improves as steps run.
+  const comp = c.complianceMlPerCm * (c.id === "rds" ? 1 + 0.8 * s.recruit : 1);
+  // Trigger sensitivity (SIMV): 1 L/min = baseline; a less sensitive
+  // (higher) trigger misses spontaneous breaths.
+  const triggerFactor = Math.min(1.1, Math.max(0.4, 1.2 - 0.2 * st.triggerLMin));
+  const effectiveSpontRate = st.mode === "simv" ? Math.round(c.spontRate * triggerFactor * 10) / 10 : 0;
+  const totalRate = st.rate + effectiveSpontRate;
   let vtMl: number;
   let pip: number;
   let pplat: number;
@@ -354,12 +381,16 @@ export function computeVent(c: VentCase, s: VentState): VentResult {
   // takes PS × the case's own compliance (the same compliance every
   // other breath uses), and those breaths ventilate too — they add
   // their own Vt × rate to minute and alveolar ventilation below.
-  const spontRate = st.mode === "simv" ? c.spontRate : 0;
+  const spontRate = effectiveSpontRate;
   const spontVtMl = st.mode === "simv" ? Math.max(0, st.ps) * comp : 0;
   /** Highest pressure any breath reaches: mandatory peak vs PEEP + PS. */
   const peakPressure = Math.max(pip, st.mode === "simv" ? st.peep + Math.max(0, st.ps) : pip);
   /** Apnea watch: the case's longest spontaneous pause vs the set time. */
-  const apnea = st.mode === "simv" && c.apneaPauseSec > 0 && c.apneaPauseSec > st.apneaSec;
+  // Apnea watch runs in EVERY mode (audit 2026-12-12 loop 2D): the
+  // Hamilton apnea backup watches for spontaneous pauses regardless of
+  // the mandatory mode, and the apnea-time control is shown in all
+  // modes — gating it to SIMV hid the alarm in volume/pressure modes.
+  const apnea = c.apneaPauseSec > 0 && c.apneaPauseSec > st.apneaSec;
 
   const ie = ieFromRateTi(totalRate, st.tiSec);
   const teSec = Math.max(0.05, ie.teSec);
@@ -371,18 +402,15 @@ export function computeVent(c: VentCase, s: VentState): VentResult {
   const teNeeded = c.resistanceFactor >= 8 ? st.tiSec * 3 : st.tiSec;
   const autoPeep = teSec < teNeeded;
 
-  // Ventilation → PaCO₂ (inverse to alveolar ventilation; case baseline
-  // is defined so the initial state is self-consistent — simplification).
+  // Ventilation → PaCO₂: alveolar gas relation PaCO₂ = 863 × VCO₂ / VA
+  // (VCO₂ and VA in mL/min). Per-case VCO₂ is a labelled
+  // simplification; the relation itself is standard physiology.
   const alveolarVentMl = Math.max(
-    50,
+    20,
     st.rate * Math.max(0, vtMl - c.deadSpaceMl) +
       spontRate * Math.max(0, spontVtMl - c.deadSpaceMl),
   );
-  const refAlveolar = c.initial.rate * Math.max(1, (c.initial.mode === "pressure"
-    ? Math.max(0, c.initial.pinsp) * comp
-    : c.initial.vtMlKg * c.weightKg) - c.deadSpaceMl);
-  const refPaco2 = 55; // every case starts hypercapnic-ish; see case stories
-  let paco2 = (refPaco2 * refAlveolar) / alveolarVentMl;
+  let paco2 = (863 * c.vco2MlKgMin * c.weightKg) / alveolarVentMl;
   if (autoPeep) paco2 *= 1.12; // trapped gas ventilates poorly (simplification)
   paco2 = clamp(paco2, 18, 120);
 
@@ -394,12 +422,12 @@ export function computeVent(c: VentCase, s: VentState): VentResult {
   const shunt = clamp(c.baseShunt - s.recruit * c.recruitGain, 0.03, 0.6);
   const pao2Alv = st.fio2 * 713 - paco2 / 0.8;
   const init = c.initial;
-  const initVtMl = init.mode === "pressure" ? Math.max(0, init.pinsp) * comp : init.vtMlKg * c.weightKg;
-  const initPplat = init.peep + initVtMl / comp;
+  const initVtMl = init.mode === "pressure" ? Math.max(0, init.pinsp) * c.complianceMlPerCm : init.vtMlKg * c.weightKg;
+  const initPplat = init.peep + initVtMl / c.complianceMlPerCm;
   const initPip = init.mode === "pressure" ? ppeakPressureControl(init.pinsp, init.peep) : initPplat + c.resistanceFactor;
   const initIe = ieFromRateTi(init.rate, init.tiSec);
   const initMap = meanAirwayPressure(initPip, init.peep, init.tiSec, Math.max(0.05, initIe.teSec));
-  const initAlv = init.fio2 * 713 - 55 / 0.8;
+  const initAlv = init.fio2 * 713 - 40 / 0.8;
   const recruitFactor = (1 - shunt) / (1 - c.baseShunt);
   const pao2 = clamp(
     c.pao2Anchor * (pao2Alv / initAlv) * (1 + (map - initMap) * 0.03) * recruitFactor,
@@ -409,34 +437,55 @@ export function computeVent(c: VentCase, s: VentState): VentResult {
   const spo2 = spo2FromPao2(pao2);
 
   // pH — Henderson–Hasselbalch (same relation as the ABG Analyzer).
-  const ph = 6.1 + Math.log10(c.hco3 / (0.03 * paco2));
+  // Warnings/gates use the DISPLAYED (rounded) pH (loop 9D):
+  // unrounded 7.196 shown as 7.20 must not warn "below the
+  // 7.20 floor" while the pH gate passes it.
+  const ph = Math.round((6.1 + Math.log10(c.hco3 / (0.03 * paco2))) * 100) / 100;
 
   // HR rises as SpO₂ falls below the case target (simplification).
   const hr = Math.round(c.hrBase + Math.max(0, c.spo2Low - spo2) * 2);
 
   const warnings: string[] = [];
   const alarms: string[] = [];
-  if (pplat > 30) alarms.push(`Plateau pressure ${pplat.toFixed(0)} cmH₂O exceeds the ≤30 limit (PALICC) — reduce Vt / driving pressure.`);
-  else if (pplat > 28) warnings.push(`Plateau pressure ${pplat.toFixed(0)} cmH₂O is above the <28 target (PALICC) — reduce Vt or driving pressure.`);
+  if (pplat > 30) alarms.push(`Plateau pressure ${pplat.toFixed(0)} cmH₂O exceeds 30 cmH₂O (PALICC-2 limit ≤28) — reduce Vt / driving pressure.`);
+  else if (pplat > 28) warnings.push(`Plateau pressure ${pplat.toFixed(0)} cmH₂O is above the PALICC-2 ≤28 limit — reduce Vt or driving pressure.`);
   if (driving > 15) warnings.push(`Driving pressure ${driving.toFixed(0)} cmH₂O exceeds the ≤15 target — smaller Vt or more PEEP-driven recruitment.`);
   if (vtMlKg > 10) alarms.push(`Vt ${vtMlKg.toFixed(1)} mL/kg — severe overdistension / air-leak risk. Reduce Vt now.`);
   else if (vtMlKg > c.vtHigh) warnings.push(`Vt ${vtMlKg.toFixed(1)} mL/kg is above the case band (${c.vtTargetLabel}).`);
   if (vtMlKg < c.vtLow) warnings.push(`Vt ${vtMlKg.toFixed(1)} mL/kg is below the case band (${c.vtTargetLabel}) — ventilation may suffer.`);
+  // Spontaneous (PS) breaths are the same lung (loop 8D): their Vt
+  // is judged against the same case band, with the same >10
+  // mL/kg severe-overdistension alarm as mandatory breaths.
+  if (st.mode === "simv") {
+    const spontVtMlKg = spontVtMl / c.weightKg;
+    if (spontVtMlKg > 10) alarms.push(`Spontaneous Vt ${spontVtMlKg.toFixed(1)} mL/kg — severe overdistension / air-leak risk. Reduce PS now.`);
+    else if (spontVtMlKg > c.vtHigh) warnings.push(`Spontaneous Vt ${spontVtMlKg.toFixed(1)} mL/kg is above the case band (${c.vtTargetLabel}) — reduce PS.`);
+    else if (spontVtMlKg < c.vtLow) warnings.push(`Spontaneous Vt ${spontVtMlKg.toFixed(1)} mL/kg is below the case band (${c.vtTargetLabel}) — increase PS to support the spontaneous breaths.`);
+  }
   if (autoPeep) alarms.push("Auto-PEEP risk: expiratory time is too short — air trapping. Lower the rate or shorten Ti to lengthen Te.");
   if (st.peep < 5) warnings.push("PEEP below 5 cmH₂O — the module minimum; derecruitment risk.");
   if (spo2 < c.spo2Low) alarms.push(`SpO₂ ${spo2}% is below the case target (${c.spo2TargetLabel}).`);
-  if (ph < 7.15) alarms.push(`pH ${ph.toFixed(2)} — severe acidosis, below even the severe-PARDS permissive floor of 7.15.`);
-  else if (ph < 7.2) warnings.push(`pH ${ph.toFixed(2)} — below the permissive-hypercapnia floor of 7.20. Improve ventilation.`);
+  // Hyperoxia alarm (audit 2026-12-12 loop 2D): above-target SpO₂ on
+  // high FiO₂ previously passed silently (FiO₂ 1.0 in ARDS/RDS scored
+  // 70/passed). Oxygen is a drug — wean FiO₂ into the target band.
+  if (spo2 > c.spo2High) alarms.push(`SpO₂ ${spo2}% is ABOVE the case target (${c.spo2TargetLabel}) — hyperoxia: wean FiO₂ down into the target band.`);
+  if (ph < 7.15) alarms.push(`pH ${ph.toFixed(2)} — severe acidosis, well below the PALICC-2 permissive-hypercapnia floor of 7.20.`);
+  else if (ph < 7.2) warnings.push(`pH ${ph.toFixed(2)} — below the PALICC-2 permissive-hypercapnia floor of 7.20. Improve ventilation.`);
+  if (ph > 7.55) alarms.push(`pH ${ph.toFixed(2)} — severe respiratory alkalosis: over-ventilation. Reduce rate / Vt / Pinsp.`);
+  else if (ph > 7.45) warnings.push(`pH ${ph.toFixed(2)} — respiratory alkalosis: minute ventilation is more than this case needs.`);
   if (paco2 > 70) warnings.push(`PaCO₂ ${paco2.toFixed(0)} mmHg is high — check minute ventilation and dead space.`);
   if (peakPressure > st.plimit) alarms.push(`Peak pressure ${peakPressure.toFixed(0)} cmH₂O exceeds the set P limit (${st.plimit} cmH₂O) — reduce Vt / pressure, or raise the limit deliberately.`);
   if (apnea) alarms.push(`Apnea watch: this patient pauses spontaneous breathing for up to ${c.apneaPauseSec} s — longer than the set apnea time (${st.apneaSec} s). Mandatory backup breaths continue at the set rate.`);
   if (st.mode === "simv" && st.ps <= 0 && c.spontRate > 0) warnings.push("Pressure support is 0 — the spontaneous breaths are unassisted. Set PS above PEEP to support them.");
+  if (st.mode === "simv" && triggerFactor < 0.85 && c.spontRate > 0) warnings.push(`Flow trigger ${st.triggerLMin} L/min is insensitive — spontaneous breaths are being missed (effective spontaneous rate ${spontRate}/min of ${c.spontRate}/min). Lower the trigger.`);
+  const cycleSec = st.rate > 0 ? 60 / st.rate : 0;
+  if (st.tiSec >= cycleSec - 0.1) alarms.push(`Invalid combination: Ti ${st.tiSec}s leaves almost no expiratory time at rate ${st.rate}/min (cycle ${cycleSec.toFixed(2)}s). The ventilator enforces a minimum Te — shorten Ti or lower the rate.`);
 
   const flowLs = inspiratoryFlowLs(vtMl, st.tiSec);
   return {
     vtMl, vtMlKg, pip, pplat, driving, map, teSec, autoPeep,
     minuteVentMl: st.rate * vtMl + spontRate * spontVtMl, alveolarVentMl, pao2, spo2, paco2,
-    ph: Math.round(ph * 100) / 100, hr, warnings, alarms,
+    ph, hr, warnings, alarms,
     totalRate,
     spontVtMl, spontRate, peakPressure, apnea,
     mvL: minuteVentL(st.rate, vtMl) + minuteVentL(spontRate, spontVtMl),
@@ -493,12 +542,67 @@ export function scoreVent(c: VentCase, s: VentState): VentScore {
   }
   if (r.pplat <= 28 && r.driving <= 15) {
     score += 25;
-    feedback.push(`✓ Pressures: plateau ${r.pplat.toFixed(0)} cmH₂O (<28) and driving pressure ${r.driving.toFixed(0)} cmH₂O (≤15) are within PALICC limits.`);
+    feedback.push(`✓ Pressures: plateau ${r.pplat.toFixed(0)} cmH₂O (≤28) and driving pressure ${r.driving.toFixed(0)} cmH₂O (≤15) are within PALICC-2 limits.`);
   } else {
-    feedback.push(`✗ Pressures: plateau ${r.pplat.toFixed(0)} cmH₂O / driving ${r.driving.toFixed(0)} cmH₂O exceed PALICC limits (plateau <28, driving ≤15).`);
+    feedback.push(`✗ Pressures: plateau ${r.pplat.toFixed(0)} cmH₂O / driving ${r.driving.toFixed(0)} cmH₂O exceed PALICC-2 limits (plateau ≤28, driving ≤15).`);
   }
   if (r.autoPeep) feedback.push("✗ Air trapping (auto-PEEP) is still present — lengthen expiratory time.");
-  return { score, feedback, passed: score >= 70 && r.alarms.length === 0 };
+  if (r.apnea) feedback.push("✗ Apnea watch is alarming — the set apnea time is shorter than this patient's longest spontaneous pause. Lengthen it deliberately.");
+  // Pass gates (loops 2D/6D/7D): a case cannot pass with a violated
+  // target however good the other numbers are. SpO₂ must finish
+  // INSIDE the target band (hyperoxia fails exactly like
+  // hypoxaemia), plateau and driving pressure must be within the
+  // PALICC-2 limits the feedback itself marks ✗ (plateau ≤28,
+  // driving ≤15), and pH must be inside the acceptable band
+  // (7.20 permissive-hypercapnia floor to 7.45). Before loop 6D a
+  // learner could pass with injurious pressures or a pH outside
+  // the band on score + SpO₂ + no-alarms alone.
+  const spo2InBand = r.spo2 >= c.spo2Low && r.spo2 <= c.spo2High;
+  const pressuresInLimits = r.pplat <= 28 && r.driving <= 15;
+  const phInBand = r.ph >= 7.2 && r.ph <= 7.45;
+  // Loop 7D: Vt is a pass gate too, not just 20 points — a case
+  // cannot pass with the tidal volume outside its band however
+  // good the gases look; and in SIMV the pressure-supported
+  // breaths (PEEP + PS, outside the mandatory plateau gate)
+  // must also stay within the plateau limit.
+  const vtInBand = r.vtMlKg >= c.vtLow && r.vtMlKg <= c.vtHigh;
+  const psInLimits =
+    s.settings.mode !== "simv" || s.settings.peep + s.settings.ps <= 28;
+  // Loop 8D: spontaneous Vt in the case band (SIMV) and PEEP ≥ 5
+  // are pass gates too — previously a case could pass with PS
+  // breaths far above the band (even >10 mL/kg) or PEEP < 5 on
+  // score alone, both merely warnings.
+  const spontVtMlKg = r.spontVtMl / c.weightKg;
+  const spontVtInBand =
+    s.settings.mode !== "simv" ||
+    (spontVtMlKg >= c.vtLow && spontVtMlKg <= c.vtHigh);
+  const peepInLimits = s.settings.peep >= 5;
+  if (score >= 70 &&
+      !(spo2InBand && pressuresInLimits && phInBand && vtInBand &&
+        psInLimits && spontVtInBand && peepInLimits)) {
+    feedback.push(
+      "✗ Pass gate: the score is not enough on its own — SpO₂ in band, Vt and (in SIMV) spontaneous Vt in the case band, PEEP ≥5, plateau ≤28, driving pressure ≤15, SIMV PEEP + PS ≤28 and pH 7.20–7.45 must all hold to pass.",
+    );
+  }
+  // Loop 9D: a warning is not a pass — previously 291 sweep
+  // passes carried warnings, 99 with insensitive-trigger
+  // "spontaneous breaths are being missed" (and PS 0 /
+  // PaCO₂ > 70 warnings). Passing means no alarms AND no
+  // warnings; every case (and SIMV) remains solvable clean.
+  const warningsOk = r.warnings.length === 0;
+  if (score >= 70 && !warningsOk) {
+    feedback.push(
+      `✗ Pass gate: unresolved warning(s) — ${r.warnings.join(" ")}`,
+    );
+  }
+  return {
+    score,
+    feedback,
+    passed:
+      score >= 70 && spo2InBand && pressuresInLimits && phInBand &&
+      vtInBand && psInLimits && spontVtInBand && peepInLimits &&
+      r.alarms.length === 0 && warningsOk,
+  };
 }
 
 /**

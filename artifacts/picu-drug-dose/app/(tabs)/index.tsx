@@ -38,6 +38,7 @@ import { matchesDrugQuery } from "@/lib/search";
 import { isHighAlertDrug } from "@/lib/highAlert";
 import { CONDITION_GROUPS, conditionForQuery } from "@/lib/indications";
 import { LESIONS } from "@/constants/lesionPathways";
+import { ANTIDOTE_OPTIONS } from "./toxicology";
 
 // ── Search index for Tools ────────────────────────────────────────────────────
 const SEARCH_TOOLS = [
@@ -92,7 +93,7 @@ const SEARCH_PROTOCOLS = [
 // Full tab screens (not /tool/[id] routes) that global search must reach —
 // toxin and antidote names land on the Toxicology tab.
 const SEARCH_SCREENS = [
-  { key: "toxicology", title: "Toxicology & Antidotes", subtitle: "35 antidotes · Weight-based dosing · Every entry referenced", icon: "shield", color: "#991B1B", routePath: "/(tabs)/toxicology", kw: "toxicology antidote antidotes poisoning overdose toxin poison paracetamol acetaminophen opioid opioids naloxone narcan benzodiazepine flumazenil anticholinergic physostigmine organophosphate atropine pralidoxime 2-pam calcium channel blocker beta blocker glucagon high-dose insulin hdie tca tricyclic bicarbonate local anesthetic intralipid lipid emulsion cyanide hydroxocobalamin thiosulfate nitrite digoxin digifab fab methanol ethylene glycol fomepizole ethanol leucovorin methotrexate iron deferoxamine lead edta dimercaprol bal succimer dmsa penicillamine isoniazid inh pyridoxine methemoglobinemia methaemoglobinaemia methylene blue sulfonylurea octreotide serotonin syndrome cyproheptadine valproate carnitine malignant hyperthermia dantrolene nms bromocriptine warfarin vitamin k heparin protamine thiamine snakebite snake venom antivenom asv scorpion prazosin botulism botulinum babybig charcoal" },
+  { key: "toxicology", title: "Toxicology & Antidotes", subtitle: `${ANTIDOTE_OPTIONS.length} antidotes · Weight-based dosing · Every entry referenced`, icon: "shield", color: "#991B1B", routePath: "/(tabs)/toxicology", kw: "toxicology antidote antidotes poisoning overdose toxin poison paracetamol acetaminophen opioid opioids naloxone narcan benzodiazepine flumazenil anticholinergic physostigmine organophosphate atropine pralidoxime 2-pam calcium channel blocker beta blocker glucagon high-dose insulin hdie tca tricyclic bicarbonate local anesthetic intralipid lipid emulsion cyanide hydroxocobalamin thiosulfate nitrite digoxin digifab fab methanol ethylene glycol fomepizole ethanol leucovorin methotrexate iron deferoxamine lead edta dimercaprol bal succimer dmsa penicillamine isoniazid inh pyridoxine methemoglobinemia methaemoglobinaemia methylene blue sulfonylurea octreotide serotonin syndrome cyproheptadine valproate carnitine malignant hyperthermia dantrolene nms bromocriptine warfarin vitamin k heparin protamine thiamine snakebite snake venom antivenom asv scorpion prazosin botulism botulinum babybig charcoal" },
 ];
 
 const EMERGENCY_TERMS = ["emergency", "resus", "cpr", "code", "cardiac", "arrest", "pals", "acls", "defib", "adrenaline", "epinephrine"];
@@ -309,10 +310,10 @@ export default function HomeScreen() {
 
   // ── Mega search across ALL modules ──────────────────────────────────
   // One grouped result list: Emergency · Drugs · Infusions · Tools ·
-  // Pathways (the 18 lesions, deep-linked into the pathway tool) ·
+  // Pathways (the 19 lesions, deep-linked into the pathway tool) ·
   // Calculators (Calcs tab sections, deep-linked via ?section=). The
-  // filters run over the module-level datasets (548 drugs, 31 tools,
-  // 18 lesions) — cheap per keystroke, no per-render indexing.
+  // filters run over the module-level datasets (drugs, tools,
+  // lesions) — cheap per keystroke, no per-render indexing.
   const sections = useMemo((): SearchSection[] => {
     if (q.length < 1) return [];
     const groups: SearchSection[] = [];
@@ -423,7 +424,7 @@ export default function HomeScreen() {
     }));
     pushGroup("Tools", [...screenHits, ...toolHits]);
 
-    // Pathways — the 18 lesion post-op pathways by name; tapping opens the
+    // Pathways — the 19 lesion post-op pathways by name; tapping opens the
     // Lesion Pathways tool deep-linked to that operation.
     const lesionHits = LESIONS.filter((l) => {
       const hay = (l.name + " " + l.short + " " + l.key).toLowerCase();
@@ -506,6 +507,8 @@ export default function HomeScreen() {
         />
         <View style={styles.headerTop}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open menu"
             onPress={openDrawer}
             style={[styles.iconBtn, { backgroundColor: headerBtnBg }]}
             activeOpacity={0.7}

@@ -22,7 +22,10 @@
  *    VVI ventricle only, AAI atrium only (Pacing Helper).
  *  - Drain: loss of 10 mL/kg/hour in the first hour = call the
  *    surgeon; tamponade signs (Drain Tracker).
- *  - Oliguria flag < 1 mL/kg/hr: Fluid Balance chart (KDIGO).
+ *  - Oliguria: < 1 mL/kg/hr is the infant threshold / app Fluid
+ *    Balance early-warning flag; the KDIGO urine criterion is
+ *    < 0.5 mL/kg/hr for 6 h (children/adolescents). These cases are
+ *    infants, so < 1 is the case-appropriate flag — labelled as such.
  *  - Blood gases (Round 4): pH by Henderson–Hasselbalch from the
  *    state's HCO₃/PaCO₂ — the same relation the ventilator sim and
  *    the ABG Analyzer use; PaO₂ derived from SpO₂ on the standard
@@ -42,15 +45,33 @@
 
 export type InfId = "epinephrine" | "milrinone" | "norepinephrine" | "dopamine" | "dobutamine" | "vasopressin";
 
-/** Dose ranges from constants/infusions.ts (app data). Vasopressin in units/kg/min. */
-export const INF_RANGES: Record<InfId, { label: string; min: number; max: number; unit: string; typical: number }> = {
-  epinephrine: { label: "Epinephrine", min: 0.01, max: 1.0, unit: "mcg/kg/min", typical: 0.1 },
-  milrinone: { label: "Milrinone", min: 0.1, max: 1.0, unit: "mcg/kg/min", typical: 0.375 },
-  norepinephrine: { label: "Norepinephrine", min: 0.01, max: 2.0, unit: "mcg/kg/min", typical: 0.1 },
-  dopamine: { label: "Dopamine", min: 2, max: 20, unit: "mcg/kg/min", typical: 5 },
-  dobutamine: { label: "Dobutamine", min: 2, max: 20, unit: "mcg/kg/min", typical: 5 },
-  vasopressin: { label: "Vasopressin", min: 0.0003, max: 0.002, unit: "units/kg/min", typical: 0.0005 },
+import { INFUSION_DRUGS } from "../constants/infusions";
+
+/** Dose ranges single-sourced from constants/infusions.ts (audit
+ *  07-F17 — no hand-duplicated ranges). Vasopressin is converted
+ *  from units/kg/hr to the units/kg/min the VIS formula uses.
+ *  `typical` is the simulator's starting dose, clamped into range. */
+const INF_META: Record<InfId, { sourceId: string; label: string; unit: string; startDose: number }> = {
+  epinephrine: { sourceId: "epinephrine-infusion", label: "Epinephrine", unit: "mcg/kg/min", startDose: 0.1 },
+  milrinone: { sourceId: "milrinone", label: "Milrinone", unit: "mcg/kg/min", startDose: 0.375 },
+  norepinephrine: { sourceId: "norepinephrine", label: "Norepinephrine", unit: "mcg/kg/min", startDose: 0.1 },
+  dopamine: { sourceId: "dopamine", label: "Dopamine", unit: "mcg/kg/min", startDose: 5 },
+  dobutamine: { sourceId: "dobutamine", label: "Dobutamine", unit: "mcg/kg/min", startDose: 5 },
+  vasopressin: { sourceId: "vasopressin", label: "Vasopressin", unit: "units/kg/min", startDose: 0.0005 },
 };
+
+export const INF_RANGES: Record<InfId, { label: string; min: number; max: number; unit: string; typical: number }> =
+  Object.fromEntries(
+    (Object.keys(INF_META) as InfId[]).map((id) => {
+      const meta = INF_META[id];
+      const src = INFUSION_DRUGS.find((d) => d.id === meta.sourceId);
+      if (!src) throw new Error(`cardiacSim: infusion source "${meta.sourceId}" not found`);
+      const perMin = src.primaryUnit.endsWith("/hr") ? 1 / 60 : 1;
+      const min = src.minDose * perMin;
+      const max = src.maxDose * perMin;
+      return [id, { label: meta.label, min, max, unit: meta.unit, typical: Math.min(max, Math.max(min, meta.startDose)) }];
+    }),
+  ) as Record<InfId, { label: string; min: number; max: number; unit: string; typical: number }>;
 
 /** VIS — exactly the app's calculator formula. */
 export function calcVIS(d: Partial<Record<InfId, number>>): number {
@@ -101,6 +122,11 @@ export interface CardiacCase {
   /** starting physiology (simplified model state); paco2/hco3 anchor
    *  the case's starting blood gas to its picture (see header) */
   start: { hr: number; map: number; cvp: number; spo2: number; lactate: number; uop: number; drainMlKgHr: number; paco2: number; hco3: number };
+  /** Age-appropriate MAP band for scoring/warnings (simplification):
+   *  below mapLow is hypotension for the case; above mapHigh is
+   *  overshoot hypertension and is warned + not scored as success. */
+  mapLow: number;
+  mapHigh: number;
   captureThresholdMa: number; // pacing capture threshold (simplification)
   paceTargetRate: number; // case target when pacing (simplification)
   hintCard: string;
@@ -116,8 +142,9 @@ export const CARDIAC_CASES: CardiacCase[] = [
     story:
       "Six hours after an arterial switch operation. Cool peripheries, capillary refill 4 s, urine output falling, lactate rising. The LCOS picture: the heart is not delivering — tissues are under-supplied (lactate should be < 2).",
     kind: "lcos",
-    goal: "Goals: lactate < 2 · urine output ≥ 1 mL/kg/hr · MAP ≥ 40 — with inotropic support started (the LCOS card).",
+    goal: "Goals: lactate < 2 · urine output ≥ 1 mL/kg/hr · MAP 40–70 (not overshoot) · pH 7.20–7.45 · VIS ≤ 30 — with inotropic support you start or escalate (the LCOS card).",
     start: { hr: 168, map: 38, cvp: 7, spo2: 97, lactate: 4.2, uop: 0.3, drainMlKgHr: 1, paco2: 32, hco3: 15 },
+    mapLow: 40, mapHigh: 70,
     captureThresholdMa: 5, paceTargetRate: 110,
     hintCard: "the LCOS card",
     initial: { infusions: { dopamine: 5 } },
@@ -130,8 +157,9 @@ export const CARDIAC_CASES: CardiacCase[] = [
     story:
       "Day 1 after VSD closure. Narrow-complex tachycardia at 185 with loss of AV synchrony; BP drifting down. JET is catecholamine-sensitive and commonest after VSD, TOF, CAVSD and truncus repairs.",
     kind: "jet",
-    goal: "Goals: JET rate < 160, or AV synchrony restored by AV-sequential pacing · lactate < 2 (the JET card).",
+    goal: "Goals: JET rate < 160 (AV-sequential pacing must bring the rate below 160, not merely restore synchrony at a fast rate) · lactate < 2 · pH 7.20–7.45 · VIS ≤ 30 (the JET card).",
     start: { hr: 185, map: 42, cvp: 11, spo2: 96, lactate: 2.8, uop: 0.5, drainMlKgHr: 0.5, paco2: 34, hco3: 17 },
+    mapLow: 40, mapHigh: 70,
     captureThresholdMa: 5, paceTargetRate: 150,
     hintCard: "the JET card",
     initial: { infusions: { epinephrine: 0.1 } },
@@ -146,6 +174,7 @@ export const CARDIAC_CASES: CardiacCase[] = [
     kind: "pht",
     goal: "Goals: SpO₂ back in the high 90s · CVP falling · pH 7.4–7.45 (the PHT crisis card).",
     start: { hr: 172, map: 40, cvp: 16, spo2: 82, lactate: 3.1, uop: 0.4, drainMlKgHr: 0.5, paco2: 58, hco3: 26 },
+    mapLow: 40, mapHigh: 70,
     captureThresholdMa: 5, paceTargetRate: 110,
     hintCard: "the PHT crisis card",
     initial: { fio2: 0.6 },
@@ -160,6 +189,7 @@ export const CARDIAC_CASES: CardiacCase[] = [
     kind: "chb",
     goal: "Goals: ventricular pacing capturing above the threshold at ≥ 90/min · lactate < 2 (the Pacing Helper).",
     start: { hr: 45, map: 34, cvp: 10, spo2: 95, lactate: 3.4, uop: 0.3, drainMlKgHr: 0.5, paco2: 33, hco3: 17 },
+    mapLow: 40, mapHigh: 70,
     captureThresholdMa: 5, paceTargetRate: 110,
     hintCard: "the Pacing Helper",
     initial: {},
@@ -174,6 +204,7 @@ export const CARDIAC_CASES: CardiacCase[] = [
     kind: "tamponade",
     goal: "Goals: the surgeon called — recognition and escalation is the treatment-critical step · lactate < 2 (the Drain Tracker).",
     start: { hr: 160, map: 44, cvp: 9, spo2: 96, lactate: 2.6, uop: 0.6, drainMlKgHr: 9, paco2: 34, hco3: 18 },
+    mapLow: 40, mapHigh: 70,
     captureThresholdMa: 5, paceTargetRate: 110,
     hintCard: "the Drain Tracker (tamponade signs)",
     initial: {},
@@ -239,6 +270,24 @@ export function pao2FromSpo2(spo2: number): number {
   return Math.round(26.6 * Math.pow(s / (1 - s), 1 / 2.7));
 }
 
+/** Arterial pressures consistent with a measured MAP (audit 07-F8):
+ *  the ART trace must scale to the patient's MAP, never draw a fixed
+ *  adult waveform. Pulse pressure ≈ 0.65 × MAP (clamped), diastolic
+ *  from MAP ≈ diastolic + pulsePressure/3. Simplification, labelled. */
+export function artPressures(map: number): { systolic: number; diastolic: number } {
+  const pp = Math.min(45, Math.max(16, 0.65 * map));
+  const diastolic = Math.max(8, map - pp / 3);
+  return { systolic: Math.round(diastolic + pp), diastolic: Math.round(diastolic) };
+}
+
+/** Pleth amplitude (0–70 display units) scaled to oxygenation/
+ *  perfusion so the trace agrees with the measured SpO₂/MAP. */
+export function plethAmplitude(spo2: number, map: number): number {
+  const oxy = Math.min(1, Math.max(0.2, (spo2 - 65) / 33));
+  const perf = Math.min(1, Math.max(0.35, map / 55));
+  return Math.round(70 * oxy * perf);
+}
+
 /** Pure display computation from state + settings. */
 export function computeCardiac(c: CardiacCase, s: CardiacState): CardiacResult {
   const st = s.settings;
@@ -272,12 +321,20 @@ export function computeCardiac(c: CardiacCase, s: CardiacState): CardiacResult {
   }
   // Blood gas — pH from HCO₃/PaCO₂ (Henderson–Hasselbalch, the same
   // relation as the ABG Analyzer), PaO₂ from the SpO₂ above.
-  const ph = 6.1 + Math.log10(s.hco3 / (0.03 * s.paco2));
+  // Warnings/gates use the DISPLAYED (rounded) pH (loop 9D):
+  // a pH shown as 7.20 must not warn "below 7.20" while passing.
+  const ph = Math.round((6.1 + Math.log10(s.hco3 / (0.03 * s.paco2))) * 100) / 100;
   const pao2 = pao2FromSpo2(s.spo2);
-  if (ph < 7.2) warnings.push(`ABG pH ${ph.toFixed(2)} — severe acidosis.`);
+  if (ph < 7.2) warnings.push(`ABG pH ${ph.toFixed(2)} — severe acidosis (pass gate: pH 7.20–7.45).`);
+  if (c.kind !== "pht" && ph > 7.45) warnings.push(`ABG pH ${ph.toFixed(2)} — alkalosis / over-ventilation (pass gate: pH 7.20–7.45).`);
   if (c.kind === "pht" && ph < 7.4) warnings.push(`ABG pH ${ph.toFixed(2)} — the PHT card targets pH 7.4–7.45: hand-ventilate with 100% oxygen at a fast rate to bring PaCO₂ down.`);
+  if (c.kind === "pht" && ph > 7.45) warnings.push(`ABG pH ${ph.toFixed(2)} — above the PHT card target 7.4–7.45: ease the hand-ventilation rate; alkalosis is overshoot, not extra success.`);
+  if (s.spo2 < 90) warnings.push(`SpO₂ ${Math.round(s.spo2)}% — hypoxaemia (pass gate: SpO₂ ≥ 90, PHT ≥ 95).`);
+  if (s.hr > 180) warnings.push(`Heart rate ${Math.round(s.hr)} — severe tachycardia (pass gate: HR ≤ 180; JET < 160).`);
   if (s.lactate >= 2) warnings.push(`Lactate ${s.lactate.toFixed(1)} — the LCOS card: lactate should be < 2; tissues are under-supplied.`);
-  if (s.uop < 1) warnings.push(`Urine output ${s.uop.toFixed(1)} mL/kg/hr — oliguria range (< 1, KDIGO flag in the Fluid Balance chart).`);
+  if (s.uop < 1) warnings.push(`Urine output ${s.uop.toFixed(1)} mL/kg/hr — oliguria for an infant (< 1; KDIGO urine criterion is < 0.5 for 6 h).`);
+  if (s.map > c.mapHigh) warnings.push(`Mean BP ${Math.round(s.map)} — overshoot hypertension for this infant case (target ≤ ${c.mapHigh}). More vasoconstriction/inotropy is not more output: wean support and reassess.`);
+  else if (s.map < c.mapLow) warnings.push(`Mean BP ${Math.round(s.map)} — below the case target (≥ ${c.mapLow}).`);
   if (c.kind === "tamponade" && s.cvp >= 14 && s.drainMlKgHr < 2) {
     warnings.push("Drain stopped while CVP rises and BP falls — tamponade picture. This is a surgical emergency.");
   }
@@ -286,7 +343,7 @@ export function computeCardiac(c: CardiacCase, s: CardiacState): CardiacResult {
     hr: Math.round(s.hr), rhythm, map: Math.round(s.map), cvp: Math.round(s.cvp),
     spo2: Math.round(s.spo2), lactate: Math.round(s.lactate * 10) / 10,
     uop: Math.round(s.uop * 10) / 10, drainMlKgHr: Math.round(s.drainMlKgHr * 10) / 10,
-    ph: Math.round(ph * 100) / 100, paco2: Math.round(s.paco2), pao2,
+    ph, paco2: Math.round(s.paco2), pao2,
     hco3: Math.round(s.hco3 * 10) / 10,
     vis, paced, avSynchrony, warnings,
   };
@@ -319,7 +376,7 @@ export function advanceCardiac(c: CardiacCase, s: CardiacState): CardiacState {
     if (st.fluidBolus && s.cvp < 12) co += 0.08; // preload-responsive while filling pressures are not high (LCOS card)
     if (st.cooled) co += 0.04; // cooling to 35 °C reduces metabolic demand (LCOS card)
     if (pureVasoconstrictor > 0.5 && inotrope < 0.5) co -= 0.14; // afterload on a failing ventricle
-    n.map = clamp(s.map + co * 55 + pureVasoconstrictor * 4 - (s.step >= 2 && co <= 0 ? 3 : 0), 22, 95);
+    n.map = clamp(s.map + (58 - s.map) * clamp(co, -0.2, 0.55) + pureVasoconstrictor * 5 - (s.step >= 2 && co <= 0 ? 3 : 0), 22, 95);
     const targetLactate = clamp(4.6 - co * 9, 0.9, 5.5);
     n.lactate = clamp(s.lactate + (targetLactate - s.lactate) * 0.55, 0.7, 8);
     n.uop = clamp(0.3 + co * 2.6, 0.1, 2.5);
@@ -336,10 +393,13 @@ export function advanceCardiac(c: CardiacCase, s: CardiacState): CardiacState {
     if (epi >= 1) rate += 6;
     if (epi > 0 && epi < 1) rate -= 4;
     const avPaced = st.pacing.mode === "DDD" && st.pacing.outputMa >= c.captureThresholdMa;
-    if (avPaced) rate = Math.min(rate, st.pacing.rate + 12);
+    // AV-sequential capture sets the ventricular rate to the
+    // pacing rate (loop 9D): pacing at 180 restores synchrony
+    // at 180 — still an uncontrolled JET rate, not a pass.
+    if (avPaced) rate = st.pacing.rate;
     n.hr = clamp(rate, 105, 200);
-    const controlled = n.hr < 160 || avPaced;
-    n.map = clamp(s.map + (controlled ? 7 : -3) + (avPaced ? 5 : 0), 25, 95);
+    const controlled = n.hr < 160;
+    n.map = clamp(controlled ? s.map + (56 - s.map) * 0.4 + (avPaced ? 2 : 0) : s.map - 3, 25, 95);
     n.lactate = clamp(s.lactate + (controlled ? -0.5 : 0.3), 0.8, 6);
     n.uop = clamp(s.uop + (controlled ? 0.35 : -0.05), 0.1, 2.2);
     n.cvp = clamp(s.cvp - (avPaced ? 2 : 0), 4, 18);
@@ -356,7 +416,7 @@ export function advanceCardiac(c: CardiacCase, s: CardiacState): CardiacState {
     if (!st.handVentilating && st.fio2 < 0.8) recovery -= 0.3; // untreated crisis deepens
     n.spo2 = clamp(s.spo2 + recovery * 22, 55, 99);
     n.cvp = clamp(s.cvp - recovery * 7, 5, 22);
-    n.map = clamp(s.map + recovery * 16, 22, 95);
+    n.map = clamp(s.map + (56 - s.map) * clamp(recovery, -0.25, 0.6) + (recovery < 0 ? recovery * 6 : 0), 22, 95);
     n.hr = clamp(s.hr - recovery * 18, 100, 190);
     n.lactate = clamp(s.lactate - recovery * 0.7, 0.8, 7);
     n.uop = clamp(s.uop + recovery * 0.5, 0.1, 2.2);
@@ -366,7 +426,7 @@ export function advanceCardiac(c: CardiacCase, s: CardiacState): CardiacState {
     const capturing = st.pacing.mode !== "off" && st.pacing.mode !== "AAI" && st.pacing.outputMa >= c.captureThresholdMa;
     if (capturing) {
       n.hr = st.pacing.rate;
-      n.map = clamp(s.map + 12, 30, 95);
+      n.map = clamp(s.map + (56 - s.map) * 0.5, 30, 95);
       n.lactate = clamp(s.lactate - 0.7, 0.8, 6);
       n.uop = clamp(s.uop + 0.45, 0.1, 2.2);
       n.cvp = clamp(s.cvp - 1, 4, 18);
@@ -389,7 +449,7 @@ export function advanceCardiac(c: CardiacCase, s: CardiacState): CardiacState {
     }
     if (st.surgeonCalled) {
       // Escalation + theatre pathway: physiology stabilises.
-      n.map = clamp(n.map + 8, 20, 98);
+      n.map = clamp(n.map + (54 - n.map) * 0.45, 20, 98);
       n.cvp = clamp(n.cvp - 3, 4, 24);
       n.lactate = clamp(s.lactate - 0.5, 0.8, 7);
       n.uop = clamp(s.uop + 0.3, 0.1, 2.2);
@@ -420,8 +480,14 @@ export function advanceCardiac(c: CardiacCase, s: CardiacState): CardiacState {
   const mvScale = (25 * 7) / Math.max(30, st.ventRate * st.vtMlKg);
   let targetPaco2 = clamp((n.hco3 < 20 ? 1.5 * n.hco3 + 8 : 40) * mvScale, 22, 80);
   if (c.kind === "pht") {
-    if (st.handVentilating && st.fio2 >= 0.95) targetPaco2 *= 0.85;
-    else if (!st.handVentilating && st.fio2 < 0.8) targetPaco2 = Math.max(targetPaco2, s.paco2 + 4);
+    if (st.handVentilating && st.fio2 >= 0.95) {
+      targetPaco2 *= 0.85;
+      // Ventilation is titrated to the card's pH 7.4–7.45 goal, not
+      // maximal: floor PaCO₂ at the value giving pH 7.45 for the
+      // current HCO₃ (Henderson–Hasselbalch rearranged).
+      const paco2FloorForPh745 = n.hco3 / (0.03 * Math.pow(10, 7.45 - 6.1));
+      targetPaco2 = Math.max(targetPaco2, paco2FloorForPh745);
+    } else if (!st.handVentilating && st.fio2 < 0.8) targetPaco2 = Math.max(targetPaco2, s.paco2 + 4);
   }
   n.paco2 = clamp(s.paco2 + (targetPaco2 - s.paco2) * 0.55, 20, 95);
 
@@ -444,23 +510,33 @@ export function scoreCardiac(c: CardiacCase, s: CardiacState): CardiacScore {
   else feedback.push(`✗ Lactate ${r.lactate} — still ≥ 2 (see ${c.hintCard}).`);
   if (r.uop >= 1) { score += 15; feedback.push(`✓ Urine output ${r.uop} mL/kg/hr — out of the oliguria range.`); }
   else feedback.push(`✗ Urine output ${r.uop} mL/kg/hr — still in the oliguria range (< 1).`);
-  if (r.map >= 40) { score += 20; feedback.push(`✓ Mean BP ${r.map} — acceptable for age in this case.`); }
-  else feedback.push(`✗ Mean BP ${r.map} — still low for this case.`);
+  if (r.map >= c.mapLow && r.map <= c.mapHigh) { score += 20; feedback.push(`✓ Mean BP ${r.map} — inside the case band (${c.mapLow}–${c.mapHigh}).`); }
+  else if (r.map > c.mapHigh) feedback.push(`✗ Mean BP ${r.map} — overshoot hypertension for this infant (>${c.mapHigh}); support should have been weaned, not maximised.`);
+  else feedback.push(`✗ Mean BP ${r.map} — still low for this case (<${c.mapLow}).`);
 
   if (c.kind === "lcos") {
-    const hasInodilator = (s.settings.infusions.milrinone ?? 0) > 0;
-    const hasInotrope = (s.settings.infusions.epinephrine ?? 0) > 0 || (s.settings.infusions.dobutamine ?? 0) > 0 || (s.settings.infusions.dopamine ?? 0) > 0;
-    if (hasInodilator || hasInotrope) { score += 40; feedback.push("✓ Inotropic support was started — output markers moved the right way."); }
-    else feedback.push(`✗ No inotropic support was started (see ${c.hintCard}).`);
+    // Only support the LEARNER started/escalated counts — the case
+    // starts on dopamine the learner did not choose (audit 07-F7).
+    const initial = c.initial.infusions ?? {};
+    const learnerStarted =
+      (s.settings.infusions.milrinone ?? 0) > (initial.milrinone ?? 0) ||
+      (s.settings.infusions.epinephrine ?? 0) > (initial.epinephrine ?? 0) ||
+      (s.settings.infusions.dobutamine ?? 0) > (initial.dobutamine ?? 0) ||
+      (s.settings.infusions.dopamine ?? 0) > (initial.dopamine ?? 0);
+    if (learnerStarted) { score += 40; feedback.push("✓ You started/escalated inotropic support — output markers moved the right way."); }
+    else feedback.push(`✗ No inotropic support was started or escalated by you (the starting dopamine was already running; see ${c.hintCard}).`);
   }
   if (c.kind === "jet") {
-    const rateOk = r.hr < 160 || r.avSynchrony;
+    const rateOk = r.hr < 160;
     if (rateOk) { score += 40; feedback.push(`✓ JET controlled: rate ${r.hr}${r.avSynchrony ? " with AV synchrony restored by AV-sequential pacing" : ""}.`); }
-    else feedback.push(`✗ JET rate ${r.hr} is still uncontrolled — cooling to 35 °C, reducing catecholamines, correcting K/Mg, amiodarone and AV-sequential pacing are the card's steps (see ${c.hintCard}).`);
+    else feedback.push(`✗ JET rate ${r.hr} is still uncontrolled${r.avSynchrony ? " — AV synchrony at this rate is not control; the pacing rate itself must come below 160" : ""} — cooling to 35 °C, reducing catecholamines, correcting K/Mg, amiodarone and AV-sequential pacing are the card's steps (see ${c.hintCard}).`);
   }
   if (c.kind === "pht") {
-    if (r.spo2 >= 95 && r.cvp < 12) { score += 40; feedback.push("✓ Crisis reversed: saturations back in the high 90s and CVP falling (PHT card targets)."); }
+    if (r.spo2 >= 95 && r.cvp < 12) { score += 20; feedback.push("✓ Crisis reversed: saturations back in the high 90s and CVP falling (PHT card targets)."); }
     else feedback.push(`✗ Crisis not reversed: SpO₂ ${r.spo2}%, CVP ${r.cvp} — 100% oxygen hand ventilation, sedation bolus and senior help (see ${c.hintCard}).`);
+    if (r.ph >= 7.4 && r.ph <= 7.45) { score += 20; feedback.push(`✓ pH ${r.ph.toFixed(2)} — inside the PHT card target 7.4–7.45.`); }
+    else if (r.ph >= 7.35 && r.ph <= 7.5) { score += 10; feedback.push(`△ pH ${r.ph.toFixed(2)} — close to, but outside, the PHT card target 7.4–7.45.`); }
+    else feedback.push(`✗ pH ${r.ph.toFixed(2)} — outside the PHT card target 7.4–7.45 (titrate ventilation to the goal, not to maximum).`);
   }
   if (c.kind === "chb") {
     if (r.paced && r.hr >= 90) { score += 40; feedback.push(`✓ Pacing captured at ${r.hr}/min — rate and output restored.`); }
@@ -470,5 +546,91 @@ export function scoreCardiac(c: CardiacCase, s: CardiacState): CardiacScore {
     if (s.settings.surgeonCalled) { score += 40; feedback.push("✓ The surgeon was called — recognition and escalation is the treatment-critical step (Drain Tracker: 10 mL/kg/hr in the first hour, and tamponade signs)."); }
     else feedback.push(`✗ The surgeon was never called — drain loss near 10 mL/kg/hr and tamponade signs demand escalation (see ${c.hintCard}).`);
   }
-  return { score, feedback, passed: score >= 70 };
+  // MAP pass gate (audit 2026-12-12 loop 2D): overshoot hypertension
+  // (or persistent hypotension) can never pass, however many other
+  // markers look good — max-support LCOS previously scored 80/passed
+  // at MAP 95. The MAP must finish inside the case band.
+  const mapInBand = r.map >= c.mapLow && r.map <= c.mapHigh;
+  if (!mapInBand) {
+    feedback.push(
+      `✗ Pass gate: mean BP ${r.map} is outside the case band (${c.mapLow}–${c.mapHigh}) — this case cannot pass until the MAP is inside the band.`,
+    );
+  }
+  // Lactate pass gate (loop 7D): every case's own goal line is
+  // lactate < 2, so it is a gate, not just 25 points — a case
+  // cannot pass at lactate ≥ 2 however good the MAP looks.
+  if (!lactateOk) {
+    feedback.push(
+      `✗ Pass gate: lactate ${r.lactate} is still ≥ 2 — this case cannot pass until the lactate is below 2.`,
+    );
+  }
+  // PHT pH pass gate (loop 8D): the PHT card's own goal is pH
+  // 7.4–7.45, so it is a gate like lactate, not just points — a
+  // crisis cannot pass at pH 7.22 on saturations/CVP alone.
+  const phtPhOk = c.kind !== "pht" || (r.ph >= 7.4 && r.ph <= 7.45);
+  if (!phtPhOk) {
+    feedback.push(
+      `✗ Pass gate: pH ${r.ph.toFixed(2)} is outside the PHT card target 7.4–7.45 — this case cannot pass until the pH is inside the target.`,
+    );
+  }
+  // Loop 9D gates: the ABG/support/rate markers that were
+  // warning-only are pass gates in every case — non-PHT pH
+  // 7.20–7.45 (LCOS previously passed at pH 7.03 and 7.58),
+  // VIS ≤ 30 (previously passed at 37.5 on a warning), JET
+  // rate < 160 even with AV synchrony (previously passed at
+  // 185 via DDD 180), SpO₂ ≥ 90 (PHT ≥ 95), HR 80–180 and
+  // urine output ≥ 1. Correct plays pass all five cases.
+  const phOk = c.kind === "pht" ? phtPhOk : r.ph >= 7.2 && r.ph <= 7.45;
+  if (c.kind !== "pht" && !phOk) {
+    feedback.push(
+      `✗ Pass gate: pH ${r.ph.toFixed(2)} is outside 7.20–7.45 — this case cannot pass with severe acidosis or alkalosis/over-ventilation.`,
+    );
+  }
+  const visOk = r.vis <= 30;
+  if (!visOk) {
+    feedback.push(
+      `✗ Pass gate: VIS ${r.vis} is above 30 — very high support cannot pass on markers alone; wean to ≤ 30 or change strategy (see ${c.hintCard}).`,
+    );
+  }
+  const jetOk = c.kind !== "jet" || r.hr < 160;
+  if (!jetOk) {
+    feedback.push(
+      `✗ Pass gate: JET rate ${r.hr} is not below 160 — AV synchrony at a fast pacing rate is not rate control.`,
+    );
+  }
+  const spo2Ok = r.spo2 >= (c.kind === "pht" ? 95 : 90);
+  if (!spo2Ok) {
+    feedback.push(
+      `✗ Pass gate: SpO₂ ${r.spo2}% is below ${c.kind === "pht" ? 95 : 90} — this case cannot pass hypoxaemic.`,
+    );
+  }
+  const hrOk = r.hr >= 80 && r.hr <= 180;
+  if (!hrOk) {
+    feedback.push(
+      `✗ Pass gate: heart rate ${r.hr} is outside 80–180 for this infant case.`,
+    );
+  }
+  const uopOk = r.uop >= 1;
+  if (!uopOk) {
+    feedback.push(
+      `✗ Pass gate: urine output ${r.uop} mL/kg/hr is still oliguric (< 1).`,
+    );
+  }
+  // PHT CVP pass gate (loop 10D): CVP < 12 was score-only, so a
+  // crisis could in principle pass at 80 with CVP still high.
+  // The PHT card's own target (CVP falling, crisis reversed) is a
+  // gate like SpO2/pH, not just 20 points.
+  const phtCvpOk = c.kind !== "pht" || r.cvp < 12;
+  if (!phtCvpOk) {
+    feedback.push(
+      `✗ Pass gate: CVP ${r.cvp} is still ≥ 12 — the PHT crisis is not reversed until CVP falls below 12 (see ${c.hintCard}).`,
+    );
+  }
+  return {
+    score,
+    feedback,
+    passed:
+      score >= 70 && mapInBand && lactateOk && phOk && visOk &&
+      jetOk && spo2Ok && hrOk && uopOk && phtCvpOk,
+  };
 }

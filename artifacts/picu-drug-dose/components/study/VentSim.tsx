@@ -53,14 +53,15 @@ const CXR_FILMS: Partial<Record<VentCase["cxr"], { uri: string; credit: string }
 function CxrPanel({ c, isDark }: { c: VentCase; isDark: boolean }) {
   const ts = useTs();
   const p = palette(isDark);
-  const film = CXR_FILMS[c.cxr];
+  const [failed, setFailed] = useState(false);
+  const film = failed ? undefined : CXR_FILMS[c.cxr];
   const caption = c.cxrCaption.replace(/\s*\(schematic\)\s*$/, "");
   if (!film) {
     return (
       <View>
         <PostopSchematic />
         <Text style={{ fontSize: Math.round(11 * ts), color: p.tm, textAlign: "center", marginTop: 4 }}>
-          {caption} — schematic: no open-licence film is available for the post-op case.
+          {caption} — {failed ? "film could not load (offline?); schematic shown instead." : "schematic: no open-licence film is available for the post-op case."}
         </Text>
       </View>
     );
@@ -70,7 +71,7 @@ function CxrPanel({ c, isDark }: { c: VentCase; isDark: boolean }) {
       {/* Lightbox: the real film on a near-black panel, as on a
           radiology viewer, whatever the app theme */}
       <View style={{ backgroundColor: "#05080C", borderRadius: 10, padding: 8 }}>
-        <Image source={{ uri: film.uri }} style={{ width: "100%", height: 232, borderRadius: 6 }} resizeMode="contain" />
+        <Image source={{ uri: film.uri }} style={{ width: "100%", height: 232, borderRadius: 6 }} resizeMode="contain" accessibilityRole="image" accessibilityLabel={`Chest X-ray film for ${c.title}`} onError={() => setFailed(true)} />
       </View>
       <Text style={{ fontSize: Math.round(11 * ts), color: p.tm, textAlign: "center", marginTop: 4 }}>
         {caption} — real chest radiograph.
@@ -311,13 +312,15 @@ function teachLine(key: keyof VentSettings, b: VentResult, a: VentResult, next: 
     case "fio2":
       return `FiO₂ now ${next.fio2.toFixed(2)} — run a step to see SpO₂ and PaO₂ respond.`;
     case "triggerLMin":
-      return `Flow trigger ${next.triggerLMin} L/min — the flow the patient must draw to trigger a breath.`;
+      return next.mode === "simv"
+        ? `Flow trigger ${next.triggerLMin} L/min — effective spontaneous rate now ${a.spontRate}/min (a less sensitive trigger misses breaths).`
+        : `Flow trigger ${next.triggerLMin} L/min — display-only in this mode in the simulator (wired in SIMV, where it sets how many spontaneous breaths are sensed).`;
     case "ps":
       return `Pressure support ${next.ps} cmH₂O above PEEP: each spontaneous breath now takes ≈ ${a.spontVtMl.toFixed(0)} mL (PS × compliance) — run a step to see PaCO₂ respond.`;
     case "rampMs":
-      return `P ramp ${next.rampMs} ms — the pressure rise is ${next.rampMs >= 150 ? "gentler" : next.rampMs <= 50 ? "sharper" : "unchanged in feel"}; watch the pressure trace's upstroke.`;
+      return `P ramp ${next.rampMs} ms (trace-only in this simulator) — the pressure rise is ${next.rampMs >= 150 ? "gentler" : next.rampMs <= 50 ? "sharper" : "unchanged in feel"}; watch the pressure trace's upstroke.`;
     case "etsPct":
-      return `ETS ${next.etsPct}% — supported breaths cycle off when their flow decays to ${next.etsPct}% of peak (${next.etsPct >= 25 ? "earlier" : "later"} cycling).`;
+      return `ETS ${next.etsPct}% (trace timing in this simulator) — supported breaths cycle off when their flow decays to ${next.etsPct}% of peak (${next.etsPct >= 25 ? "earlier" : "later"} cycling).`;
     case "plimit":
       return a.peakPressure > next.plimit
         ? `Peak pressure ${a.peakPressure.toFixed(0)} cmH₂O is now ABOVE the P limit (${next.plimit}) — the high-pressure alarm fires.`
@@ -365,9 +368,13 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
     // before/after values for the change just made.
     const key = Object.keys(patch)[0] as keyof VentSettings;
     const next = { ...state.settings, ...patch };
+    // Ti/rate guard (Hamilton enforces a minimum Te): Ti may not
+    // consume the whole cycle. Minimum Te 0.2 s in this simulator.
+    const maxTi = Math.max(0.3, 60 / next.rate - 0.2);
+    if (next.tiSec > maxTi) next.tiSec = Math.round(maxTi * 10) / 10;
     setFb(teachLine(key, r, computeVent(c, { ...state, settings: next }), next, c));
     if (key === "mode") setSelDial(null);
-    setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+    setState((s) => ({ ...s, settings: next }));
   };
   const runStep = () => {
     setState((s) => advanceVent(c, s));
@@ -382,7 +389,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
   if (r.spo2 < c.spo2Low) deviceAlarms.push(`LOW SpO₂ — ${r.spo2}%`);
   if (r.ph < 7.15) deviceAlarms.push(`SEVERE ACIDOSIS — pH ${r.ph.toFixed(2)}`);
   const deviceWarnings: string[] = [];
-  if (r.pplat > 28 && r.pip <= 35) deviceWarnings.push(`HIGH PLATEAU PRESSURE — ${r.pplat.toFixed(0)} cmH₂O (limit < 28)`);
+  if (r.pplat > 28 && r.pip <= 35) deviceWarnings.push(`HIGH PLATEAU PRESSURE — ${r.pplat.toFixed(0)} cmH₂O (PALICC-2 limit ≤ 28)`);
   if (r.vtMlKg > c.vtHigh) deviceWarnings.push(`HIGH TIDAL VOLUME — ${r.vtMlKg.toFixed(1)} mL/kg`);
 
   const leakPct = c.id === "rds" ? 8 : 0; // labelled simplification (see report)
@@ -442,7 +449,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
           <View style={{ backgroundColor: MONITOR_BG, borderRadius: 10, padding: 9, gap: 7 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <Text style={{ fontSize: Math.round(11 * ts), color: "#F8FAFC", fontWeight: "900", letterSpacing: 0.5 }}>
-                {st.mode === "pressure" ? "PCV — PRESSURE CONTROL" : st.mode === "simv" ? "SIMV — VC + SPONTANEOUS" : "(S)CMV — VOLUME CONTROL"}
+                {st.mode === "pressure" ? "PCV+ — PRESSURE CONTROL" : st.mode === "simv" ? "SIMV — VC + SPONTANEOUS" : "(S)CMV — VOLUME CONTROL"}
               </Text>
               <Text style={{ fontSize: Math.round(10 * ts), color: "#64748B", fontWeight: "700" }}>SIM {state.step * 15}/60 MIN</Text>
             </View>
@@ -452,7 +459,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
               <View style={{ width: 84, justifyContent: "space-between", paddingVertical: 2 }}>
                 <DeviceVal label="Ppeak" value={r.pip.toFixed(0)} unit="cmH₂O" />
                 <DeviceVal label="VTe" value={String(exhaledVt)} unit="mL" />
-                <DeviceVal label="VTe/kg" value={r.vtMlKg.toFixed(1)} unit="mL/kg" />
+                <DeviceVal label="VTe/kg" value={(exhaledVt / c.weightKg).toFixed(1)} unit="mL/kg" />
                 <DeviceVal label="MV" value={r.mvL.toFixed(2)} unit="L/min" />
                 <DeviceVal label="MAP" value={r.map.toFixed(1)} unit="cmH₂O" />
               </View>
@@ -526,7 +533,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <SweepTrace points={ecgCycle("sinus")} color={HR_GREEN} tick={tick} height={24} min={-30} max={100} cycleSec={60 / Math.max(30, r.hr)} windowSec={3} />
-            <SweepTrace points={plethCycle()} color={SPO2_CYAN} tick={tick} height={24} min={0} max={80} cycleSec={60 / Math.max(30, r.hr)} windowSec={3} />
+            <SweepTrace points={plethCycle(r.spo2, 55)} color={SPO2_CYAN} tick={tick} height={24} min={0} max={80} cycleSec={60 / Math.max(30, r.hr)} windowSec={3} />
           </View>
           <View>
             <Text style={{ color: SPO2_CYAN, fontSize: 10, fontWeight: "800" }}>SpO₂</Text>
@@ -537,8 +544,8 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
         {/* Set-vs-measured detail strip (C3 conventions) */}
         <View style={{ gap: 3 }}>
           {[
-            ["Mode (C3 style)", st.mode === "volume" ? "(S)CMV — volume control" : st.mode === "simv" ? "SIMV — volume control + spontaneous" : "PCV — pressure control"],
-            ["Vt set / exhaled", st.mode === "volume" ? `${Math.round(st.vtMlKg * c.weightKg)} mL / ${exhaledVt} mL (${r.vtMlKg.toFixed(1)} mL/kg)` : `— / ${exhaledVt} mL (${r.vtMlKg.toFixed(1)} mL/kg)`],
+            ["Mode (C3 style)", st.mode === "volume" ? "(S)CMV — volume control" : st.mode === "simv" ? "SIMV — volume control + spontaneous" : "PCV+ — pressure control"],
+            ["Vt set / exhaled", st.mode === "volume" ? `${Math.round(st.vtMlKg * c.weightKg)} mL / ${exhaledVt} mL (${(exhaledVt / c.weightKg).toFixed(1)} mL/kg exhaled)` : `— / ${exhaledVt} mL (${(exhaledVt / c.weightKg).toFixed(1)} mL/kg exhaled)`],
             ["f set / f total", `${st.rate} / ${r.totalRate} per min`],
             ["I:E (from f + Ti)", r.ieText],
             ["Trigger (flow)", `${st.triggerLMin} L/min`],
@@ -548,7 +555,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
             ...(st.mode === "simv" ? [["PS / spont Vt", `${st.ps} cmH₂O above PEEP / ≈ ${r.spontVtMl.toFixed(0)} mL × ${r.spontRate}/min (ETS ${st.etsPct}%)`] as [string, string]] : []),
             ...(st.mode !== "volume" ? [["P ramp", `${st.rampMs} ms`] as [string, string]] : []),
             ["P limit / peak pressure", `${st.plimit} cmH₂O / ${r.peakPressure.toFixed(0)} cmH₂O`],
-            ...(st.mode === "simv" ? [["Apnea time", `${st.apneaSec} s${r.apnea ? " — ALARM: pause exceeds it" : ""}`] as [string, string]] : []),
+            ["Apnea time", `${st.apneaSec} s${r.apnea ? " — ALARM: pause exceeds it" : ""}`] as [string, string],
             ...(leakPct ? [["Leak (model)", `${leakPct}%`] as [string, string]] : []),
           ].map(([k, v]) => (
             <View key={k} style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
@@ -583,7 +590,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
             pH {r.ph.toFixed(2)} · PaCO₂ {r.paco2.toFixed(0)} · PaO₂ {r.pao2.toFixed(0)} · HCO₃ {c.hco3} · SpO₂ {r.spo2}%
           </Text>
           <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginTop: 4 }}>
-            ABG after step {state.step} {state.step === 0 ? "(starting gas)" : ""} — the gas responds to your settings over the 15-minute steps: change a parameter, then run time forward.
+            Model gas at step {state.step} {state.step === 0 ? "(starting settings)" : ""} — in this simplified simulator the gas is recomputed immediately from the current settings (recruitment/compliance evolve over the 15-minute steps). In a real patient, allow time after a change before re-checking a gas.
           </Text>
         </CCard>
       ) : (
@@ -592,7 +599,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
           <Text style={{ fontSize: Math.round(13 * ts), color: p.tp, fontWeight: "600" }}>SpO₂ target: {c.spo2TargetLabel}</Text>
           <Text style={{ fontSize: Math.round(13 * ts), color: p.tp, fontWeight: "600", marginTop: 2 }}>Tidal volume: {c.vtTargetLabel}</Text>
           <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginTop: 6 }}>
-            Pass mark: score ≥ 70 at the end of the case with no active alarms. Engine watch-points: plateau &lt; 28 · driving ≤ 15 · Te long enough for the lung to empty.
+            Pass mark: score ≥ 70 at the end of the case with no active alarms. Engine watch-points: plateau ≤ 28 · driving ≤ 15 · Te long enough for the lung to empty.
           </Text>
         </CCard>
       )}
@@ -614,7 +621,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
                 }}
               >
                 <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "800", color: p.tp }}>
-                  {m === "volume" ? "(S)CMV" : m === "simv" ? "SIMV" : "PCV"}
+                  {m === "volume" ? "(S)CMV" : m === "simv" ? "SIMV" : "PCV+"}
                 </Text>
                 <Text style={{ fontSize: Math.round(10.5 * ts), color: p.tm }}>
                   {m === "pressure" ? "pressure control" : m === "simv" ? "VC + spontaneous" : "volume control"}
@@ -623,7 +630,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
             ))}
           </View>
           <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginBottom: 4 }}>
-            Machine face modelled on Hamilton C3 conventions (Pinsp above PEEP, (S)CMV / SIMV / PCV naming, set-vs-measured layout) — functional conventions only; no Hamilton graphics or logos.
+            Machine face modelled on Hamilton C3 conventions (Pinsp above PEEP, (S)CMV / SIMV / PCV+ naming, set-vs-measured layout) — functional conventions only; no Hamilton graphics or logos.
           </Text>
           {state.settings.mode === "simv" ? (
             <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginBottom: 4 }}>
@@ -639,16 +646,16 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
           )}
           <Stepper isDark={isDark} label="f (set rate)" unit="/min" value={state.settings.rate} step={2} min={8} max={60} onChange={(v) => set({ rate: v })} />
           <Stepper isDark={isDark} label="Ti" unit="s" value={state.settings.tiSec} step={0.1} min={0.3} max={1.5} onChange={(v) => set({ tiSec: v })} />
-          <Stepper isDark={isDark} label="Trigger (flow)" unit="L/min" value={state.settings.triggerLMin} step={0.5} min={0.5} max={5} onChange={(v) => set({ triggerLMin: v })} />
+          <Stepper isDark={isDark} label="Trigger (flow)" unit="L/min" value={state.settings.triggerLMin} step={0.5} min={0.5} max={5} onChange={(v) => set({ triggerLMin: v })} hint={state.settings.mode === "simv" ? "Wired in SIMV: a higher (less sensitive) trigger misses spontaneous breaths." : "Display-only in this mode in the simulator; wired in SIMV."} />
           {state.settings.mode === "simv" ? (
             <>
               <Stepper isDark={isDark} label="Pressure support (PS)" unit="cmH₂O above PEEP" value={state.settings.ps} step={1} min={0} max={20} onChange={(v) => set({ ps: v })} hint={`≈ ${Math.round(r.spontVtMl)} mL per spontaneous breath (PS × case compliance, simplified model)`} />
-              <Stepper isDark={isDark} label="ETS" unit="% of peak flow" value={state.settings.etsPct} step={5} min={5} max={70} onChange={(v) => set({ etsPct: v })} hint="Supported breaths cycle off when inspiratory flow decays to this share of its peak." />
+              <Stepper isDark={isDark} label="ETS" unit="% of peak flow" value={state.settings.etsPct} step={5} min={5} max={70} onChange={(v) => set({ etsPct: v })} hint="Trace timing in this simulator: supported breaths cycle off when inspiratory flow decays to this share of its peak." />
               <Stepper isDark={isDark} label="Apnea time" unit="s" value={state.settings.apneaSec} step={5} min={5} max={30} onChange={(v) => set({ apneaSec: v })} hint={c.apneaPauseSec > 0 ? `This case's longest spontaneous pause is ${c.apneaPauseSec} s — a shorter set time alarms.` : "Backup watch on spontaneous breathing (this case makes no long pauses)."} />
             </>
           ) : null}
           {state.settings.mode !== "volume" ? (
-            <Stepper isDark={isDark} label="P ramp (rise time)" unit="ms" value={state.settings.rampMs} step={25} min={0} max={300} onChange={(v) => set({ rampMs: v })} hint="How fast pressure climbs to its set level — watch the pressure trace's upstroke." />
+            <Stepper isDark={isDark} label="P ramp (rise time)" unit="ms" value={state.settings.rampMs} step={25} min={0} max={300} onChange={(v) => set({ rampMs: v })} hint="Trace-only in this simulator: how fast pressure climbs to its set level — watch the pressure trace's upstroke." />
           ) : null}
           <Stepper isDark={isDark} label="P limit (alarm)" unit="cmH₂O" value={state.settings.plimit} step={1} min={20} max={50} onChange={(v) => set({ plimit: v })} hint={`Peak pressure now ${r.peakPressure.toFixed(0)} cmH₂O (mandatory peak vs PEEP + PS).`} />
           <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, marginTop: 4 }}>
@@ -743,8 +750,8 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
       ) : null}
 
       <CRef isDark={isDark}>
-        Simplified training model. Thresholds (plateau &lt; 28, driving ≤ 15, Vt bands, SpO₂ bands, pH floor 7.20)
-        are from the app&apos;s Ventilator &amp; ABG module (PALICC 2023 · Harriet Lane 24e) and Vent Starter card;
+        Simplified training model. Thresholds (plateau ≤ 28, driving ≤ 15, Vt bands, SpO₂ bands, pH floor 7.20)
+        are PALICC-2 (Harriet Lane 24e sets no Vt/plateau targets) and the Vent Starter card;
         per-case lung numbers are teaching approximations, not patient data.
       </CRef>
     </View>

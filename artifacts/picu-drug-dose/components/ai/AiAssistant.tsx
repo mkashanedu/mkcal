@@ -1,56 +1,38 @@
 /**
- * PeadsCal Assistant — grounded AI chat (v14).
+ * PeadsCal Assistant — app-data answers only (v16).
  *
- * Safety design (the whole point of this screen):
- *  - Every question is matched against ALL of the app's own verified
- *    data first (lib/aiGrounding.ts `gatherGrounding`: formulary +
- *    infusions + lesion pathways + lab ranges + pearls) and the
- *    matched entries travel with it. The server prompt allows answers
- *    ONLY from that data and requires a fixed refusal sentence
- *    otherwise.
- *  - Every grounded AI reply passes the numeric guard
- *    (lib/aiClient.ts): if it contains any number that was not in the
- *    data sent, the reply is discarded and a locally-built summary of
- *    the same entries is shown instead. No dosing number can
- *    originate from the AI.
- *  - v14: when NO app data covers a question, a general-knowledge
- *    answer may be given (server task "general") — clearly LABELLED
- *    in the UI as general knowledge, not app-verified, and screened
- *    locally for dose patterns (a reply containing a per-kg dose is
- *    discarded). Dose questions with no local data keep the refusal
- *    behaviour — doses NEVER come from the AI.
- *  - Every unanswered-by-app-data question is recorded in the
- *    on-device gap list (lib/gapList.ts) — the work queue for the
- *    verify-and-add pipeline.
- *  - Dose-verify is computed LOCALLY (formulary range × weight); the
- *    AI may only re-phrase the local verdict, and any failure shows
- *    the local verdict word-for-word.
- *  - Every AI message carries a Report button (Play policy), the
- *    header carries the fixed disclaimer, and history stays on this
- *    device. Offline: the input is disabled with a plain note.
+ * AI-generated answers are DISABLED (user decision 2026-12-13):
+ * no general AI answers and no grounded AI prose. Every question
+ * is matched against the app's own verified data
+ * (lib/aiGrounding.ts `gatherGrounding`) and the matched entries
+ * are shown exactly as stored (localEntrySummary). Questions
+ * with no app-data match get a clear refusal/redirect and are
+ * recorded in the on-device gap list — no network call is made.
+ * Dose Verify is computed locally (formulary range x weight).
+ * Works fully offline.
  */
 import React, { useEffect, useRef, useState } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 
 import { CCard, CChip, CRef, CTitle, palette, useTs } from "@/components/cardiac/CardiacUI";
-import { useOnlineStatus } from "@/components/OfflineBanner";
-import { ByokSettings } from "@/components/ai/ByokSettings";
 import {
-  ChatMessage, callAi, clearChatHistory, loadChatHistory, numbersAreGrounded, saveChatHistory,
+  ChatMessage, clearChatHistory, loadChatHistory, looksTruncated,
+  saveChatHistory,
 } from "@/lib/aiClient";
+import { strictNumber } from "@/lib/plausibility";
 import {
-  drugToEntry, gatherGrounding, localEntrySummary, verifyDoseLocal,
+  gatherGrounding, localEntrySummary, verifyDoseLocal,
 } from "@/lib/aiGrounding";
 import { addGapQuestion, clearGapList, loadGapList, type GapQuestion } from "@/lib/gapList";
 import { shareText } from "@/lib/shareText";
 import { DRUGS, Drug } from "@/constants/allDrugs";
 import { matchesDrugQuery } from "@/lib/search";
-import { useWeight } from "@/context/WeightContext";
+import { useWeight, useSyncedWeightText, usePatientChangeReset } from "@/context/WeightContext";
 
+export { looksTruncated };
 const ACCENT = "#7C3AED";
 const REFUSAL = "This information is not in the app's data — please check the formulary.";
-const GENERAL_LABEL = "General knowledge — not app-verified";
 const QUICK_CHIPS = [
   "What is the dose of paracetamol?",
   "Adrenaline dose in cardiac arrest?",
@@ -59,29 +41,138 @@ const QUICK_CHIPS = [
 ];
 const DOSE_UNITS = ["mg", "mcg", "g", "units", "mmol", "mEq", "mL"];
 
-/** Questions that ask for a dose/quantity — these never get a general answer. */
-const DOSE_QUESTION_RE = /\b(dose|dosage|kitni|kitna|dose kitni|mg|mcg|per\s*kg|\/kg|infusion rate)\b/i;
-/** Backstop screen for general replies: any per-kg / per-time dose pattern. */
-const DOSE_REPLY_RE = /\d+(?:\.\d+)?\s*(?:mg|mcg|µg|g|units?|iu|mmol|meq)\s*\/\s*(?:kg|hr|hour|min|day)\b/i;
+/** Questions that ask for a dose/quantity — these never get a general answer.
+ *  Loop36-B: widened beyond dose/dosage — amount/dosing/regimen/
+ *  prescribe/administer/tablet/puff/drop/bolus/unit forms and
+ *  frequency asks ("how often") are dose questions too, so an
+ *  unknown-drug dose ask is refused, never sent to general AI.
+ *  Loop37-B: dosage FORMS (injection/syrup/suppository/nebulise/
+ *  ointment/spoon…), frequency shorthand (BD/TDS/q6h/twice daily/
+ *  per day), repeat/maximum/loading/titrate, routes, and Roman-Urdu
+ *  asks (khurak, kab dun, teeka, goli, chamach) are dose questions
+ *  too — probed bypasses in reaudit-loop36-2. Loop38 (final-
+ *  audit1): strength/concentration/dilution/volume/ceiling/
+ *  upper-limit, fill-line/draw-up, pump/push-over/speed and
+ *  crush/shake admin technique, plus Roman-Urdu quantity/
+ *  timing/route (miqdar, pilana, subah-sham, nas/gosht/sui/
+ *  ghol, wazan, martaba) are dose questions too. Guard-fix
+ *  (final-audit2): missed/double-next, boond drops, doodh/pani
+ *  ke sath vehicle, stop-or-finish and do-dafa asks are dose
+ *  questions too; bare "raat" no longer triggers (only raat-ko-
+ *  dun/deni timing), so "Bacha kyun rota hai raat ko?" stays a
+ *  general question. Fail-closed: an unknown-drug question
+ *  touching any of these is refused. */
+export const DOSE_QUESTION_RE =
+  /\b(dose|dosage|dosing|kitni|kitna|kitne|how much|how many|how often|how long|quantity|amount|regimen|prescri\w*|administer\w*|inject\w*|give|given|mg|mcg|ml|mmol|meq|grams?|milligrams?|micrograms?|tablets?|capsules?|puffs?|drops?|bolus|units?|per\s*kg|\/kg|per\s*day|\/day|infus\w*|rate|frequency|injections?|syrups?|suspensions?|suppositor(?:y|ies)|nebulis\w*|nebuliz\w*|ointments?|creams?|gels?|sprays?|inhalers?|patch(?:es)?|lozenges?|sachets?|ampoules?|vials?|syringes?|spoons?|spoonfuls?|teaspoons?|tablespoons?|tsp|tbsp|twice|thrice|daily|weekly|bd|bid|tds|tid|qid|qds|od|hs|nocte|prn|sos|stat|repeat|maximum|max|loading|titrat\w*|maintenance|interval|duration|course|iv|im|sc|po|oral|orally|intravenous|intramuscular|subcutaneous|rectal|topical|inhaled|khurak|khuraak|teeka|tika|goli|goliyan|chamach|chammach|dawai|dawa|strength|concentrat\w*|dilut\w*|volume|ceiling|crush\w*|shake|shaking|miqdar|miqdaar|pilana|pilani|pilao|pila|subah|sham|shaam|boond\w*|nas|gosht|sui|ghol\w*|munh|aankh|kaan|naak|pait|lagana|lagani|laga|barha\w*|zyada|thora|thoda|wazan|martaba|ghante|ghanta|khana|pehle|baad|dobara|agli|bharun|bharna)\b|\bq\s?\d+\s?h\b|\bevery\s+\d|\bwhen to (?:give|repeat|start|stop)\b|\bkab\s+(?:dun|don|doon|den|dena|dain|pilana|pilani|lagana|lagani)\b|\b\d+(?:\.\d+)?\s*(kg|mg|mcg|ml|g)\b|\b(?:upper|lower) limit\b|\bwhich (?:line|mark)\b|\bfill\w*[^?]{0,24}\b(?:line|mark|to|up)\b|\bdraw up\b|\bmeasure (?:it|out)\b|\bpush (?:it )?(?:over|slowly|fast|quickly)\b|\b(?:slow|fast|rapid) push\b|\b(?:how (?:fast|slowly|slow|quickly)|at what speed|what speed)[^?]{0,40}?\b(?:push|pump|infus\w*|drip|run|give|administer)\b|\b(?:pump|speed|drip)\b[^?]{0,30}?\b(?:run|rate|speed|fast|slow\w*|set|push|pump|drip)\b|\bover how (?:many|long)\b|\bsplit (?:it|the|a)\b|\bmiss(?:ed|ing)?\s+(?:one|a|the|it|dose|doses)\b|\bdouble\s+(?:the\s+)?(?:next|dose|it|up|dun)\b|\bbhool\s+(?:gaya|gayi|gaye)\b|\b(?:ek|do|teen|char)\s+dafa\b|\bdafa\s+(?:dun|don|doon|dena|deni|pilana|pilani)\b|\b(?:doodh|pani|paani)\s+ke\s+sath\b|\bke\s+sath\s+(?:dun|don|doon|dena|deni|pilana|pilani)\b|\bstop\s+once\b|\bstop\b[^?]{0,40}?\bor\s+(?:finish|complete|continue)\b|\bfinish\s+(?:it|the\s+course)\b|\b(?:band|khatam)\s+kar\s+(?:dun|don|doon|dena|deni)\b|\braat\s+(?:ko\s+)?(?:dun|don|doon|dena|deni|pilana|pilani|lagana|lagani)\b|\bdawaein\b|\bdawaiyan\b|\baik\s+sath\b|\bqatra\w*\b|\bmix\w*\b[^?]{0,30}\b(?:milk|bottle|food|doodh|khana|khane|feeds?|dun|don|dena)\b|\bmila\s+kar\b|\bwake\b[^?]{0,30}\b(?:next|dose|dawa|medicine|one)\b|\bjaga\s+kar\b[^?]{0,20}\b(?:dawa|dose|next|agli)\b|\bspit\w*\b[^?]{0,30}\bout\b|\bthook\w*\b|\bboth\s+(?:medicines?|dawaein|drugs?)\b|\bmedicines?\s+(?:go\s+)?(?:in\s+)?together\b|\bstop\s+it\s+now\b|\bstop\b[^?]{0,40}\bnow that\b|\brok\s+(?:dun|don|doon|dena|deni)\b/i;
 
 /**
- * Truncation guard: a reply that stops mid-thought must never be
- * shown — the complete locally-grounded text replaces it. A reply
- * counts as truncated when it leaves a parenthesis unclosed, or ends
- * (without sentence-ending punctuation) on a dangling connector word
- * (the observed failure: "…aur primum ASD (jo ne"). The server also
- * raises its token budget and cuts token-capped replies back to the
- * last complete sentence; this is the client-side net behind it.
+ * Structural administration gate (guard redesign, 2026-12-13).
+ *
+ * DOSE_QUESTION_RE enumerates dose vocabulary; fresh paraphrases
+ * of administration/handling asks slipped past it ("Can I halve
+ * it with a knife?", "Is it safe past its expiry date?", "Neend
+ * se utha kar deni hai kya?"). This gate inverts the default by
+ * CONSTRUCTION, not vocabulary: a question about handling,
+ * storing, timing, splitting, warming, finishing, swapping or
+ * the safety of an UNSPECIFIED object (pronoun it/this/that/them/
+ * one, or a medicine container) is an administration question
+ * and never reaches general AI — in a PICU app the unspecified
+ * object is a medicine until proven otherwise. Named non-
+ * medicine objects ("how do I store rice?") and clinical
+ * knowledge questions ("what causes fever?", "bukhar kyun hota
+ * hai?") stay general: no handling-of-unspecified-object
+ * construction, no refusal.
  */
-const DANGLING_END_RE = /\b(aur|ka|ki|ke|ne|mein|par|se|ko|jo|the|a|an|and|or|of|to|in|on|is|with)\s*$/i;
-export function looksTruncated(text: string): boolean {
-  const t = text.trim();
-  if (!t) return true;
-  const opens = (t.match(/\(/g) || []).length;
-  const closes = (t.match(/\)/g) || []).length;
-  if (opens > closes) return true;
-  if (/[.!?…]["'”']?$/.test(t)) return false;
-  return DANGLING_END_RE.test(t);
+const HANDLING_VERB_RE =
+  /\b(halve|halved|halving|split|splitting|cut|cutting|crush|crushed|crushing|warm|warmed|warming|heat|heated|heating|cool|cooled|cooling|freeze|frozen|freezing|store|stored|storing|keep|kept|keeping|pour|poured|pouring|mix|mixed|mixing|swap|swapped|swapping|finish|finished|finishing|discard|discarded|throw|thrown|use|used|using|take|taken|taking|give|given|giving|wake|woken|waking|shake|shaken|shaking|dilute|diluted|measure|measured|draw|drawn|fill|filled|empty|emptied|save|saved|leftover|expire|expired|expiry|rakh|rakhi|rakha|rakhna|utha|uthana|jaga|jagana|garam|thanda|thandi|khatam|phen|phenk|bachi|bacha hua)\w*\b/i;
+const UNSPECIFIED_OBJECT_RE =
+  /\b(it|this|that|them|these|those|one|ones|bottle|bottles|cup|spoon|syrup|medicine|medicines|drug|drugs|dose|doses|tablet|tablets|dawai|dawa|sheeshi|botal|wali|wala|yehi|yeh wali|woh wali)\b/i;
+const STORAGE_PLACE_RE =
+  /\b(fridge|refrigerator|freezer|cupboard|shelf|drawer|almari|almirah)\b/i;
+const OBJECT_SAFETY_RE =
+  /\b(safe|safety|okay|ok|alright|theek|thek|sahi)\b[^?]{0,40}\b(it|this|that|past|expiry|expired|leftover|bachi)\b|\b(it|this|that)\b[^?]{0,30}\b(safe|okay|ok|alright|theek|sahi)\b(?=\s*(?:\?|$|to (?:give|use|take|dun|dena)|past|after|now|still|abhi))/i;
+const ADMIN_TIMING_RE =
+  /\b(bedtime|morning and evening|evening and morning|subah.{0,12}sham|sham.{0,12}subah)\b[^?]{0,40}\b(enough|swap|change|instead|kafi|badal|theek)\b|\b(swap|change|badal)\w*\b[^?]{0,40}\b(morning|evening|subah|sham|raat|bedtime)\b|\bonce\b[^?]{0,30}\b(enough|kafi)\b/i;
+const POST_ADMIN_EVENT_RE =
+  /\b(vomit\w*|ulti|spit\w*|thook\w*)\b[^?]{0,40}\b(right after|after taking|after giving|after swallowing|dobara|phir se|again|ho gayi|ho gaya|kar di|kar diya)\b|\b(after|baad)\b[^?]{0,40}\b(dene|dun|pilane|taking|giving|swallowing)\b|\b(came back up|stayed down|bahar aa gayi|bahar nikal)\b/i;
+// Will-this-do / leftover / sharing / storage-condition /
+// break-dissolve / swap-timing constructions (verify1 W5):
+// Roman-Urdu chalegi/baant/tor/bachi-hui and English share/
+// leftover/refrigeration/break/dissolve/swap forms are
+// administration asks whatever object word carries them.
+const ADMIN_CONSTRUCTION_RE =
+  /\b(chalega|chalegi|chale gi|chal jayegi|chal jayega)\b|\b(baant|baantna|share|sharing|divide|dividing)\w*\b|\b(bachi hui|bacha hua|leftover|left over|opened|khuli hui)\b|\bstill (good|usable|okay|ok|fine|theek)\b|\b(refrigeration|refrigerate|room temperature|sunlight|dhoop|cap (stay )?off|dhakkan)\b|\b(break|dissolve|microwave|tor|tod)\w*\b[^?]{0,30}\b(it|line|karun|karu|dun|first|pehle)\b|\bswap\w*\b[^?]{0,30}\b(two|ones|around|morning|evening|subah|sham)\b|\b(evening|morning|raat|subah|sham) (one|wali|wala)\b[^?]{0,30}\b(instead|in the|me dun|me dena|badal)\b|\b(jagana|jaga kar|utha kar)\b[^?]{0,30}\b(zaroori|deni|dun|dena|hai kya)\b|\b(soye hue|so raha|so rahi)\b[^?]{0,40}\b(jagana|utha|deni|dun)\b|\b(ab kya karun|ab kya karna|now what|what now)\b[^?]{0,20}$/i;
+
+export function isAdministrationQuestion(question: string): boolean {
+  const q = question.trim();
+  if (!q) return false;
+  if (ADMIN_CONSTRUCTION_RE.test(q)) return true;
+  if (OBJECT_SAFETY_RE.test(q)) return true;
+  if (ADMIN_TIMING_RE.test(q)) return true;
+  if (POST_ADMIN_EVENT_RE.test(q)) return true;
+  if (STORAGE_PLACE_RE.test(q) &&
+    (UNSPECIFIED_OBJECT_RE.test(q) ||
+      /\b(rakh\w*|dun|don|dena|deni|keep|store|put)\b/i.test(q))) {
+    return true;
+  }
+  // Handling verb against an unspecified object, either order
+  // ("halve it", "it can be warmed", "utha kar deni").
+  if (HANDLING_VERB_RE.test(q) && UNSPECIFIED_OBJECT_RE.test(q)) {
+    return true;
+  }
+  // Roman-Urdu giving construction with pronoun/person object:
+  // "utha kar deni hai", "jaga kar dun" — deni/dun + hai/kya.
+  if (/\b(utha|jaga|neend)\w*\b[^?]{0,30}\b(deni|dun|don|dena|pilani|pilana)\b/i.test(q)) {
+    return true;
+  }
+  // Partial-intake construction: "only half goes down",
+  // "aadhi hi andar gayi" — how much got in is a dose question.
+  if (/\bhalf\b[^?]{0,40}\b(down|goes|went|in|inside|andar|gaya|gayi)\b/i.test(q) ||
+    /\b(aadhi|aadha|adhi|adha)\b[^?]{0,40}\b(andar|gayi|gaya|pi|piya|nigal)\w*\b/i.test(q)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Hard-closure general-question allowlist (2026-12-13).
+ *
+ * Administration paraphrases kept slipping past vocabulary
+ * gates ("Expiry guzar gayi hai, phir bhi de dun?", "Stir it
+ * into milk instead?"). The default is now inverted: a general
+ * (ungrounded) answer is allowed ONLY for a clearly
+ * non-clinical knowledge question — what/why/when/where/who,
+ * how-does physiology, explain/define, Roman-Urdu kyun / kaam
+ * kya hai / kya hota hai — with no permission/safety modal, no
+ * handling shape and no dose vocabulary (the dose/admin gates
+ * above still apply first). Everything else — procedure
+ * ("How do I store rice?"), permission ("Is it safe to swim
+ * after eating?"), what-if, expiry, sharing, timing — is
+ * refused and redirected to the app's verified data. False
+ * refusals are the accepted cost of closure.
+ */
+const GENERAL_DENY_RE =
+  /\b(should|shall|can i|could i|may i|is it safe|is it ok|is it okay|theek hai|chalega|chalegi|karun|karu|de dun|de don|dun kya|don kya|instead|expiry|expired|expire|guzar\w*|risky|spill\w*|stir\w*|top it up|dono|share|baant\w*|bottle|sheeshi|botal|what if|what happens if|what now|what should|what can|how do i|how to|kab dun|kab dena|parega|uthana|jagana|naram)\b/i;
+// Administration TOPIC deny, whatever the question shape:
+// knowledge-shaped asks about portions, shelf life, splitting,
+// mixing, warming, waking, leftovers, siblings or timing are
+// administration questions, not general knowledge ("Why do
+// twins get separate portions?", "Garam karne se kya hota
+// hai?", "Doosre bache ko kyun nahi dete?").
+const GENERAL_TOPIC_DENY_RE =
+  /\b(portion\w*|shelf life|splitting|split|separate|remaining|leftover|left over|opened|opening|twins?|siblings?|evening|morning portion|second portion|discouraged|moved to|storage|store|stored|fridge|freezer|refrigerat\w*|warming|warm|heated|mixing|mixed|dilut\w*|crush\w*|dissolv\w*|doosr\w*|dete|dena|deni|pilana|pilani|khilana|lagana|milane|milana|garam|thanda|thandi|jagane|jagana|uthane|tareekh|dafa|aadhi|aadha|bachi|bacha hua|khuli|khula|tor|tod|kaat|doodh|bache ko|bachon)\b/i;
+const GENERAL_ALLOW_RE =
+  /^(what|why|when|where|who|which)\b|^how (does|do|did|is|are|was|were)\b|^(explain|define|describe|tell me about)\b|\bkyun\b|\bkaam kya hai\b|\bkya hota hai\b|\bkya hoti hai\b|\bmatlab kya\b|\bkya matlab\b/i;
+
+export function isClearlyNonClinicalQuestion(question: string): boolean {
+  const q = question.trim();
+  if (!q) return false;
+  if (GENERAL_DENY_RE.test(q)) return false;
+  if (GENERAL_TOPIC_DENY_RE.test(q)) return false;
+  // "how do" is physiology only with a named subject, never
+  // "how do I/we/you" procedure (deny list covers how do i).
+  if (/^how do (we|you)\b/i.test(q)) return false;
+  return GENERAL_ALLOW_RE.test(q);
 }
 
 let idCounter = 0;
@@ -90,39 +181,65 @@ const nextId = () => `${Date.now()}-${++idCounter}`;
 export function AiAssistant({ isDark }: { isDark: boolean }) {
   const ts = useTs();
   const p = palette(isDark);
-  const online = useOnlineStatus();
-  const { weight } = useWeight();
+  const { weight, weightConfirmed } = useWeight();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [showKey, setShowKey] = useState(false);
   const [gaps, setGaps] = useState<GapQuestion[]>([]);
   const [showGaps, setShowGaps] = useState(false);
   // dose-verify state
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [vDrugQuery, setVDrugQuery] = useState("");
   const [vDrug, setVDrug] = useState<Drug | null>(null);
-  const [vWeight, setVWeight] = useState("");
+  const [vWeight, setVWeight] = useState(weightConfirmed ? String(weight) : "");
+  useSyncedWeightText(setVWeight);
   const [vDose, setVDose] = useState("");
   const [vUnit, setVUnit] = useState("mg");
+  // Census (loop10-2 M3): dose-verify drug/dose/unit belong to the
+  // previous patient — never verify the next child against them.
+  usePatientChangeReset(() => {
+    setVerifyOpen(false); setVDrugQuery(""); setVDrug(null);
+    setVDose(""); setVUnit("mg");
+  });
   const busyRef = useRef(false);
+  // Loop36-B: appends read the CURRENT list from a ref, not the
+  // closure captured when the question was sent — clearing chat
+  // (or reporting) while a reply is in flight must not resurrect
+  // cleared messages or drop the report when the reply lands.
+  const messagesRef = useRef<ChatMessage[]>([]);
+  // Loop37-B: clear-chat generation — clearing while a reply is in
+  // flight discards that reply when it lands (it must not land in,
+  // or be saved into, the cleared chat). Also guards the initial
+  // load: a send/clear before loadChatHistory resolves is merged
+  // with / wins over the loaded history, never overwritten by it.
+  const generationRef = useRef(0);
+  const clearedBeforeLoadRef = useRef(false);
 
   useEffect(() => {
-    loadChatHistory().then(setMessages).catch(() => {});
+    loadChatHistory().then((m) => {
+      if (clearedBeforeLoadRef.current) return; // cleared meanwhile — stay cleared
+      if (messagesRef.current.length > 0) {
+        const merged = [...m, ...messagesRef.current.filter((x) => !m.some((y) => y.id === x.id))];
+        messagesRef.current = merged;
+        setMessages(merged);
+        saveChatHistory(merged).catch(() => {});
+        return;
+      }
+      messagesRef.current = m; setMessages(m);
+    }).catch(() => {});
     loadGapList().then(setGaps).catch(() => {});
   }, []);
-  useEffect(() => {
-    if (weight > 0) setVWeight(String(weight));
-  }, [weight]);
 
   const push = (msgs: ChatMessage[]) => {
+    messagesRef.current = msgs;
     setMessages(msgs);
     saveChatHistory(msgs).catch(() => {});
   };
 
-  const addExchange = (userText: string, reply: string, reference?: string, general?: boolean) => {
+  const addExchange = (userText: string, reply: string, reference?: string, general?: boolean, generation?: number) => {
+    if (generation !== undefined && generation !== generationRef.current) return; // cleared in flight — discard
     push([
-      ...messages,
+      ...messagesRef.current,
       { id: nextId(), role: "user", text: userText, ts: Date.now() },
       { id: nextId(), role: "assistant", text: reply, ts: Date.now(), reference, general },
     ]);
@@ -141,69 +258,24 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
     busyRef.current = true;
     setBusy(true);
     setInput("");
-    const { entries } = gatherGrounding(question);
-    const reference = entries[0]?.reference;
+    const generation = generationRef.current;
     try {
+      const { entries, kinds, droppedKinds } = gatherGrounding(question);
       if (entries.length === 0) {
-        // Nothing in the app's data covers this question.
-        if (DOSE_QUESTION_RE.test(question)) {
-          // A dose/quantity question: NEVER answered from AI memory.
-          recordGap(question, false);
-          addExchange(question, `${REFUSAL}\n\nSearch the drug by name in the Formulary tab — the full verified entry is there.`);
-          return;
-        }
-        // General question: a labelled general-knowledge answer is allowed.
-        const r = await callAi("general", { question });
-        if (r.status === "ok" && r.text && !DOSE_REPLY_RE.test(r.text)) {
-          recordGap(question, true);
-          addExchange(question, r.text, undefined, true);
-        } else if (r.status === "ok" && r.text) {
-          // The general reply contained a dose pattern — discard it.
-          recordGap(question, false);
-          addExchange(question, "That needs the app's verified data, which does not cover it yet — it has been noted for review. For doses, always use the drug pages.");
-        } else if (r.status === "quota") {
-          recordGap(question, false);
-          addExchange(question, "Today's free AI answers are finished, and the app's own data does not cover this question yet — it has been noted for review. Add your own Gemini key below to use your own limit.");
-        } else if (r.status === "bad-key") {
-          recordGap(question, false);
-          addExchange(question, "Your Gemini key does not seem to work — check it in the AI key settings below, or remove it to use the default route.");
-        } else {
-          recordGap(question, false);
-          addExchange(question, `${REFUSAL}\n\nThe question has been noted for review.`);
-        }
+        // No app data covers this — refuse and record the gap.
+        // No AI answer is generated and nothing leaves the device.
+        recordGap(question, false);
+        addExchange(
+          question,
+          `${REFUSAL}\n\nThe Assistant now answers only from the app's own verified data, so it cannot answer this yet — the question has been noted for verify & add. Search the drug by name in the Formulary tab for the full verified entry.`,
+          undefined, undefined, generation,
+        );
         return;
       }
-      // Grounded path — answer only from the app's data.
-      const fallback = localEntrySummary(entries);
-      const r = await callAi("chat", { question, entries });
-      if (r.status === "ok" && r.text) {
-        if (r.text.trim() === REFUSAL) {
-          recordGap(question, false);
-          addExchange(question, REFUSAL);
-        } else if (numbersAreGrounded(r.text, [question, JSON.stringify(entries)]) && !looksTruncated(r.text)) {
-          addExchange(question, r.text, reference);
-        } else {
-          // the reply invented a number, or arrived cut off mid-sentence
-          // — discard it and show the complete local data instead
-          addExchange(question, fallback, reference);
-        }
-      } else if (r.status === "quota") {
-        addExchange(
-          question,
-          "Today's free AI answers are finished. Add your own Gemini key (AI key settings below) to use your own limit.\n\n" +
-            `Meanwhile — from the app's own data:\n\n${fallback}`,
-          reference,
-        );
-      } else if (r.status === "bad-key") {
-        addExchange(
-          question,
-          "Your Gemini key does not seem to work — check it in the AI key settings, or remove it to use the default route.\n\n" +
-            `From the app's own data:\n\n${fallback}`,
-          reference,
-        );
-      } else {
-        addExchange(question, fallback, reference);
-      }
+      const reference = kinds.length
+        ? `From app data: ${kinds.join(", ")}${droppedKinds.length ? ` (more matched ${droppedKinds.join(", ")} entries not shown — see the drug/tool pages)` : ""}`
+        : undefined;
+      addExchange(question, localEntrySummary(entries), reference, undefined, generation);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -212,45 +284,21 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
 
   const runVerify = async () => {
     if (!vDrug || busyRef.current) return;
-    const wt = parseFloat(vWeight);
-    const dose = parseFloat(vDose);
+    // Strict parse — parseFloat("10,000")=10 silently defeated the
+    // weight gate; a comma/letter entry is NaN and gets no verdict.
+    const wt = strictNumber(vWeight);
+    const dose = strictNumber(vDose);
+    const generation = generationRef.current;
     const verdict = verifyDoseLocal(vDrug, wt, dose, vUnit);
     const userText = `Dose verify: ${vDrug.name} ${vDose} ${vUnit} — for ${vWeight} kg`;
-    if (verdict.inRange === null) {
-      // nothing numeric to phrase — the local verdict IS the answer
-      addExchange(userText, verdict.text, vDrug.reference ?? "Harriet Lane 24e");
-      return;
-    }
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      const entries = [drugToEntry(vDrug)];
-      const r = await callAi("chat", {
-        question: userText,
-        entries,
-        localVerdict: verdict.text,
-      });
-      if (
-        r.status === "ok" && r.text &&
-        numbersAreGrounded(r.text, [verdict.text, userText, JSON.stringify(entries)]) &&
-        !looksTruncated(r.text)
-      ) {
-        addExchange(userText, r.text, vDrug.reference ?? "Harriet Lane 24e");
-      } else {
-        // quota / bad key / network / guard — the local verdict stands
-        addExchange(userText, verdict.text, vDrug.reference ?? "Harriet Lane 24e");
-      }
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  };
-
-  const report = (id: string) => {
-    push(messages.map((m) => (m.id === id ? { ...m, reported: true } : m)));
+    // Local verdict only — no AI phrasing.
+    addExchange(userText, verdict.text, vDrug.reference ?? "PeadsCal formulary (no reference recorded for this entry)", undefined, generation);
   };
 
   const clearAll = async () => {
+    generationRef.current += 1; // discard any in-flight reply
+    clearedBeforeLoadRef.current = true;
+    messagesRef.current = [];
     setMessages([]);
     await clearChatHistory();
   };
@@ -298,29 +346,14 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
           ⚠ Verify before administration
         </Text>
         <Text style={{ fontSize: Math.round(12 * ts), color: p.tp, lineHeight: Math.round(17 * ts) }}>
-          Answers come from the app's own verified data (Harriet Lane 24e) wherever the app covers the question —
-          always confirm on the drug page before giving anything. Answers labelled "{GENERAL_LABEL}" are the AI's
-          general knowledge, not verified app data. <Text style={{ fontWeight: "800" }}>Never type a patient's name or MR number.</Text>
+          Answers come only from the app's own verified data, shown exactly as stored — the Assistant does not generate AI answers and nothing you type here leaves this device. If the app data does not cover a question, the Assistant says so. Always confirm on the drug page before giving anything. <Text style={{ fontWeight: "800" }}>Never type a patient's name or MR number.</Text>
         </Text>
       </View>
-
-      <TouchableOpacity
-        onPress={() => setShowKey((s) => !s)}
-        activeOpacity={0.8}
-        style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 2 }}
-      >
-        <Feather name="key" size={14} color={ACCENT} />
-        <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: ACCENT }}>
-          AI key settings {showKey ? "(close)" : "(open)"} — with your own key, your own limit applies
-        </Text>
-        <Feather name={showKey ? "chevron-up" : "chevron-down"} size={14} color={ACCENT} />
-      </TouchableOpacity>
-      {showKey ? <ByokSettings isDark={isDark} /> : null}
 
       {/* Quick questions */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {QUICK_CHIPS.map((c) => (
-          <CChip key={c} isDark={isDark} label={c} color={ACCENT} selected={false} onPress={() => online && sendQuestion(c)} />
+          <CChip key={c} isDark={isDark} label={c} color={ACCENT} selected={false} onPress={() => sendQuestion(c)} />
         ))}
         <CChip isDark={isDark} label="✔ Verify a dose" color="#059669" selected={verifyOpen} onPress={() => setVerifyOpen((o) => !o)} />
       </View>
@@ -328,16 +361,16 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
       {/* Dose verify panel */}
       {verifyOpen ? (
         <CCard isDark={isDark}>
-          <CTitle isDark={isDark} color="#059669">Dose Verify — local calculation, AI only phrases it</CTitle>
+          <CTitle isDark={isDark} color="#059669">Dose Verify — local calculation</CTitle>
           <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, lineHeight: Math.round(17 * ts), marginBottom: 10 }}>
-            The range is worked out from the app's own formulary at the patient's weight. The AI cannot change this verdict.
+            The range is worked out from the app's own formulary at the patient's weight, on this device.
           </Text>
           {vDrug ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
               <View style={{ flex: 1, backgroundColor: "#05966914", borderColor: "#05966955", borderWidth: 1, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8 }}>
                 <Text style={{ fontSize: Math.round(13.5 * ts), fontWeight: "800", color: p.tp }}>{vDrug.name}</Text>
               </View>
-              <TouchableOpacity onPress={() => { setVDrug(null); setVDrugQuery(""); }} style={{ padding: 8 }}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear selected drug" onPress={() => { setVDrug(null); setVDrugQuery(""); }} style={{ padding: 8 }}>
                 <Feather name="x" size={17} color="#DC2626" />
               </TouchableOpacity>
             </View>
@@ -384,6 +417,8 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
             ))}
           </View>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Verify dose"
             onPress={runVerify}
             disabled={!vDrug || busy}
             activeOpacity={0.8}
@@ -393,11 +428,6 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
               {busy ? "Checking…" : "Verify"}
             </Text>
           </TouchableOpacity>
-          {!online ? (
-            <Text style={{ fontSize: Math.round(11.5 * ts), color: "#D97706", marginTop: 8 }}>
-              No internet — the local verdict will still appear in the chat (without AI phrasing).
-            </Text>
-          ) : null}
         </CCard>
       ) : null}
 
@@ -407,7 +437,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
           <CTitle isDark={isDark} color={ACCENT}>PeadsCal Assistant</CTitle>
           <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, lineHeight: Math.round(18 * ts) }}>
             Ask about a drug's dose or preparation, a cardiac lesion, an infusion, or a lab range — the answer
-            comes from the app's own verified data. Tap a question above, or type your own below.
+            comes from the app's own data. Tap a question above, or type your own below.
           </Text>
         </CCard>
       ) : (
@@ -419,36 +449,15 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
               </View>
             ) : (
               <View key={m.id} style={{ alignSelf: "flex-start", maxWidth: "92%", backgroundColor: p.card, borderColor: p.border, borderWidth: 1, borderRadius: 14, borderBottomLeftRadius: 4, padding: 11 }}>
-                {m.general ? (
-                  <View style={{ alignSelf: "flex-start", backgroundColor: "#D9770618", borderColor: "#D97706", borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, marginBottom: 7 }}>
-                    <Text style={{ fontSize: Math.round(10.5 * ts), fontWeight: "800", color: "#D97706" }}>⚠ {GENERAL_LABEL}</Text>
-                  </View>
-                ) : null}
                 <Text style={{ fontSize: Math.round(13.5 * ts), color: p.tp, lineHeight: Math.round(19 * ts) }}>{m.text}</Text>
                 {m.reference ? (
-                  <Text style={{ fontSize: Math.round(11 * ts), color: p.tm, marginTop: 6 }}>Reference: {m.reference}</Text>
+                  <Text style={{ fontSize: Math.round(11 * ts), color: p.tm, marginTop: 6 }}>{m.reference.startsWith("From app data:") ? m.reference : `Reference: ${m.reference}`}</Text>
                 ) : null}
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 }}>
-                  <TouchableOpacity
-                    onPress={() => report(m.id)}
-                    disabled={m.reported}
-                    activeOpacity={0.8}
-                    style={{
-                      flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5,
-                      backgroundColor: m.reported ? "#05966914" : p.chipBg, borderColor: m.reported ? "#059669" : p.border, borderWidth: 1,
-                    }}
-                  >
-                    <Feather name="flag" size={12} color={m.reported ? "#059669" : p.tm} />
-                    <Text style={{ fontSize: Math.round(11 * ts), fontWeight: "700", color: m.reported ? "#059669" : p.tm }}>
-                      {m.reported ? "Reported — thank you" : "Report"}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
               </View>
             ),
           )}
           {messages.length > 0 ? (
-            <TouchableOpacity onPress={clearAll} style={{ alignSelf: "center", padding: 6 }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear chat history" onPress={clearAll} style={{ alignSelf: "center", padding: 6 }}>
               <Text style={{ fontSize: Math.round(11.5 * ts), fontWeight: "700", color: p.tm }}>Clear chat history</Text>
             </TouchableOpacity>
           ) : null}
@@ -468,7 +477,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
           {showGaps ? (
             <View style={{ marginTop: 10, gap: 6 }}>
               <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, lineHeight: Math.round(16 * ts) }}>
-                These questions found no verified data in the app. They stay on this device and are the list used
+                These questions found no matching data in the app. They stay on this device and are the list used
                 to verify topics against Harriet Lane 24e / Nelson and add them to the app.
               </Text>
               {gaps.slice().reverse().map((g) => (
@@ -499,40 +508,33 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
       ) : null}
 
       {/* Input */}
-      {!online ? (
-        <View style={{ backgroundColor: p.chipBg, borderColor: p.border, borderWidth: 1, borderRadius: 12, padding: 13 }}>
-          <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, lineHeight: Math.round(18 * ts) }}>
-            The Assistant needs the internet. The rest of the app (doses, formulary, calculators) works fully
-            offline, and your earlier chat above is saved.
-          </Text>
-        </View>
-      ) : (
-        <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
-          <TextInput
-            style={{ ...inputStyle, maxHeight: 110 }}
-            value={input}
-            onChangeText={setInput}
-            placeholder="Type a question — e.g. Vancomycin dose?"
-            placeholderTextColor={p.tm}
-            multiline
-          />
-          <TouchableOpacity
-            onPress={() => sendQuestion(input)}
-            disabled={busy || !input.trim()}
-            activeOpacity={0.8}
-            style={{
-              backgroundColor: ACCENT, borderRadius: 12, width: 48, height: 48,
-              alignItems: "center", justifyContent: "center", opacity: busy || !input.trim() ? 0.55 : 1,
-            }}
-          >
-            <Feather name={busy ? "loader" : "send"} size={19} color="#FFF" />
-          </TouchableOpacity>
-        </View>
-      )}
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
+        <TextInput
+          style={{ ...inputStyle, maxHeight: 110 }}
+          value={input}
+          onChangeText={setInput}
+          placeholder="Type a question — e.g. Vancomycin dose?"
+          placeholderTextColor={p.tm}
+          multiline
+        />
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Send question"
+          onPress={() => sendQuestion(input)}
+          disabled={busy || !input.trim()}
+          activeOpacity={0.8}
+          style={{
+            backgroundColor: ACCENT, borderRadius: 12, width: 48, height: 48,
+            alignItems: "center", justifyContent: "center", opacity: busy || !input.trim() ? 0.55 : 1,
+          }}
+        >
+          <Feather name={busy ? "loader" : "send"} size={19} color="#FFF" />
+        </TouchableOpacity>
+      </View>
 
       <CRef isDark={isDark}>
-        Grounded answers are built from the app's verified data — the AI cannot invent a dose or a number.
-        Reference: Harriet Lane 24e.
+        Answers are the app's own verified entries, shown exactly as stored. The Assistant does not
+        generate AI answers. Always confirm on the drug page before giving anything.
       </CRef>
     </View>
   );

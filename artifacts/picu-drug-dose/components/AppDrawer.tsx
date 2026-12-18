@@ -26,11 +26,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useDrawer } from "@/context/DrawerContext";
 import { useTheme } from "@/context/ThemeContext";
-import { useWeight } from "@/context/WeightContext";
+import { useWeight, usePatientChangeReset } from "@/context/WeightContext";
+import { SamePatientCorrection } from "@/components/SamePatientCorrection";
 import { usePreferences, TextSize, STARTUP_SCREEN_OPTIONS } from "@/context/PreferencesContext";
 import { useFavorites } from "@/context/FavoritesContext";
 import Colors, { DarkTheme, LightTheme } from "@/constants/colors";
 import { APP_DATA_LINE } from "@/lib/appInfo";
+import { DRUGS } from "@/constants/allDrugs";
 import { ShareAppCard } from "@/components/ShareAppCard";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -60,7 +62,7 @@ const NAV_GROUPS: { title: string; icon: string; items: NavItem[] }[] = [
     title: "CALCULATORS",
     icon: "sliders",
     items: [
-      { label: "Drug Calculator", icon: "sliders", route: "/calculator", color: "#0D9488", description: "548 drugs — Harriet Lane & Nelson's" },
+      { label: "Drug Calculator", icon: "sliders", route: "/calculator", color: "#0D9488", description: `${DRUGS.length} drugs — Harriet Lane & Nelson` },
       { label: "Drug Infusions", icon: "activity", route: "/infusion", color: "#059669", description: "IV drip & infusion calculator" },
       { label: "Study & Learning", icon: "book-open", route: "/tool/study", color: "#7C3AED", description: "Illustrated topics · flashcards · MCQs" },
     ],
@@ -70,7 +72,7 @@ const NAV_GROUPS: { title: string; icon: string; items: NavItem[] }[] = [
     icon: "book-open",
     items: [
       { label: "Formulary", icon: "book-open", route: "/formulary", color: "#0D9488", description: "Tablets, syrups, nebulisers & IV" },
-      { label: "Toxicology & Antidotes", icon: "shield", route: "/toxicology", color: "#991B1B", description: "35 antidotes with weight-based dosing" },
+      { label: "Toxicology & Antidotes", icon: "shield", route: "/toxicology", color: "#991B1B", description: "Antidotes with weight-based dosing" },
       { label: "Tools & Hubs", icon: "tool", route: "/tools", color: "#16A34A", description: "Every tool in its own hub · Ventilator · Scores · Safety" },
       { label: "Y-Site Compatibility", icon: "git-merge", route: "/ysite", color: "#0F766E", description: "Can 2 IV drugs share one line?" },
       { label: "Patient Safety — JCI IPSG", icon: "shield", route: "/tool/patient-safety", color: "#059669", description: "IPSG 8th edition · 5 goals · falls (AOP.02.00)" },
@@ -153,8 +155,67 @@ function SettingsRow({
 export function AppDrawer() {
   const { isOpen, closeDrawer } = useDrawer();
   const { isDark, toggleDark }  = useTheme();
-  const { weightUnit, setWeightUnit, weight, age, profiles, activeProfileId, saveCurrentAsProfile, switchProfile, deleteProfile } = useWeight();
+  const { weightUnit, setWeightUnit, weight, weightConfirmed, age, profiles, activeProfileId, profileStorageWarning, profileStorageWarningKind, profileStorageReadFailed, profileStorageDamaged, invalidProfileRecordCount, saveCurrentAsProfile, switchProfile, deleteProfile, retryProfileStorage, removeDamagedProfileRecords } = useWeight();
   const [profileName, setProfileName] = useState("");
+  // Loop28-2 m-a27: save result + damaged-data recovery are
+  // explicit in the Patients list — never a silent
+  // session-only save or a trapped damaged roster.
+  // Loop29-2 m-c28: the save message carries its kind so a
+  // later warning-state change can refresh it instead of
+  // leaving "Profile saved ✓" beside a session-only warning
+  // (write failing after the save, or a pending read landing
+  // on damaged bytes).
+  const [profileSaveMessageState, setProfileSaveMessageState] =
+    useState<{ text: string; kind: string }>({ text: "", kind: "other" });
+  const profileSaveMessage = profileSaveMessageState.text;
+  const setProfileSaveMessage = (text: string, kind = "other") =>
+    setProfileSaveMessageState({ text, kind });
+  const [confirmRemoveDamaged, setConfirmRemoveDamaged] = useState(false);
+  const [removingDamaged, setRemovingDamaged] = useState(false);
+  // Identity-bound (loop12-2 m3): a name typed for child A must
+  // not survive a patient switch and label child B on save.
+  usePatientChangeReset(() => {
+    setProfileName("");
+    setProfileSaveMessage("");
+  }, "identity");
+  // A stale recovery confirm must not greet the next
+  // damaged state already armed.
+  useEffect(() => {
+    if (!profileStorageDamaged && invalidProfileRecordCount === 0)
+      setConfirmRemoveDamaged(false);
+  }, [profileStorageDamaged, invalidProfileRecordCount]);
+  // Loop29-2 m-c28: refresh a save message the new warning
+  // state contradicts; upgrade a pending/session-only save
+  // once the warning clears (it reached storage).
+  const prevWarningKindRef = useRef(profileStorageWarningKind);
+  useEffect(() => {
+    const prev = prevWarningKindRef.current;
+    prevWarningKindRef.current = profileStorageWarningKind;
+    if (prev === profileStorageWarningKind) return;
+    setProfileSaveMessageState((cur) => {
+      if (!cur.text) return cur;
+      if ((cur.kind === "pending" || cur.kind === "session-only") &&
+          profileStorageWarningKind === null)
+        return { text: "Profile saved ✓", kind: "saved" };
+      if ((cur.kind === "saved" || cur.kind === "pending") &&
+          profileStorageWarningKind !== null &&
+          profileStorageWarningKind !== "invalid")
+        return {
+          text: "⚠ Profile storage status changed — the profile may exist only for this session. See the warning above.",
+          kind: "other",
+        };
+      if (cur.kind === "pending" &&
+          profileStorageWarningKind === "invalid")
+        return {
+          text: "⚠ Profile storage status changed — see the warning above about invalid stored records.",
+          kind: "other",
+        };
+      if (cur.kind === "retry" &&
+          profileStorageWarningKind !== "read-failed")
+        return { text: "", kind: "other" };
+      return cur;
+    });
+  }, [profileStorageWarningKind]);
   const { textSize, setTextSize, textScale, biometricEnabled, setBiometricEnabled, startupScreen, setStartupScreen, highAlertConfirm, setHighAlertConfirm } = usePreferences();
   const { syncNow, syncStatus, syncMessage } = useFavorites();
   const insets = useSafeAreaInsets();
@@ -257,7 +318,7 @@ export function AppDrawer() {
                 <Text style={{ fontSize: 10, fontFamily: "Inter_500Medium", color: headerSubColor, marginTop: 1 }}>by M. Kashan, RN</Text>
               </View>
             </View>
-            <TouchableOpacity onPress={closeDrawer}
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close menu" onPress={closeDrawer}
               style={[styles.closeBtn, { backgroundColor: isDark ? "#173F31" : "rgba(255,255,255,0.20)" }]}
               activeOpacity={0.7}>
               <Feather name="x" size={18} color={isDark ? textMuted : "#FFFFFF"} />
@@ -457,14 +518,101 @@ export function AppDrawer() {
               <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
                 <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: isDark ? "#FFFFFF" : "#0D1B2A" }}>Patients</Text>
                 <Text style={{ fontSize: 11.5, color: textMuted, fontFamily: "Inter_400Regular", marginTop: 2 }}>
-                  Save the weight for each bed — one tap switches the patient. Current: {weight} kg
+                  Save the weight for each bed — one tap switches the patient. Current: {weightConfirmed ? `${weight} kg` : "not set"}
                 </Text>
+                <SamePatientCorrection isDark={isDark} />
+                {profileStorageWarning ? (
+                  <View style={{ marginTop: 8, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: "#F59E0B", backgroundColor: "#F59E0B22" }}>
+                    <Text style={{ fontSize: 11.5, lineHeight: 16, color: isDark ? "#FCD34D" : "#92400E", fontFamily: "Inter_600SemiBold" }}>
+                      {profileStorageWarning}
+                    </Text>
+                    {profileStorageDamaged || invalidProfileRecordCount > 0 ? (
+                      confirmRemoveDamaged ? (
+                        <View style={{ marginTop: 8 }}>
+                          <Text style={{ fontSize: 11.5, lineHeight: 16, color: isDark ? "#FCD34D" : "#92400E", fontFamily: "Inter_400Regular" }}>
+                            {profileStorageDamaged
+                              ? "Permanently remove the damaged stored profile data? Profiles shown above (this session) will then be stored. The damaged data cannot be recovered and there is no Undo."
+                              : `Permanently remove ${invalidProfileRecordCount} invalid/malformed stored record(s)? Shown and hidden valid profiles are kept. The removed records cannot be recovered and there is no Undo.`}
+                          </Text>
+                          <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+                            <TouchableOpacity
+                              disabled={removingDamaged}
+                              onPress={() => {
+                                setRemovingDamaged(true);
+                                void removeDamagedProfileRecords().then((result) => {
+                                  setRemovingDamaged(false);
+                                  setConfirmRemoveDamaged(false);
+                                  // Loop29-2 m-b28: "partial" means
+                                  // the damaged data WAS removed —
+                                  // never report it as NOT removed.
+                                  setProfileSaveMessage(
+                                    result === "removed"
+                                      ? "Damaged profile data removed ✓ — shown profiles are now stored."
+                                      : result === "partial"
+                                        ? "Damaged profile data removed ✓ — shown profiles are stored, but a profile change made during removal could not be written to storage and may exist only for this session. See the warning above."
+                                        : "Damaged profile data was NOT removed — see the warning above.");
+                                });
+                              }}
+                              activeOpacity={0.8}
+                              style={{ flex: 1, backgroundColor: "#DC2626", borderRadius: 10, paddingVertical: 9, alignItems: "center", opacity: removingDamaged ? 0.6 : 1 }}
+                            >
+                              <Text style={{ color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: 12, textAlign: "center" }}>Permanently remove</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              disabled={removingDamaged}
+                              onPress={() => setConfirmRemoveDamaged(false)}
+                              activeOpacity={0.8}
+                              style={{ flex: 1, borderColor: border, borderWidth: 1.5, borderRadius: 10, paddingVertical: 9, alignItems: "center" }}
+                            >
+                              <Text style={{ color: textPrimary, fontFamily: "Inter_700Bold", fontSize: 12, textAlign: "center" }}>Cancel — keep data</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          onPress={() => setConfirmRemoveDamaged(true)}
+                          activeOpacity={0.8}
+                          style={{ marginTop: 8, borderColor: "#DC2626", borderWidth: 1.5, borderRadius: 10, paddingVertical: 9, alignItems: "center" }}
+                        >
+                          <Text style={{ color: "#DC2626", fontFamily: "Inter_700Bold", fontSize: 12, textAlign: "center" }}>Remove damaged profile data…</Text>
+                        </TouchableOpacity>
+                      )
+                    ) : profileStorageReadFailed ? (
+                      // Loop29-2 m-c28: retry-read only while a
+                      // roster read has actually failed — for
+                      // write-failure/unpersisted warnings it
+                      // no-ops, so no dead button.
+                      <TouchableOpacity
+                        onPress={() => {
+                          setProfileSaveMessage("Retrying stored profiles…", "retry");
+                          // Loop30-2 m-c29: settle the retry
+                          // message from the retry outcome
+                          // itself — a failed-again retry does
+                          // not change the warning kind, so the
+                          // kind-change effect never cleared
+                          // "Retrying…" and it stood forever.
+                          void retryProfileStorage().then((outcome) => {
+                            setProfileSaveMessageState((cur) =>
+                              cur.kind !== "retry" ? cur
+                              : outcome === "failed"
+                                ? { text: "⚠ Stored profiles still could not be read — see the warning above and tap Retry again when storage recovers.", kind: "other" }
+                                : { text: "", kind: "other" });
+                          });
+                        }}
+                        activeOpacity={0.8}
+                        style={{ marginTop: 8, borderColor: "#D97706", borderWidth: 1.5, borderRadius: 10, paddingVertical: 9, alignItems: "center" }}
+                      >
+                        <Text style={{ color: "#D97706", fontFamily: "Inter_700Bold", fontSize: 12, textAlign: "center" }}>Retry reading stored profiles</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                ) : null}
                 {profiles.map((p) => (
                   <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 }}>
                     <TouchableOpacity onPress={() => switchProfile(p.id)} activeOpacity={0.8} style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, borderWidth: 1, borderColor: activeProfileId === p.id ? "#14B8A6" : border, backgroundColor: activeProfileId === p.id ? "#14B8A622" : "transparent" }}>
-                      <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: isDark ? "#C9E8DF" : "#0D1B2A" }}>{p.name} · {p.weightKg} kg · {p.ageYears} yrs</Text>
+                      <Text style={{ fontSize: 13, fontFamily: "Inter_600SemiBold", color: isDark ? "#C9E8DF" : "#0D1B2A" }}>{p.name} · {p.weightKg} kg{p.ageYears >= 0 ? ` · ${p.ageYears} yrs` : " · age not set"}</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => deleteProfile(p.id)} activeOpacity={0.7} style={{ padding: 8 }}>
+                    <TouchableOpacity onPress={() => { deleteProfile(p.id); if (profileStorageWarning) setProfileSaveMessage("Profile removed for this session — stored profile data still needs the recovery above, so this change may not be stored yet."); }} activeOpacity={0.7} style={{ padding: 8 }}>
                       <Feather name="trash-2" size={15} color="#DC2626" />
                     </TouchableOpacity>
                   </View>
@@ -473,18 +621,39 @@ export function AppDrawer() {
                   <TextInput
                     value={profileName}
                     onChangeText={setProfileName}
+                    maxLength={60}
                     placeholder="Bed / name (e.g. Bed 4)"
                     placeholderTextColor={textMuted}
                     style={{ flex: 1, borderWidth: 1, borderColor: border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13, color: isDark ? "#FFFFFF" : "#0D1B2A", fontFamily: "Inter_400Regular" }}
                   />
                   <TouchableOpacity
-                    onPress={() => { saveCurrentAsProfile(profileName); setProfileName(""); }}
+                    onPress={() => {
+                      const status = saveCurrentAsProfile(profileName);
+                      if (status === "refused") {
+                        setProfileSaveMessage(weightConfirmed
+                          ? "Profile NOT saved — enter a bed/name (or the profile list is full)."
+                          : "Profile NOT saved — set a confirmed weight first, then save.");
+                        return; // keep the typed name
+                      }
+                      setProfileName("");
+                      setProfileSaveMessage(
+                        status === "saved" ? "Profile saved ✓"
+                        : status === "session-only"
+                          ? "⚠ Profile NOT saved to storage — it exists only for this session until the damaged data above is removed or a backup is imported."
+                          : "⚠ Profile not stored yet — stored profiles are still being read or replaced; it will be stored when that finishes, otherwise it exists only for this session.",
+                        status);
+                    }}
                     activeOpacity={0.8}
                     style={{ backgroundColor: "#14B8A6", borderRadius: 10, paddingHorizontal: 14, justifyContent: "center" }}
                   >
                     <Text style={{ color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: 12.5 }}>Save</Text>
                   </TouchableOpacity>
                 </View>
+                {profileSaveMessage ? (
+                  <Text style={{ fontSize: 11.5, lineHeight: 16, marginTop: 8, color: textMuted, fontFamily: "Inter_600SemiBold" }}>
+                    {profileSaveMessage}
+                  </Text>
+                ) : null}
               </View>
 
               <SettingsDivider color={border} />

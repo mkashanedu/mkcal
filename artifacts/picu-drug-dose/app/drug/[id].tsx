@@ -18,7 +18,7 @@ import Colors from "@/constants/colors";
 import { CATEGORIES, DRUGS, calculateDose } from "@/constants/allDrugs";
 import { INFUSION_DRUGS, computeRecipe } from "@/constants/infusions";
 import { useTheme } from "@/context/ThemeContext";
-import { useWeight } from "@/context/WeightContext";
+import { useWeight, usePatientChangeReset } from "@/context/WeightContext";
 import { useFavorites } from "@/context/FavoritesContext";
 import { useHistory } from "@/context/HistoryContext";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -26,61 +26,59 @@ import { lasaPartner } from "@/lib/lasa";
 import { StarButton } from "@/components/StarButton";
 import { highAlertInfo } from "@/lib/highAlert";
 import { renalCaution } from "@/lib/renal";
+import { isPlausibleWeightKg, weightImplausibleWarning } from "@/lib/plausibility";
+
+/** Human label for a dose row's basis (Domain A data) — shown on every
+ *  dose row so a per-day total / infusion rate / non-calculable regimen
+ *  can never be read as a single weight-based dose. */
+function doseBasisLabel(dose: { doseBasis?: string; calculable?: boolean }): string | null {
+  if (dose.calculable === false || dose.doseBasis === "non-calculable")
+    return "NOT CALCULATED — table / weight-band regimen: see notes";
+  switch (dose.doseBasis) {
+    case "per-day": return "DAILY TOTAL — not a single dose";
+    case "per-hour": return "Infusion rate — per hour";
+    case "per-minute": return "Infusion rate — per minute";
+    case "bsa": return "BSA-based — not calculated from weight";
+    case "fixed": return "Fixed dose";
+    case "per-dose": return "Per dose";
+    default: return null;
+  }
+}
 
 export default function DrugDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
   const colors = Colors.light;
-  const { weight, age, ageUnit, ageConfirmed, setWeight, setAge, setAgeUnit, weightUnit } = useWeight();
-  const ageMonths =
-    ageConfirmed && Number.isFinite(age) && age > 0
-      ? ageUnit === "years"
-        ? age * 12
-        : age
-      : undefined;
+  const { weight, age, ageUnit, ageConfirmed, ageInput, weightInput, weightConfirmed, setWeightInput, setAgeInput, setAgeUnit, weightUnit } = useWeight();
+  // Canonical age is YEARS whatever the display unit (W2 family:
+  // months mode previously read numeric age as months here).
+  const ageMonths = ageConfirmed ? age * 12 : undefined;
   const { isFav, toggleFav } = useFavorites();
   const { addEntry } = useHistory();
   const { textScale, highAlertConfirm } = usePreferences();
   const drug = DRUGS.find((d) => d.id === id);
   const [doseRevealed, setDoseRevealed] = useState(false);
   useEffect(() => { setDoseRevealed(false); }, [drug?.id]);
+  // Census (loop10-2 M3): high-alert reveal is per-patient — typing
+  // the next child on this page re-arms the confirm.
+  usePatientChangeReset(() => setDoseRevealed(false));
   const lasaOther = drug ? lasaPartner(drug.id) : null;
-  const weightValid = Number.isFinite(weight) && weight > 0;
+  // weightConfirmed adoption (reaudit-loop7-1 Misleading 3): an
+  // entered-but-implausible weight must not compute/share/history.
+  const weightValid = weightConfirmed && isPlausibleWeightKg(weight);
+  const calcWeight = weightValid ? weight : 0;
+  const weightImplausible = weightImplausibleWarning(weight, Number.isFinite(weight) && weight > 0 && !weightValid);
 
-  // ── Editable patient fields (P6): local text state, committed to the one
-  // global WeightContext on blur/submit, so a change here applies app-wide.
-  const [wText, setWText] = useState<string | null>(null);
-  const [aText, setAText] = useState<string | null>(null);
+  // ── Editable patient fields (P6): LIVE central typing (m2) — the
+  // field and the doses always show the same patient; there is no
+  // commit-on-blur window where doses compute for the old patient,
+  // and the age-unit chip converts the typed text instead of
+  // discarding it. Invalid typing unconfirms atomically.
   const [copied, setCopied] = useState(false);
-  const weightDisplay =
-    wText ??
-    (weightUnit === "lbs"
-      ? String(Math.round(weight * 2.20462 * 10) / 10)
-      : String(weight));
-  const ageDisplay = aText ?? (ageConfirmed ? String(age) : "");
-  const commitWeight = () => {
-    if (wText === null) return;
-    const parsed = parseFloat(wText.replace(",", "."));
-    if (Number.isFinite(parsed) && parsed > 0) {
-      setWeight(weightUnit === "lbs" ? parsed * 0.453592 : parsed);
-    }
-    setWText(null);
-  };
-  const commitAge = () => {
-    if (aText === null) return;
-    const parsed = parseFloat(aText.replace(",", "."));
-    if (Number.isFinite(parsed) && parsed >= 0) setAge(parsed);
-    setAText(null);
-  };
-  const switchAgeUnit = (u: "years" | "months") => {
-    if (u === ageUnit) return;
-    if (ageConfirmed && Number.isFinite(age)) {
-      setAge(u === "months" ? age * 12 : Math.round((age / 12) * 10) / 10);
-    }
-    setAgeUnit(u);
-    setAText(null);
-  };
+  const weightDisplay = weightInput;
+  const ageDisplay = ageInput;
+  const switchAgeUnit = (u: "years" | "months") => setAgeUnit(u);
 
   // ── Infusion match (P8): does this drug have a full infusion setup?
   const infusionMatch = useMemo(() => {
@@ -107,15 +105,20 @@ export default function DrugDetailScreen() {
     if (!drug || !weightValid) return;
     const first = drug.doses[0];
     if (!first) return;
-    const calc = calculateDose(first, weight, ageMonths);
-    addEntry({
-      drugId: drug.id,
-      drugName: drug.name,
-      weightKg: weight,
-      summary: `${first.route}: ${calc.dose}`,
-    });
+    // Debounced (loop10-2 m4): intermediate typed weights (1 kg on
+    // the way to 10 kg) never enter history; age change re-logs.
+    const t = setTimeout(() => {
+      const calc = calculateDose(first, calcWeight, ageMonths);
+      addEntry({
+        drugId: drug.id,
+        drugName: drug.name,
+        weightKg: weight,
+        summary: `${first.label ? first.label + " · " : ""}${first.route}: ${calc.dose}${doseBasisLabel(first) ? " [" + doseBasisLabel(first) + "]" : ""}`,
+      });
+    }, 1500);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drug?.id, weight]);
+  }, [drug?.id, weight, ageMonths]);
 
   if (!drug) {
     return (
@@ -145,7 +148,9 @@ export default function DrugDetailScreen() {
 
   // ── Weight plausibility (extra batch): a valid-but-unusual weight gets a
   // verify banner. Calculations are NOT blocked or changed.
-  const weightWarning: string | null = !weightValid
+  const weightWarning: string | null = weightImplausible
+    ? weightImplausible
+    : !weightValid
     ? null
     : weight < 1
       ? `Weight ${weight} kg is extremely low for a child — please re-check the weight before giving any dose.`
@@ -163,12 +168,13 @@ export default function DrugDetailScreen() {
     const lines: string[] = [];
     lines.push(`PeadsCal — ${drug.name}${drug.genericName ? ` (${drug.genericName})` : ""}`);
     lines.push(
-      `Patient: ${weight} kg${ageConfirmed ? `, age ${age} ${ageUnit}` : ""}`
+      `Patient: ${weightValid ? `${weight} kg` : "weight not confirmed — doses not calculated"}${ageConfirmed ? `, age ${ageInput} ${ageUnit}` : ", age not set"}`
     );
     if (ha.high) lines.push(`⚠ HIGH ALERT${ha.reason ? ` — ${ha.reason}` : ""}: double-check before giving.`);
     drug.doses.forEach((dose) => {
-      const calc = calculateDose(dose, weight, ageMonths);
-      let line = `• ${dose.route}: ${calc.dose} ${calc.range}`;
+      const calc = calculateDose(dose, calcWeight, ageMonths);
+      const basis = doseBasisLabel(dose);
+      let line = `• ${dose.label ? dose.label + " · " : ""}${dose.route}: ${calc.dose} ${calc.range}${basis ? " [" + basis + "]" : ""}`;
       if (dose.frequency) line += ` — ${dose.frequency}`;
       if (dose.maxDose) line += ` (Max: ${dose.maxDose})`;
       if (calc.exceedsAdultMax && calc.adultMaxLabel) line += ` ⚠ ${calc.adultMaxLabel}`;
@@ -340,9 +346,7 @@ export default function DrugDetailScreen() {
                   },
                 ]}
                 value={weightDisplay}
-                onChangeText={setWText}
-                onBlur={commitWeight}
-                onSubmitEditing={commitWeight}
+                onChangeText={(txt) => setWeightInput(txt.replace(",", "."))}
                 keyboardType="decimal-pad"
                 selectTextOnFocus
               />
@@ -364,9 +368,7 @@ export default function DrugDetailScreen() {
                     },
                   ]}
                   value={ageDisplay}
-                  onChangeText={setAText}
-                  onBlur={commitAge}
-                  onSubmitEditing={commitAge}
+                  onChangeText={(txt) => setAgeInput(txt.replace(",", "."))}
                   keyboardType="decimal-pad"
                   placeholder="—"
                   placeholderTextColor={isDark ? "#3A5070" : "#B0BEC5"}
@@ -388,7 +390,7 @@ export default function DrugDetailScreen() {
             </View>
           </View>
           <Text style={[styles.patientHint, { color: isDark ? "#5B6B8C" : "#A0AEC0", fontFamily: "Inter_400Regular" }]}>
-            Tap a value to change it — the new weight &amp; age apply across the whole app.
+            Tap a value to change it — typing applies immediately across the whole app.
           </Text>
         </View>
         {!weightValid && (
@@ -434,7 +436,7 @@ export default function DrugDetailScreen() {
               HIGH ALERT — dose hidden
             </Text>
             <Text style={{ fontFamily: "Inter_400Regular", fontSize: 13, color: isDark ? "#A8B8DC" : "#4A5568", marginTop: 6, textAlign: "center", lineHeight: 18 }}>
-              First re-confirm the patient and the weight — current weight: {weight} kg
+              First re-confirm the patient and the weight — current weight: {weightValid ? `${weight} kg` : "not confirmed"}
             </Text>
             <Pressable onPress={() => setDoseRevealed(true)} style={{ backgroundColor: "#DC2626", borderRadius: 10, paddingHorizontal: 18, paddingVertical: 11, marginTop: 12 }}>
               <Text style={{ color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: 13.5 }}>Weight confirmed — show the dose</Text>
@@ -446,7 +448,7 @@ export default function DrugDetailScreen() {
         <SectionHeader title="Dosing" icon="activity" color={accent} isDark={isDark} />
         <View style={[styles.card, { backgroundColor: isDark ? "#0B352B" : "#FFFFFF" }]}>
           {drug.doses.map((dose, i) => {
-            const calc = calculateDose(dose, weight, ageMonths);
+            const calc = calculateDose(dose, calcWeight, ageMonths);
             return (
               <View
                 key={i}
@@ -458,6 +460,18 @@ export default function DrugDetailScreen() {
                   },
                 ]}
               >
+                {dose.label ? (
+                  <Text style={{ color: isDark ? "#FFFFFF" : "#0D1B2A", fontFamily: "Inter_700Bold", fontSize: Math.round(14 * textScale), marginBottom: 6 }}>
+                    {dose.label}
+                  </Text>
+                ) : null}
+                {doseBasisLabel(dose) ? (
+                  <View style={{ alignSelf: "flex-start", backgroundColor: dose.calculable === false || dose.doseBasis === "per-day" || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "#FEF3C7" : accent + "18", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 8 }}>
+                    <Text style={{ color: dose.calculable === false || dose.doseBasis === "per-day" || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "#92400E" : accent, fontFamily: "Inter_700Bold", fontSize: Math.round(11 * textScale) }}>
+                      {doseBasisLabel(dose)}
+                    </Text>
+                  </View>
+                ) : null}
                 <View style={styles.doseTop}>
                   <View style={[styles.routeBadge, { backgroundColor: accent + "22" }]}>
                     <Feather name="arrow-right-circle" size={12} color={accent} />
@@ -474,7 +488,7 @@ export default function DrugDetailScreen() {
                 <View style={styles.doseCalcRow}>
                   <View>
                     <Text style={[styles.calcLabel, { color: isDark ? "#A8B8DC" : "#8A9BB0", fontFamily: "Inter_400Regular" }]}>
-                      Calculated Dose
+                      {dose.calculable === false || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "Not calculated — see notes" : dose.doseBasis === "per-day" ? "Calculated Daily Total" : "Calculated Dose"}
                     </Text>
                     <Text style={[styles.calcValue, { color: accent, fontFamily: "Inter_700Bold", fontSize: Math.round(24 * textScale) }]}>
                       {calc.dose}
@@ -578,9 +592,16 @@ export default function DrugDetailScreen() {
                   const r = computeRecipe(infusionMatch, 0, weight, 50);
                   if (!r) return null;
                   return (
-                    <Text style={{ fontSize: 12.5, color: isDark ? "#A8B8DC" : "#4A5568", fontFamily: "Inter_400Regular", marginTop: 4 }}>
-                      Standard recipe (50 mL): {r.totalAmountStr} — drug {r.drugML < 10 ? r.drugML.toFixed(2) : r.drugML.toFixed(1)} mL + fluid {r.diluentML.toFixed(1)} mL
-                    </Text>
+                    <>
+                      <Text style={{ fontSize: 12.5, color: isDark ? "#A8B8DC" : "#4A5568", fontFamily: "Inter_400Regular", marginTop: 4 }}>
+                        {r.rescaled ? "Recipe rescaled to 50 mL" : "Standard recipe (50 mL)"}: {r.totalAmountStr} — drug {r.drugML < 10 ? r.drugML.toFixed(2) : r.drugML.toFixed(1)} mL + fluid {r.diluentML.toFixed(1)} mL
+                      </Text>
+                      {r.rescaled && (
+                        <Text style={{ fontSize: 12.5, color: "#B45309", fontFamily: "Inter_600SemiBold", marginTop: 4 }}>
+                          ⚠ RESCALED: labelled preparation is {r.sourceVolumeML} mL — same concentration, different total. Label the syringe by concentration, not by the labelled total.
+                        </Text>
+                      )}
+                    </>
                   );
                 })()}
                 <Text style={{ fontSize: 12.5, color: colors.tint, fontFamily: "Inter_600SemiBold", marginTop: 4 }}>

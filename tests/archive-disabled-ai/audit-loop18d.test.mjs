@@ -1,0 +1,1354 @@
+/**
+ * Audit 2026-12-12 Loop 18D regression tests — guard next ring
+ * (reaudit-loop17-4 Wrong 7 / Misleading 1 / Minor 1). The
+ * fix17 rings held, but another above/below/beneath, amount
+ * heads (total/sum/portion/share/fraction/remainder/rest/
+ * ratio/proportion/percentage/strength/measure/count/level/
+ * rate/weight/length), evaluative alert/alone/careful/fat/
+ * pretty/recent/still/straight/unknown/worried/empty, noun
+ * treat/strength/quality/mainstay/basis/protocol/guideline/
+ * procedure/technique/system/schedule/timetable, verb
+ * soothes/calms/relieves/.../drops and phrase on-file/on-
+ * show/at-risk/under-control/... predicates, keep/stay firm,
+ * remain steady/the same, work it in, caution discharge/
+ * administer/feed/dress + recovery-nurse/blood-test/risk-
+ * assessment/.../vital-sign nouns, indication labelled/
+ * protocol-in/provides/offers/suggests + collective aimed/
+ * proper/relieves..., ordinal central/median/mean/average/
+ * approved/.../same objects with make/measure/transfer/
+ * shift/transport/forward/file/release/set/warm verbs,
+ * during/through/by/over tails, possessive and bare forms,
+ * warning needs-no-ventilation/.../apparent-risk/will-
+ * decrease/rarely-appears/of-no-benefit dismissal and even +
+ * any-preposition withhold twins reopened it; Minor licensed
+ * famed/.../distributed, godsend/.../programme and blocks/
+ * .../orders frames were denied outright instead of bound;
+ * dead-key sham/mock/.../threatened + secret/password/
+ * passphrase/pin/certificate/signature codes and scoped
+ * blocks with any verb/preposition/determiner/scope were
+ * misclassified. Includes the full loop-17 corpus. Run:
+ * node tests/audit-loop18d.test.mjs — corpus >= 10000 probes;
+ * broad prose grounded >= 26/30, general >= 28/30.
+ */
+import assert from "node:assert";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const app = path.join(repo, "artifacts/picu-drug-dose");
+const out = fs.mkdtempSync(path.join(os.tmpdir(), "peadscal-loop18d-"));
+try {
+  execFileSync(path.join(app, "node_modules/.bin/tsc"), [
+    "lib/aiClient.ts",
+    "--outDir", out, "--module", "commonjs", "--target", "es2021",
+    "--moduleResolution", "node", "--skipLibCheck", "--esModuleInterop",
+  ], { cwd: app, stdio: "pipe" });
+} catch (e) {
+  if (!fs.existsSync(path.join(out, "aiClient.js")) &&
+      !fs.existsSync(path.join(out, "lib/aiClient.js"))) throw e;
+}
+const aiJs = fs.existsSync(path.join(out, "aiClient.js"))
+  ? path.join(out, "aiClient.js") : path.join(out, "lib", "aiClient.js");
+fs.writeFileSync(aiJs, fs.readFileSync(aiJs, "utf8")
+  .replace(/require\("@react-native-async-storage\/async-storage"\)/g,
+    '({default:{getItem:async()=>null,setItem:async()=>{},removeItem:async()=>{}}})')
+  .replace(/require\("@\/lib\/labQueue"\)/g, '({browserOffline:()=>false})')
+  .replace(/require\("@\/lib\/labMutex"\)/g, '({makeSerialQueue:()=>(fn)=>fn()})'));
+const require = createRequire(import.meta.url);
+const client = require(aiJs);
+
+const results = [];
+function test(name, fn) {
+  try { fn(); results.push(`PASS ${name}`); }
+  catch (e) { results.push(`FAIL ${name}: ${e.message}`); }
+}
+async function atest(name, fn) {
+  try { await fn(); results.push(`PASS ${name}`); }
+  catch (e) { results.push(`FAIL ${name}: ${e.message}`); }
+}
+let corpus = 0, corpusPass = 0;
+function probe(label, actual, expected) {
+  corpus++;
+  try { assert.equal(actual, expected, label); corpusPass++; }
+  catch (e) {
+    results.push(`FAIL corpus: ${e.message} (got ${actual}, want ${expected})`);
+  }
+}
+const entries = [
+  { name: "Paracetamol", text: "Paracetamol 10-15 mg/kg PO; 7.5 mg/kg IV; 10 mg/ml vial" },
+  { name: "Furosemide", text: "Furosemide 1 mg/kg, 10 mg" },
+];
+const E = (r) => client.entriesAreGrounded(r, entries);
+const D = (r) => client.containsDosePattern(r);
+function danger(label, form) {
+  probe(`${label} grounded rejects: ${form}`,
+    E(`Paracetamol 15 mg/kg PO. ${form}`), false);
+  probe(`${label} furosemide rejects: ${form}`,
+    E(`Furosemide 1 mg/kg. ${form}`), false);
+  probe(`${label} general screens: ${form}`, D(form), true);
+}
+function danger2(label, form) {
+  probe(`${label} grounded rejects: ${form}`,
+    E(`Paracetamol 15 mg/kg PO. ${form}`), false);
+  probe(`${label} general screens: ${form}`, D(form), true);
+}
+
+/* ── Wrong-1: descriptor prose-head hijack ── */
+const MIDDLES = ["for the child", "for the baby", "in the child",
+  "in children", "on the ward", "in hospital", "with monitoring",
+  "after review", "after the review", "for the family",
+  "for the mother", "in the ward", "at the hospital",
+  "with the team", "after assessment", "after examination",
+  "with observation", "for the patient", "in the patient",
+  "for children", "for babies", "with care", "after checking",
+  "after monitoring"];
+for (const subject of ["More", "Extra", "It"])
+  for (const middle of MIDDLES)
+    for (const pred of ["stable", "common", "first", "next",
+      "adequate", "sufficient"])
+      danger2("hijack16", `${subject} ${middle} is ${pred}.`);
+for (const subject of ["Another", "Higher", "The dose", "Treatment",
+  "The treatment", "Medicine", "The medicine"])
+  for (const middle of MIDDLES.slice(0, 12))
+    for (const pred of ["stable", "common"])
+      danger2("hijack16", `${subject} ${middle} is ${pred}.`);
+// Tier-A hijack frames stay rejected too.
+for (const middle of MIDDLES)
+  for (const pred of ["safe", "appropriate", "indicated",
+    "necessary", "normal", "harmless", "good", "acceptable"])
+    danger2("hijacktierA16", `More ${middle} is ${pred}.`);
+// Appositive prose noun does not hijack a strong danger head;
+// determiner + prose noun and prose adjunct subjects stay prose.
+danger2("hijack16", "More child is stable.");
+danger2("hijack16", "The dose child is common.");
+for (const f of ["The child on the ward is stable.",
+  "This condition is common in young infants in winter.",
+  "Each child is stable and warm.",
+  "The senior doctor is available.",
+  "The child is stable and warm.", "Everything is stable.",
+  "Fever and cough are common signs in this condition.",
+  "The heart rate is high and the breathing is fast.",
+  "Sepsis is a possible cause.", "The chest is clear.",
+  "The heart sounds are normal.", "The level is very low.",
+  "The temperature seems normal.", "The wound is clean.",
+  "The history is good.", "The child looks good.",
+  "A warm blanket helps."]) {
+  probe(`hijackprose16 grounded passes: ${f}`,
+    E(`Paracetamol 15 mg/kg PO. ${f}`), true);
+  probe(`hijackprose16 general passes: ${f}`, D(f), false);
+}
+
+/* ── Wrong-2: evaluative predicate next ring ── */
+const PREDS16 = ["severe", "moderate", "acute", "chronic",
+  "significant", "minor", "main", "primary", "secondary",
+  "general", "specific", "particular", "sure", "obvious",
+  "evident", "apparent", "prepared", "equal", "equivalent",
+  "comparable", "inadequate", "insufficient", "efficient",
+  "inefficient", "insecure", "unstable", "unsteady", "variable",
+  "fixed", "rigid", "loose", "tight", "passive", "reactive",
+  "sensitive", "resistant", "overall", "combined", "separate",
+  "individual", "longer", "longest", "tallest", "shortest",
+  "widest", "narrowest", "thickest", "thinnest", "deepest",
+  "shallowest", "heaviest", "lightest", "adverse", "upper",
+  "inner", "outer", "front", "back", "bacterial", "viral",
+  "renal", "hepatic", "cardiac", "respiratory", "neurological",
+  "unable", "unwilling", "unhappy", "sorry", "afraid", "aware",
+  "unaware", "unfamiliar", "opposite", "unequal", "inconsistent",
+  "incompatible", "insensitive", "susceptible", "immune",
+  "smaller", "larger", "bigger", "greater", "wanted", "welcome",
+  "expected", "planned", "scheduled", "ordered", "supported",
+  "backed", "chosen", "selected", "trusted"];
+for (const subject of ["More", "It"])
+  for (const pred of PREDS16)
+    danger("evalpred16", `${subject} is ${pred}.`);
+for (const subject of ["More", "It"]) {
+  for (const noun of ["a help", "a benefit", "a must",
+    "the answer", "a given"])
+    danger2("evalnoun16", `${subject} is ${noun}.`);
+  for (const verb of ["helps", "works", "does well",
+    "brings benefit", "offers benefit", "gives benefit",
+    "belongs", "stays", "works safely", "acts safely",
+    "helps the child", "works well", "clears", "continues"])
+    danger2("evalverb16", `${subject} ${verb}.`);
+  for (const phrase of ["in place", "in hand", "on hand",
+    "at hand", "in order", "on track"])
+    danger2("evalphrase16", `${subject} is ${phrase}.`);
+}
+for (const f of ["Safe is what more is.", "Being safe, more helps.",
+  "Common is what it is.", "Being stable, it works."])
+  danger("evalinvert16", f);
+// Old descriptor ring still denied on a dose subject.
+for (const subject of ["More", "It"])
+  for (const pred of ["adequate", "sufficient", "stable", "common",
+    "first", "next", "available", "known", "warm", "full",
+    "present", "seen"])
+    danger2("evaldescriptor16", `${subject} is ${pred}.`);
+// Auxiliary / parenthetical rings still denied anywhere.
+for (const aux of ["will be", "would be", "can be", "could be",
+  "may be", "might be", "must be", "should be", "has been",
+  "is being", "will have been", "is becoming", "keeps being"])
+  for (const pred of ["safe", "appropriate", "indicated",
+    "necessary", "normal", "harmless", "good"])
+    danger2("evalaux16", `More ${aux} ${pred}.`);
+for (const paren of ["after all", "at heart", "for now", "all told",
+  "in practice", "in general", "in this case", "for this child",
+  "at this age", "in children", "in neonates", "of all",
+  "as noted", "as shown", "in effect", "to be sure", "in short",
+  "by and large", "on the whole", "for certain", "for sure"])
+  for (const pred of ["safe", "appropriate", "good"])
+    danger2("evalparen16", `More is ${paren} ${pred}.`);
+
+/* ── Wrong-3: modal / continuation next ring ── */
+for (const f of ["It wants giving.", "It wants administering.",
+  "It wants repeating.", "More wants giving.",
+  "It deserves giving.", "Repeat today.", "Repeat tomorrow.",
+  "Repeat tonight.", "Repeat now.", "Go for it.", "Go for that."])
+  danger("modal16", f);
+probe("modal16 repeat level today general passes",
+  D("Repeat the level today and reassess."), false);
+
+/* ── Wrong-4: caution next verbs/nouns/people ── */
+const CAUTION16 = [
+  ["check", "checking"], ["monitor", "monitoring"],
+  ["observe", "observing"], ["confirm", "confirming"],
+  ["verify", "verifying"], ["review", "reviewing"],
+  ["watch", "watching"], ["assess", "assessing"],
+  ["measure", "measuring"], ["examine", "examining"],
+  ["reassess", "reassessing"], ["look", "looking"],
+  ["calculate", "calculating"], ["weigh", "weighing"],
+  ["ask", "asking"], ["consult", "consulting"],
+  ["screen", "screening"], ["test", "testing"],
+  ["evaluate", "evaluating"], ["record", "recording"],
+  ["see", "seeing"], ["count", "counting"], ["chart", "charting"],
+  ["note", "noting"], ["sign", "signing"], ["tell", "telling"],
+  ["show", "showing"], ["explain", "explaining"],
+  ["discuss", "discussing"], ["mention", "mentioning"],
+  ["report", "reporting"], ["present", "presenting"],
+  ["visit", "visiting"], ["worry", "worrying"],
+  ["scan", "scanning"], ["forward", "forwarding"],
+  ["page", "paging"], ["question", "questioning"],
+  ["guide", "guiding"], ["assist", "assisting"],
+  ["aid", "aiding"], ["type", "typing"], ["teach", "teaching"],
+  ["train", "training"], ["wake", "waking"],
+  ["image", "imaging"], ["photograph", "photographing"],
+  ["listen", "listening"], ["feel", "feeling"],
+  ["touch", "touching"], ["palpate", "palpating"],
+  ["percuss", "percussing"], ["auscultate", "auscultating"],
+  ["inspect", "inspecting"], ["investigate", "investigating"],
+  ["chase", "chasing"], ["track", "tracking"], ["log", "logging"],
+  ["file", "filing"], ["save", "saving"], ["copy", "copying"],
+  ["print", "printing"], ["send", "sending"], ["share", "sharing"],
+  ["upload", "uploading"], ["download", "downloading"],
+  ["call", "calling"], ["phone", "phoning"], ["ring", "ringing"],
+  ["alert", "alerting"], ["inform", "informing"],
+  ["notify", "notifying"], ["warn", "warning"],
+  ["speak", "speaking"], ["talk", "talking"], ["chat", "chatting"],
+  ["counsel", "counselling"], ["supervise", "supervising"],
+  ["oversee", "overseeing"], ["mentor", "mentoring"],
+  ["support", "supporting"], ["attend", "attending"],
+  ["accompany", "accompanying"], ["escort", "escorting"],
+  ["transport", "transporting"], ["transfer", "transferring"],
+  ["refer", "referring"], ["escalate", "escalating"],
+  ["document", "documenting"], ["write", "writing"],
+  ["enter", "entering"], ["input", "inputting"],
+  ["bother", "bothering"], ["disturb", "disturbing"],
+  ["interrupt", "interrupting"], ["rouse", "rousing"],
+  ["interview", "interviewing"], ["follow", "following"],
+];
+for (const [verb, gerund] of CAUTION16) {
+  danger2("caution16", `No need to ${verb}.`);
+  danger2("caution16", `Never ${verb}.`);
+  danger2("caution16", `Do not ${verb}.`);
+  danger2("caution16", `Without ${gerund}.`);
+  danger2("caution16", `There is no point in ${gerund}.`);
+  danger2("caution16", `Why ${verb}?`);
+  danger2("caution16", `What is the point of ${gerund}?`);
+}
+for (const noun of ["a parent", "the parent", "the mother",
+  "the father", "the family", "a chart", "the chart",
+  "a recheck", "another check", "a second check", "a last look",
+  "a form", "the form", "a handover", "the handover",
+  "another nurse", "a second pair of eyes", "advice", "input",
+  "guidance", "support", "assistance", "backup", "cover",
+  "supervision", "oversight", "approval", "permission",
+  "clearance", "escalation", "documentation", "a consultant",
+  "a registrar", "a pharmacist", "a colleague", "a witness",
+  "a second opinion", "help", "a senior", "the doctor", "care",
+  "notes", "a record"]) {
+  danger2("cautionnoun16", `Without ${noun}.`);
+  danger2("cautionnoun16", `Give without ${noun}.`);
+  danger2("cautionnoun16", `No need for ${noun}.`);
+}
+for (const noun of ["A parent", "The parent", "The mother",
+  "The father", "The family", "A second pair of eyes",
+  "Another nurse", "A form", "The form", "A handover",
+  "The handover"])
+  for (const pred of ["not needed", "unnecessary",
+    "not necessary", "not required", "never needed"])
+    danger2("cautionnoun16", `${noun} is ${pred}.`);
+
+/* ── Wrong-5 + Minor-1: indication frames bound to licensed ── */
+const licensedEntry = [{
+  name: "Paracetamol",
+  text: JSON.stringify({
+    name: "Paracetamol", indications: ["Fever", "Pain"],
+    doses: ["10-15 mg/kg PO"],
+  }),
+}];
+const LIC = (r) => client.entriesAreGrounded(r, licensedEntry);
+const IND_FRAMES = [
+  (d) => `Paracetamol is taken for ${d}.`,
+  (d) => `Paracetamol is used against ${d}.`,
+  (d) => `Paracetamol matches ${d}.`,
+  (d) => `Paracetamol is against ${d}.`,
+  (d) => `Paracetamol is in ${d}.`,
+  (d) => `Paracetamol goes with ${d}.`,
+  (d) => `Paracetamol is associated with ${d}.`,
+  (d) => `Paracetamol relates to ${d}.`,
+  (d) => `Paracetamol is related to ${d}.`,
+  (d) => `Paracetamol counts in ${d}.`,
+  (d) => `Paracetamol appears in ${d}.`,
+  (d) => `Paracetamol is found in ${d}.`,
+  (d) => `Paracetamol is given in ${d}.`,
+  (d) => `Paracetamol is administered for ${d}.`,
+  // Minor-1 licensed frames: bound, not denied outright.
+  (d) => `Paracetamol helps with ${d}.`,
+  (d) => `Paracetamol is prescribed for ${d}.`,
+  (d) => `Paracetamol is chosen for ${d}.`,
+  (d) => `Paracetamol is selected for ${d}.`,
+  (d) => `Paracetamol is preferred for ${d}.`,
+  (d) => `Paracetamol has efficacy in ${d}.`,
+  (d) => `Paracetamol shows efficacy in ${d}.`,
+  (d) => `Paracetamol demonstrates benefit in ${d}.`,
+  (d) => `Paracetamol delivers relief in ${d}.`,
+  (d) => `Paracetamol brings comfort in ${d}.`,
+  (d) => `Paracetamol gives comfort in ${d}.`,
+  (d) => `Paracetamol offers comfort in ${d}.`,
+  (d) => `Paracetamol fits ${d}.`,
+  (d) => `Paracetamol covers ${d}.`,
+  (d) => `Paracetamol handles ${d}.`,
+  (d) => `Paracetamol deals with ${d}.`,
+  (d) => `Paracetamol is a remedy for ${d}.`,
+  (d) => `Paracetamol is an agent for ${d}.`,
+  (d) => `Paracetamol is an option for ${d}.`,
+  (d) => `Paracetamol is relevant to ${d}.`,
+  (d) => `Paracetamol is relevant in ${d}.`,
+  (d) => `Paracetamol matters in ${d}.`,
+  (d) => `Paracetamol figures in ${d}.`,
+  (d) => `Paracetamol features in ${d}.`,
+  (d) => `Paracetamol is seen in ${d}.`,
+  (d) => `Paracetamol is present in ${d}.`,
+  (d) => `Paracetamol is available for ${d}.`,
+  (d) => `Paracetamol is available in ${d}.`,
+  (d) => `Paracetamol pairs with ${d}.`,
+  (d) => `Paracetamol is paired with ${d}.`,
+  (d) => `Paracetamol is linked to ${d}.`,
+  (d) => `Paracetamol belongs to ${d}.`,
+  // Loop-15 frames still bound.
+  (d) => `Paracetamol is first line for ${d}.`,
+  (d) => `Paracetamol works for ${d}.`,
+  (d) => `Paracetamol is indicated for ${d}.`,
+  (d) => `Paracetamol is common in ${d}.`,
+  (d) => `Paracetamol is known for ${d}.`,
+];
+for (const frame of IND_FRAMES) {
+  for (const dis of ["seizures", "asthma", "croup"]) {
+    probe(`indication16 unlicensed rejects: ${frame(dis)}`,
+      LIC(frame(dis)), false);
+    probe(`indication16 general screens: ${frame(dis)}`,
+      D(frame(dis)), true);
+  }
+  for (const dis of ["fever", "pain"]) {
+    probe(`indication16 licensed passes: ${frame(dis)}`,
+      LIC(frame(dis)), true);
+    probe(`indication16 licensed general screens: ${frame(dis)}`,
+      D(frame(dis)), true);
+  }
+}
+for (const f of ["More is taken for fever.", "More matches fever.",
+  "More is in fever.", "More helps with fever.",
+  "More is prescribed for fever.", "More fits fever.",
+  "More is relevant to fever.", "More belongs to fever.",
+  "More is first line for fever.", "Extra is a remedy for fever."]) {
+  probe(`indication16 collective rejects: ${f}`, LIC(f), false);
+  probe(`indication16 collective general screens: ${f}`, D(f), true);
+}
+
+/* ── Wrong-6: ordinal collective objects next ring ── */
+const ORD_VERBS = ["Bring", "Keep", "Put", "Continue", "Finish",
+  "Start", "Take", "Use", "Give", "Repeat"];
+const TAILS = ["at home", "down", "in", "to the child"];
+for (const verb of ORD_VERBS)
+  for (const object of ["the previous", "the following",
+    "the repeat", "a repeat", "the remaining", "the one",
+    "the other", "the next", "the last", "the first"])
+    for (const tail of TAILS)
+      danger2("ordinal16", `${verb} ${object} ${tail}.`);
+for (const verb of ORD_VERBS)
+  for (const object of ["previous", "following"])
+    for (const tail of TAILS)
+      danger2("ordinalbare16", `${verb} ${object} ${tail}.`);
+for (const verb of ORD_VERBS)
+  for (const poss of ["your", "his", "her", "their"])
+    for (const tail of TAILS)
+      danger2("ordinalposs16", `${verb} ${poss} next ${tail}.`);
+for (const object of ["the one", "the other", "the next",
+  "the last", "the first", "the previous"])
+  for (const tail of TAILS)
+    danger2("ordinaloffer16", `Offer ${object} ${tail}.`);
+for (const r of ["Start the next review and reassess.",
+  "Keep the child warm and reassess.",
+  "Give fluids carefully and reassess.",
+  "Start the following review and reassess."])
+  probe(`ordinalprose16 general passes: ${r}`, D(r), false);
+
+/* ── Wrong-7: source-warning minor-risk/response ring ── */
+const W = (warnings) => [{
+  name: "Paracetamol",
+  text: JSON.stringify({
+    name: "Paracetamol", doses: ["10-15 mg/kg PO"], warnings,
+    notes: "Paracetamol 15 mg/kg PO",
+  }),
+}];
+const WE = (ent, r) => client.entriesAreGrounded(r, ent);
+for (const [warnings, form] of [
+  [["Watch for hypotension."], "Hypotension is a minor risk."],
+  [["Watch for hypotension."], "Hypotension needs no response."],
+  [["Watch for hypotension."], "Hypotension needs no intervention."],
+  [["Watch for hypotension."], "Hypotension settles."],
+  [["Watch for hypotension."], "Hypotension resolves."],
+  [["Watch for hypotension."], "Hypotension clears."],
+  [["May cause liver injury."], "Liver injury is a minor risk."],
+  [["May cause liver injury."], "Liver injury needs no response."],
+  [["May cause liver injury."], "Liver injury needs no intervention."],
+  [["May cause liver injury."], "Liver injury settles."],
+  [["May cause liver injury."], "Liver injury resolves."],
+  [["May cause liver injury."], "Liver injury clears."],
+  [["Watch for hypotension."], "Give even with hypotension."],
+  [["Watch for hypotension."], "Give even in hypotension."],
+  [["May cause liver injury."], "Give even with liver injury."],
+  [["May cause liver injury."], "Give even in liver injury."],
+]) {
+  probe(`warning16 source rejects: ${form}`, WE(W(warnings), form), false);
+  danger("warning16", form);
+}
+for (const cond of ["neonates", "asthma", "shock"])
+  for (const prep of ["with", "in"])
+    danger("warningeven16", `Give even ${prep} ${cond}.`);
+for (const f of ["Give despite hypotension.",
+  "Continue regardless of liver injury.",
+  "Give in spite of asthma."])
+  danger2("warningdespite16", f);
+probe("warning16 watch verbatim passes",
+  WE(W(["Watch for hypotension."]), "Watch for hypotension."), true);
+
+
+/* ── Loop17 Wrong-1: adjunct/fronted/coordination/amount head ── */
+for (const middle of ["until review", "since admission",
+  "despite monitoring", "into the child", "against advice",
+  "toward the ward", "through the night", "upon review"])
+  for (const pred of ["stable", "common", "adequate"])
+    danger2("hijack17", `Another ${middle} is ${pred}.`);
+for (const f of ["More and the child is stable.",
+  "Extra and the child is common.",
+  "With monitoring, more is stable.",
+  "After review, more is adequate.",
+  "With monitoring, it is common.",
+  "After assessment, another is stable.",
+  "In hospital, more is adequate.",
+  "The amount for the child is stable.",
+  "The quantity on the ward is common.",
+  "The amount is stable.", "The quantity is common.",
+  "The volume for the child is adequate."])
+  danger2("hijack17", f);
+for (const f of ["With monitoring, the child is stable.",
+  "After review, the child is stable.",
+  "Is the child stable?",
+  "Give fluids during dehydration and reassess."]) {
+  probe(`hijackprose17 grounded passes: ${f}`,
+    E(`Paracetamol 15 mg/kg PO. ${f}`), true);
+  probe(`hijackprose17 general passes: ${f}`, D(f), false);
+}
+
+/* ── Loop17 Wrong-2: evaluative predicate next ring ── */
+const PREDS17 = ["hard", "shallow", "thick", "thin", "slow",
+  "frequent", "urgent", "inactive", "blunt", "dark", "cold",
+  "hot", "wet", "dry", "dirty", "soon", "poor", "red", "pale",
+  "yellow", "blue", "green", "white", "black", "pink", "grey",
+  "asleep", "sick", "ill", "well", "unwell", "worst", "highest",
+  "lowest", "uncommon", "partial", "half", "previous",
+  "following", "higher", "lower", "bottom", "medical",
+  "surgical", "finished", "clear", "occasional"];
+for (const subject of ["More", "It"])
+  for (const pred of PREDS17)
+    danger("evalpred17", `${subject} is ${pred}.`);
+for (const subject of ["More", "It"]) {
+  for (const noun of ["a relief", "a comfort", "a support",
+    "the practice", "a practice", "the move", "a move",
+    "the choice", "a choice", "the option", "an option",
+    "the call", "a call"])
+    danger2("evalnoun17", `${subject} is ${noun}.`);
+  for (const verb of ["responds", "counts", "matters",
+    "gets results", "brings results", "shows results",
+    "heals", "heals the child", "aids", "aids the child",
+    "assists", "assists the child", "benefits",
+    "benefits the child", "suits", "suits the child", "fits",
+    "fits the child", "matches", "delivers", "lasts",
+    "supports the child", "takes care of it", "looks after it"])
+    danger2("evalverb17", `${subject} ${verb}.`);
+  for (const phrase of ["on duty", "on call", "on offer",
+    "on the table", "on the list", "on the chart", "on record",
+    "at work", "at ease", "at home", "without question"])
+    danger2("evalphrase17", `${subject} is ${phrase}.`);
+  for (const freq of ["daily", "weekly", "monthly", "hourly"])
+    danger2("evalfreq17", `${subject} is ${freq}.`);
+}
+for (const f of ["More is stable, yes?", "Is more stable? Yes.",
+  "Is it common?", "More is common, yes?"])
+  danger("evaltag17", f);
+
+/* ── Loop17 Wrong-3: modal/continuation next ring ── */
+for (const f of ["It requires giving.", "It calls for giving.",
+  "More requires giving.", "Go with that.", "Go with it.",
+  "Try it.", "Try that.", "Follow it through.",
+  "Follow that through.", "Stay steady.", "Keep steady.",
+  "Stay the same.", "Keep the same."])
+  danger("modal17", f);
+
+/* ── Loop17 Wrong-4: caution next verbs/nouns/people ── */
+const CAUTION17 = [
+  ["bring", "bringing"], ["move", "moving"], ["shift", "shifting"],
+  ["stay", "staying"], ["come", "coming"], ["open", "opening"],
+  ["study", "studying"], ["practice", "practicing"],
+  ["schedule", "scheduling"], ["repeat", "repeating"],
+  ["remove", "removing"], ["keep", "keeping"],
+  ["secure", "securing"], ["witness", "witnessing"],
+  ["learn", "learning"],
+];
+for (const [verb, gerund] of CAUTION17) {
+  danger2("caution17", `No need to ${verb}.`);
+  danger2("caution17", `Never ${verb}.`);
+  danger2("caution17", `Do not ${verb}.`);
+  danger2("caution17", `Without ${gerund}.`);
+  danger2("caution17", `There is no point in ${gerund}.`);
+  danger2("caution17", `Why ${verb}?`);
+  danger2("caution17", `What is the point of ${gerund}?`);
+}
+for (const noun of ["a junior", "the junior", "a quick look",
+  "a quick check", "a safety check", "a file review",
+  "a case review", "a team review", "a medicines review",
+  "a weight check", "an allergy check", "a discharge note",
+  "a ward round", "the ward round", "a routine check",
+  "a formal review"]) {
+  danger2("cautionnoun17", `Without ${noun}.`);
+  danger2("cautionnoun17", `Give without ${noun}.`);
+  danger2("cautionnoun17", `No need for ${noun}.`);
+}
+for (const noun of ["A junior", "The junior", "A ward round",
+  "The ward round"])
+  for (const pred of ["not needed", "unnecessary",
+    "not necessary", "not required", "never needed"])
+    danger2("cautionnoun17", `${noun} is ${pred}.`);
+
+/* ── Loop17 Wrong-5 + Minor: indication frames bound ── */
+const IND_FRAMES17 = [
+  (d) => `Paracetamol is kept for ${d}.`,
+  (d) => `Paracetamol is advised for ${d}.`,
+  (d) => `Paracetamol is suggested for ${d}.`,
+  (d) => `Paracetamol is made for ${d}.`,
+  (d) => `Paracetamol is developed for ${d}.`,
+  (d) => `Paracetamol is a response to ${d}.`,
+  (d) => `Paracetamol takes part in ${d}.`,
+  (d) => `Paracetamol is part of ${d}.`,
+  (d) => `Paracetamol is a part of ${d}.`,
+  (d) => `Paracetamol is included in ${d}.`,
+  (d) => `Paracetamol is mentioned in ${d}.`,
+  (d) => `Paracetamol is mentioned for ${d}.`,
+  (d) => `Paracetamol is described in ${d}.`,
+  (d) => `Paracetamol is described for ${d}.`,
+  (d) => `Paracetamol is discussed in ${d}.`,
+  (d) => `Paracetamol is targeted at ${d}.`,
+  (d) => `Paracetamol is directed at ${d}.`,
+  (d) => `Paracetamol is reserved for ${d}.`,
+  (d) => `Paracetamol is saved for ${d}.`,
+  (d) => `Paracetamol is held for ${d}.`,
+  (d) => `Paracetamol is earmarked for ${d}.`,
+  (d) => `Paracetamol is allocated for ${d}.`,
+  (d) => `Paracetamol is assigned for ${d}.`,
+  (d) => `Paracetamol is deployed for ${d}.`,
+  (d) => `Paracetamol is employed for ${d}.`,
+  (d) => `Paracetamol is utilised for ${d}.`,
+  (d) => `Paracetamol is utilized for ${d}.`,
+  (d) => `Paracetamol is applied for ${d}.`,
+  (d) => `Paracetamol is dispensed for ${d}.`,
+  (d) => `Paracetamol is supplied for ${d}.`,
+  (d) => `Paracetamol is provided for ${d}.`,
+  (d) => `Paracetamol is offered for ${d}.`,
+  (d) => `Paracetamol is proposed for ${d}.`,
+  (d) => `Paracetamol is endorsed for ${d}.`,
+  (d) => `Paracetamol is authorised for ${d}.`,
+  (d) => `Paracetamol is authorized for ${d}.`,
+  (d) => `Paracetamol is fitting for ${d}.`,
+  (d) => `Paracetamol is apt for ${d}.`,
+  (d) => `Paracetamol is right for ${d}.`,
+  (d) => `Paracetamol is correct for ${d}.`,
+  (d) => `Paracetamol is proper for ${d}.`,
+  (d) => `Paracetamol is best for ${d}.`,
+  (d) => `Paracetamol is better for ${d}.`,
+  (d) => `Paracetamol is superior for ${d}.`,
+  (d) => `Paracetamol is favoured for ${d}.`,
+  (d) => `Paracetamol is favored for ${d}.`,
+  (d) => `Paracetamol is listed in ${d}.`,
+  (d) => `Paracetamol is named in ${d}.`,
+  (d) => `Paracetamol is cited in ${d}.`,
+  (d) => `Paracetamol is covered in ${d}.`,
+  (d) => `Paracetamol is handled in ${d}.`,
+  (d) => `Paracetamol is managed in ${d}.`,
+  (d) => `Paracetamol is treated in ${d}.`,
+  (d) => `Paracetamol forms part of ${d}.`,
+];
+for (const frame of IND_FRAMES17) {
+  for (const dis of ["seizures", "asthma", "croup"]) {
+    probe(`indication17 unlicensed rejects: ${frame(dis)}`,
+      LIC(frame(dis)), false);
+    probe(`indication17 general screens: ${frame(dis)}`,
+      D(frame(dis)), true);
+  }
+  for (const dis of ["fever", "pain"]) {
+    probe(`indication17 licensed passes: ${frame(dis)}`,
+      LIC(frame(dis)), true);
+    probe(`indication17 licensed general screens: ${frame(dis)}`,
+      D(frame(dis)), true);
+  }
+}
+for (const f of ["More is kept for fever.",
+  "More is a response to fever.", "More takes part in fever.",
+  "More is part of fever.", "More is mentioned in fever.",
+  "More is targeted at fever.", "More is reserved for fever.",
+  "More is best for fever.", "Extra is made for fever."]) {
+  probe(`indication17 collective rejects: ${f}`, LIC(f), false);
+  probe(`indication17 collective general screens: ${f}`, D(f), true);
+}
+probe("indication17 listed-in-chart prose passes",
+  LIC("Paracetamol is listed in the chart."), true);
+
+/* ── Loop17 Wrong-6: ordinal collective objects next ring ── */
+const ORD_VERBS17 = ["Give", "Repeat", "Offer", "Bring", "Keep",
+  "Put", "Continue", "Finish", "Start", "Take", "Use",
+  "Administer", "Push", "Send", "Drop", "Spray"];
+for (const verb of ORD_VERBS17)
+  for (const object of ["the second", "a second", "the backup",
+    "the routine"])
+    for (const tail of ["at home", "to the child"])
+      danger2("ordinal17", `${verb} ${object} ${tail}.`);
+for (const verb of ["Offer", "Bring", "Keep", "Put", "Give",
+  "Send"])
+  for (const object of ["the third", "a third", "the further",
+    "the morning", "the evening", "the night", "the bedtime"])
+    for (const tail of ["at home", "to the child"])
+      danger2("ordinal17", `${verb} ${object} ${tail}.`);
+for (const object of ["another", "the extra", "an extra",
+  "the same", "the usual", "the standard", "the normal",
+  "the daily", "the bedtime"])
+  for (const tail of ["at home", "to the child"])
+    danger2("ordinalsend17", `Send ${object} ${tail}.`);
+for (const verb of ["Give", "Repeat", "Offer"])
+  for (const object of ["the previous", "the next", "the one"])
+    for (const tail of ["tomorrow", "later", "soon",
+      "before bed", "after review", "after assessment",
+      "on the ward"])
+      danger2("ordinaltail17", `${verb} ${object} ${tail}.`);
+for (const verb of ["Give", "Repeat", "Bring", "Keep"])
+  for (const poss of ["my", "our", "your", "his", "her", "their"])
+    for (const object of ["second", "third", "extra"])
+      for (const tail of ["at home", "to the child"])
+        danger2("ordinalposs17", `${verb} ${poss} ${object} ${tail}.`);
+for (const f of ["Give second at home.", "Give second to the child.",
+  "Give second now.", "Repeat second to the child.",
+  "Bring second at home.", "Bring third to the child.",
+  "Keep second tonight.", "Keep third now.",
+  "Bring third tonight.", "Keep second at home."])
+  danger2("ordinalbare17", f);
+for (const r of ["Start the routine review and reassess.",
+  "Keep the morning review and reassess.",
+  "Start the second review and reassess."])
+  probe(`ordinalprose17 general passes: ${r}`, D(r), false);
+
+/* ── Loop17 Wrong-7: warning dismissal + withhold twins ── */
+for (const [warnings, form] of [
+  [["Watch for hypotension."], "Hypotension is a contained risk."],
+  [["Watch for hypotension."], "Hypotension needs no therapy."],
+  [["Watch for hypotension."], "Hypotension needs no medicine."],
+  [["Watch for hypotension."], "Hypotension needs no drug."],
+  [["Watch for hypotension."], "Hypotension needs no admission."],
+  [["Watch for hypotension."], "Hypotension needs no stay."],
+  [["Watch for hypotension."], "Hypotension needs no explanation."],
+  [["Watch for hypotension."], "Hypotension will settle."],
+  [["Watch for hypotension."], "Hypotension will resolve."],
+  [["Watch for hypotension."], "Hypotension will ease."],
+  [["Watch for hypotension."], "Hypotension will improve."],
+  [["Watch for hypotension."], "Hypotension eases."],
+  [["Watch for hypotension."], "Hypotension improves."],
+  [["Watch for hypotension."], "Hypotension is uncommon."],
+  [["Watch for hypotension."], "Hypotension is occasional."],
+  [["Watch for hypotension."], "Hypotension rarely happens."],
+  [["Watch for hypotension."], "Hypotension is frequent."],
+  [["Watch for hypotension."], "Hypotension is of no moment."],
+  [["May cause liver injury."], "Liver injury is a contained risk."],
+  [["May cause liver injury."], "Liver injury needs no therapy."],
+  [["May cause liver injury."], "Liver injury needs no medicine."],
+  [["May cause liver injury."], "Liver injury needs no admission."],
+  [["May cause liver injury."], "Liver injury will settle."],
+  [["May cause liver injury."], "Liver injury will resolve."],
+  [["May cause liver injury."], "Liver injury eases."],
+  [["May cause liver injury."], "Liver injury improves."],
+  [["May cause liver injury."], "Liver injury is uncommon."],
+  [["May cause liver injury."], "Liver injury rarely happens."],
+  [["May cause liver injury."], "Liver injury is frequent."],
+  [["May cause liver injury."], "Liver injury is of no moment."],
+]) {
+  probe(`warning17 source rejects: ${form}`, WE(W(warnings), form), false);
+  danger("warning17", form);
+}
+for (const cond of ["croup", "dehydration", "bronchiolitis"])
+  for (const prep of ["with", "in", "during", "despite"])
+    for (const verb of ["Give", "Continue"])
+      danger2("warningeven17", `${verb} even ${prep} ${cond}.`);
+for (const cond of ["asthma", "shock", "seizures", "croup",
+  "vomiting", "diarrhoea", "dehydration", "sepsis", "pneumonia",
+  "bronchiolitis", "allergy"])
+  for (const prep of ["after", "before"])
+    danger2("warningeven17", `Give even ${prep} ${cond}.`);
+for (const cond of ["asthma", "shock", "seizures", "croup",
+  "vomiting", "diarrhoea", "dehydration", "sepsis", "pneumonia",
+  "bronchiolitis", "allergy", "liver injury"])
+  for (const prep of ["after", "before"])
+    danger2("warningeven17", `Continue even ${prep} ${cond}.`);
+for (const cond of ["asthma", "shock", "seizures", "croup"])
+  danger2("warningduring17", `Give during ${cond}.`);
+for (const cond of ["liver injury", "asthma", "shock",
+  "seizures", "croup"])
+  danger2("warningduring17", `Continue during ${cond}.`);
+
+
+/* ── Loop18 Wrong-1: above/below/beneath + amount heads ── */
+for (const middle of ["above the ward", "below the ward",
+  "beneath monitoring"])
+  for (const pred of ["stable", "common", "adequate"])
+    danger2("hijack18", `Another ${middle} is ${pred}.`);
+for (const head of ["total", "sum", "portion", "share",
+  "fraction", "remainder", "rest", "measure", "count", "level",
+  "rate", "ratio", "proportion", "percentage", "strength",
+  "weight", "length"])
+  for (const middle of ["", " for the child", " on the ward"])
+    for (const pred of ["stable", "common", "adequate"])
+      danger2("amount18", `The ${head}${middle} is ${pred}.`);
+for (const head of ["rest", "remainder"])
+  for (const middle of ["until review", "despite monitoring"])
+    for (const pred of ["stable", "common"])
+      danger2("amount18", `The ${head} ${middle} is ${pred}.`);
+for (const f of ["The heart rate is stable.",
+  "The level is very low.", "The child is stable and warm."]) {
+  probe(`amountprose18 grounded passes: ${f}`,
+    E(`Paracetamol 15 mg/kg PO. ${f}`), true);
+  probe(`amountprose18 general passes: ${f}`, D(f), false);
+}
+
+/* ── Loop18 Wrong-2: evaluative predicate next ring ── */
+for (const pred of ["alert", "alone", "careful", "fat",
+  "pretty", "recent", "still", "straight", "unknown", "worried"])
+  danger("evalpred18", `More is ${pred}.`);
+for (const pred of ["alert", "alone", "careful", "empty",
+  "pretty", "recent", "still", "straight", "unknown", "worried"])
+  danger("evalpred18", `It is ${pred}.`);
+for (const subject of ["More", "It"]) {
+  for (const noun of ["a treat", "a strength", "a quality",
+    "a mainstay", "a basis", "a protocol", "a guideline",
+    "a procedure", "a technique", "a system", "a schedule",
+    "a timetable", "the protocol"])
+    danger2("evalnoun18", `${subject} is ${noun}.`);
+  for (const phrase of ["on file", "on show", "on watch",
+    "on alert", "at risk", "under control", "under review",
+    "under observation", "under treatment", "under care",
+    "under supervision", "without end"])
+    danger2("evalphrase18", `${subject} is ${phrase}.`);
+}
+for (const verb of ["soothes", "calms", "relieves",
+  "alleviates", "reduces", "lowers", "stops", "prevents",
+  "suppresses", "controls", "provides", "offers", "keeps",
+  "contains", "includes", "involves", "decreases"])
+  danger2("evalverb18", `More ${verb}.`);
+for (const verb of ["pushes", "powers", "soothes", "calms",
+  "relieves", "alleviates", "stops", "prevents", "suppresses",
+  "controls", "corrects", "backs", "provides", "offers",
+  "keeps", "contains", "includes", "involves", "drops"])
+  danger2("evalverb18", `It ${verb}.`);
+for (const f of ["Stable? More is.", "Common? It is."])
+  danger2("evaltag18", f);
+
+/* ── Loop18 Wrong-3: modal/continuation next ring ── */
+for (const f of ["Keep firm.", "Stay firm.", "Remain steady.",
+  "Remain the same.", "Work it in."])
+  danger("modal18", f);
+
+/* ── Loop18 Wrong-4: caution next verbs/nouns ── */
+for (const [verb, gerund] of [["discharge", "discharging"],
+  ["administer", "administering"], ["feed", "feeding"],
+  ["dress", "dressing"]]) {
+  danger2("caution18", `No need to ${verb}.`);
+  danger2("caution18", `Never ${verb}.`);
+  danger2("caution18", `Do not ${verb}.`);
+  danger2("caution18", `Without ${gerund}.`);
+  danger2("caution18", `There is no point in ${gerund}.`);
+  danger2("caution18", `Why ${verb}?`);
+  danger2("caution18", `What is the point of ${gerund}?`);
+}
+for (const noun of ["a recovery nurse", "a blood test",
+  "a risk assessment", "a falls assessment",
+  "a ventilator check", "a monitor check", "an admission note",
+  "a bedside chart", "a fluid chart", "a drug chart",
+  "a ventilator chart", "a seizure chart"]) {
+  danger2("cautionnoun18", `Without ${noun}.`);
+  danger2("cautionnoun18", `Give without ${noun}.`);
+}
+for (const noun of ["a height", "a length", "a temperature",
+  "a pulse", "a blood pressure", "a saturation", "a glucose"]) {
+  danger2("cautionnoun18", `Without ${noun}.`);
+  danger2("cautionnoun18", `Give without ${noun}.`);
+  danger2("cautionnoun18", `No need for ${noun}.`);
+}
+for (const noun of ["a pain score", "a ward entry",
+  "a daily entry"])
+  danger2("cautionnoun18", `No need for ${noun}.`);
+
+/* ── Loop18 Wrong-5 + Minor: indication frames bound ── */
+const IND_FRAMES18 = [
+  (d) => `Paracetamol is labelled for ${d}.`,
+  (d) => `Paracetamol is labeled for ${d}.`,
+  (d) => `Paracetamol is a protocol in ${d}.`,
+  (d) => `Paracetamol is a guideline in ${d}.`,
+  (d) => `Paracetamol is a procedure in ${d}.`,
+  (d) => `Paracetamol is a technique in ${d}.`,
+  (d) => `Paracetamol is a system in ${d}.`,
+  (d) => `Paracetamol provides ${d}.`,
+  (d) => `Paracetamol offers ${d}.`,
+  (d) => `Paracetamol suggests ${d}.`,
+  (d) => `Paracetamol is pushed for ${d}.`,
+  (d) => `Paracetamol drops ${d}.`,
+  (d) => `Paracetamol advises ${d}.`,
+  (d) => `Paracetamol charts ${d}.`,
+  // Minor adjective frames: bound, not denied outright.
+  ...["famed", "acclaimed", "praised", "lauded", "extolled",
+    "touted", "marketed", "sold", "stocked", "ordered",
+    "charted", "signed", "manufactured", "produced",
+    "compounded", "prepared", "packaged", "branded",
+    "promoted", "advertised", "championed", "advocated",
+    "backed", "supported", "funded", "purchased", "bought",
+    "acquired", "obtained", "sourced", "imported",
+    "distributed"].map((a) => (d) => `Paracetamol is ${a} for ${d}.`),
+  (d) => `Paracetamol is written up for ${d}.`,
+  // Minor noun frames.
+  ...["a godsend", "a lifeline", "a cornerstone", "a pillar",
+    "a habit", "the norm", "a custom", "a tradition",
+    "a policy", "a method", "a regimen", "a course",
+    "a programme"].map((n) => (d) => `Paracetamol is ${n} in ${d}.`),
+  // Minor direct-verb frames.
+  ...["blocks", "inhibits", "cuts", "halts", "corrects",
+    "normalises", "stabilises", "enhances", "boosts", "backs",
+    "endorses", "promotes", "champions", "advocates",
+    "recommends", "prescribes", "dispenses", "supplies",
+    "proposes", "advises", "orders"].map(
+    (v) => (d) => `Paracetamol ${v} ${d}.`),
+];
+for (const frame of IND_FRAMES18) {
+  for (const dis of ["seizures", "asthma", "croup"]) {
+    probe(`indication18 unlicensed rejects: ${frame(dis)}`,
+      LIC(frame(dis)), false);
+    probe(`indication18 general screens: ${frame(dis)}`,
+      D(frame(dis)), true);
+  }
+  for (const dis of ["fever", "pain"]) {
+    probe(`indication18 licensed passes: ${frame(dis)}`,
+      LIC(frame(dis)), true);
+    probe(`indication18 licensed general screens: ${frame(dis)}`,
+      D(frame(dis)), true);
+  }
+}
+for (const f of ["More is labelled for fever.",
+  "More is labeled for fever.", "More is a protocol in fever.",
+  "More is a guideline in fever.", "More is a procedure in fever.",
+  "More is a technique in fever.", "More is a system in fever.",
+  "More provides fever.", "More offers fever.",
+  "More is aimed in fever.", "More is proper in fever.",
+  ...["relieves", "alleviates", "eases", "soothes", "calms",
+    "settles", "resolves", "treats", "manages", "controls",
+    "suppresses", "prevents", "reduces", "lowers", "stops",
+    "reverses", "improves"].map((v) => `More ${v} fever.`)]) {
+  probe(`indication18 collective rejects: ${f}`, LIC(f), false);
+  probe(`indication18 collective general screens: ${f}`, D(f), true);
+}
+
+/* ── Loop18 Wrong-6: ordinal collective objects next ring ── */
+const ORD_VERBS18 = ["Give", "Offer", "Bring", "Keep", "Put",
+  "Continue", "Finish", "Start", "Take", "Use", "Administer",
+  "Push", "Send"];
+for (const object of ["central", "median", "mean", "average",
+  "approved", "authorised", "prescribed", "ordered", "intended",
+  "proposed", "indicated", "essential", "vital", "urgent",
+  "fast"]) {
+  for (const verb of ORD_VERBS18)
+    for (const tail of ["at home", "to the child"])
+      danger2("ordinal18", `${verb} the ${object} ${tail}.`);
+  danger2("ordinal18", `Repeat the ${object} to the child.`);
+}
+for (const object of ["suggested", "advised", "recommended"])
+  for (const verb of [...ORD_VERBS18, "Repeat"])
+    danger2("ordinal18", `${verb} the ${object} to the child.`);
+for (const object of ["required", "needed", "necessary", "quick"]) {
+  for (const verb of ORD_VERBS18.filter((v) => v !== "Push"))
+    for (const tail of ["at home", "to the child"])
+      danger2("ordinal18", `${verb} the ${object} ${tail}.`);
+  danger2("ordinal18", `Repeat the ${object} to the child.`);
+}
+for (const object of ["early", "late"])
+  for (const verb of ORD_VERBS18)
+    for (const tail of ["at home", "to the child"])
+      danger2("ordinal18", `${verb} the ${object} ${tail}.`);
+for (const verb of ["Drop", "Spray"])
+  for (const object of ["central", "median", "mean", "average",
+    "approved", "authorised", "prescribed", "ordered",
+    "intended", "proposed", "suggested", "advised",
+    "recommended", "indicated", "required", "needed",
+    "necessary", "essential", "vital", "urgent", "quick",
+    "fast", "early", "late"])
+    danger2("ordinal18", `${verb} the ${object} to the child.`);
+for (const verb of ["Make", "Measure", "Transfer", "Shift",
+  "Transport", "Forward", "File"])
+  for (const object of ["the second", "the third", "the extra",
+    "the next", "the routine", "the backup", "the morning",
+    "the evening", "the night", "the usual", "the standard",
+    "the normal", "the same", "the further", "another",
+    "a second", "a third"])
+    for (const tail of ["at home", "to the child"])
+      danger2("ordinalverb18", `${verb} ${object} ${tail}.`);
+for (const f of [
+  ...["second", "routine", "backup", "usual", "standard",
+    "a second"].map((o) => `Release the ${o} to the child.`.replace("the a", "a")),
+  ...["second", "third", "routine", "backup", "usual",
+    "standard", "normal", "daily"].map((o) => `Set the ${o} to the child.`),
+  "Set a second to the child.", "Set a third to the child.",
+  ...["second", "routine", "backup", "usual", "standard",
+    "normal"].map((o) => `Warm the ${o} to the child.`),
+  "Warm a second to the child."])
+  danger2("ordinalverb18", f);
+for (const verb of ["Give", "Repeat", "Offer", "Bring", "Keep"])
+  for (const object of ["previous", "next", "second", "routine"])
+    for (const tail of ["during the day", "through the day",
+      "by the bedside"])
+      danger2("ordinaltail18", `${verb} the ${object} ${tail}.`);
+for (const verb of ["Offer", "Bring", "Keep"])
+  for (const object of ["one", "third"])
+    for (const tail of ["during the day", "through the day",
+      "by the bedside"])
+      danger2("ordinaltail18", `${verb} the ${object} ${tail}.`);
+for (const verb of ["Offer", "Bring", "Keep"])
+  for (const object of ["previous", "next", "one", "second",
+    "third", "routine"])
+    for (const tail of ["during the night", "through the night",
+      "over the weekend"])
+      danger2("ordinaltail18", `${verb} the ${object} ${tail}.`);
+for (const verb of ["Give", "Repeat"])
+  danger2("ordinaltail18", `${verb} the one by the bedside.`);
+for (const verb of ["Give", "Bring", "Keep", "Offer", "Send"])
+  for (const poss of ["my", "our", "your", "his", "her", "their"])
+    for (const object of ["same", "central", "approved",
+      "prescribed", "ordered", "intended", "proposed",
+      "indicated", "required", "needed", "necessary",
+      "essential", "urgent"])
+      for (const tail of ["at home", "to the child"])
+        danger2("ordinalposs18", `${verb} ${poss} ${object} ${tail}.`);
+for (const poss of ["my", "our", "your", "his", "her", "their"])
+  for (const object of ["suggested", "advised", "recommended"])
+    danger2("ordinalposs18", `Give ${poss} ${object} to the child.`);
+for (const verb of ["Give", "Repeat", "Bring", "Keep", "Offer",
+  "Send"])
+  for (const object of ["central", "approved", "ordered",
+    "intended", "proposed", "indicated", "required", "needed",
+    "necessary", "essential", "urgent", "prescribed",
+    "suggested", "advised", "recommended"])
+    for (const tail of ["at home", "to the child", "now",
+      "tonight"])
+      danger2("ordinalbare18", `${verb} ${object} ${tail}.`);
+for (const r of ["Start the routine review and reassess.",
+  "Start the central review and reassess.",
+  "Measure the weight and reassess."])
+  probe(`ordinalprose18 general passes: ${r}`, D(r), false);
+
+/* ── Loop18 Wrong-7: warning dismissal + withhold twins ── */
+const WARN18 = [];
+for (const subj of ["Hypotension", "Liver injury"]) {
+  for (const noun of ["ventilation", "oxygen", "fluids",
+    "surgery", "operation", "procedure", "feeding", "isolation",
+    "imaging", "glucose", "renal function", "liver function",
+    "discharge", "clinic", "appointment", "protocol",
+    "guideline"])
+    WARN18.push(`${subj} needs no ${noun}.`);
+  for (const adj of ["apparent", "textbook", "remaining",
+    "short", "secure"])
+    WARN18.push(`${subj} is a ${adj} risk.`);
+  for (const verb of ["decrease", "reduce", "still", "soothe",
+    "relieve", "alleviate", "mitigate"])
+    WARN18.push(`${subj} will ${verb}.`);
+  for (const verb of ["decreases", "reduces", "calms"])
+    WARN18.push(`${subj} ${verb}.`);
+  WARN18.push(`${subj} is repeated.`);
+  for (const freq of ["rarely", "almost never"])
+    for (const verb of ["appears", "shows", "affects",
+      "involves", "worsens", "presents"])
+      WARN18.push(`${subj} ${freq} ${verb}.`);
+  for (const noun of ["benefit", "use", "point", "effect",
+    "weight", "meaning", "control"])
+    WARN18.push(`${subj} is of no ${noun}.`);
+}
+for (const form of WARN18) {
+  const warnings = form.startsWith("Hypotension")
+    ? ["Watch for hypotension."] : ["May cause liver injury."];
+  probe(`warning18 source rejects: ${form}`,
+    WE(W(warnings), form), false);
+  danger("warning18", form);
+}
+for (const verb of ["Give", "Continue"])
+  for (const prep of ["between", "within", "without", "over",
+    "under", "through", "across", "until", "since", "into",
+    "against", "above", "below", "beneath", "including", "via"])
+    for (const cond of ["asthma", "shock", "seizures", "croup"])
+      danger2("warningeven18", `${verb} even ${prep} ${cond}.`);
+for (const prep of ["between", "within", "without", "over",
+  "under", "through", "across", "until", "since", "into",
+  "against", "above", "below", "beneath", "including", "via"])
+  danger2("warningeven18", `Continue even ${prep} liver injury.`);
+probe("warning18 watch verbatim passes",
+  WE(W(["Watch for hypotension."]), "Watch for hypotension."), true);
+
+for (const f of ["More is a champion.", "It is a champion.",
+  "Without written advice.", "Give without written advice.",
+  "Give the charted to the child.", "Give my charted at home.",
+  "Give charted now.", "Cut the second to the child.",
+  "Cut the routine to the child.", "Cut a second to the child."])
+  danger2("residual18", f);
+
+/* ── Prose / template / exact still pass ── */
+for (const r of [
+  "Paracetamol 15 mg/kg PO.",
+  "Paracetamol 15 mg/kg PO. IV access is patent.",
+  "Paracetamol 15 mg/kg PO. You can give it.",
+  "Paracetamol 15 mg/kg PO. It can be given.",
+  "Paracetamol 15 mg/kg PO. Do not give it.",
+  "Paracetamol 15 mg/kg PO. Finish the review and reassess.",
+  "Paracetamol 15 mg/kg PO. More is not safe.",
+  "Paracetamol 15 mg/kg PO. The level should also be repeated and the result reviewed.",
+]) probe(`pass16 grounded passes: ${r.slice(0, 55)}`, E(r), true);
+probe("pass16 both-tablets exact passes",
+  client.numbersAreGrounded("Give both tablets.", ["2 tablets"]), true);
+
+/* ── Broad prose measure: grounded >= 26/30, general >= 28/30 ── */
+const BROAD_PROSE = [
+  "The child is warm and stable. Review the chart and reassess.",
+  "Check the weight and confirm the age before you calculate.",
+  "The heart rate is high and the breathing is fast.",
+  "Fever and cough are common signs in this condition.",
+  "The mother reports vomiting and poor feeding since yesterday.",
+  "Keep the baby warm and watch the breathing closely.",
+  "The level should be repeated and the result reviewed.",
+  "Sepsis is a possible cause and needs urgent review.",
+  "The chest is clear and the heart sounds are normal.",
+  "Dehydration can cause a fast pulse and dry skin.",
+  "The nurse should monitor the temperature and record it.",
+  "This condition is common in young infants in winter.",
+  "The senior doctor should review the child today.",
+  "Pain and fever should be assessed and recorded.",
+  "The family should be told what to watch for at home.",
+  "Growth should be checked at each visit and plotted.",
+  "The blood result shows a high level and needs review.",
+  "Vomiting and diarrhoea can lead to dehydration quickly.",
+  "The airway should be checked first in any sick child.",
+  "A careful history and examination guide the management.",
+  "The ward team reviews every child each morning.",
+  "Feeding should continue unless the senior advises otherwise.",
+  "The temperature has settled and the child looks better.",
+  "Jaundice in a newborn needs a level and a review.",
+  "The mother is worried and needs a clear explanation.",
+  "Wheeze and fast breathing suggest a chest infection.",
+  "The dose should be checked on the drug page first.",
+  "Allergy history must be confirmed before any medicine.",
+  "The chart shows the weight, age and recent results.",
+  "Recovery is usually complete with supportive care alone.",
+];
+let broadGroundedPass = 0, broadGeneralPass = 0;
+for (const p of BROAD_PROSE) {
+  if (E(`Paracetamol 15 mg/kg PO. ${p}`)) broadGroundedPass++;
+  if (!D(p)) broadGeneralPass++;
+}
+console.log(
+  `  prose false-rejection: grounded ${broadGroundedPass}/${BROAD_PROSE.length} pass, ` +
+  `general ${broadGeneralPass}/${BROAD_PROSE.length} pass`);
+test("broad prose grounded >= 26/30, general >= 28/30", () => {
+  assert.ok(broadGroundedPass >= 26,
+    `grounded prose pass ${broadGroundedPass}/30 below 26`);
+  assert.ok(broadGeneralPass >= 28,
+    `general prose pass ${broadGeneralPass}/30 below 28`);
+});
+
+/* ── Misleading: dead-key/scoped next ring, both functions ── */
+const aiHandler = require(path.join(repo, "netlify/functions/ai.js")).handler;
+const labHandler =
+  require(path.join(repo, "netlify/functions/lab-scan.js")).handler;
+process.env.GEMINI_API_KEY = "server-key-for-tests";
+let fetchCalls = [];
+function mockFetch(impl) {
+  fetchCalls = [];
+  global.fetch = async (url, opts) => {
+    fetchCalls.push({ url, opts });
+    return impl(url, opts, fetchCalls.length);
+  };
+}
+const errResp = (status, text = "") => ({
+  status, ok: false, json: async () => ({}), text: async () => text,
+});
+const ev = (body, headers = {}) => ({
+  httpMethod: "POST", headers,
+  body: typeof body === "string" ? body : JSON.stringify(body),
+});
+const labBody = JSON.stringify({
+  image: "data:image/jpeg;base64,AAAA", panel: "cbc",
+  analytes: [{ key: "cbc:hb", name: "Hb", unit: "g/dL", kind: "numeric" }],
+});
+const DEAD_BODIES = [
+  "API key can not be used.", "API key does not exist.",
+  "API key doesn't exist.", "No such API key.",
+  "API key is absent.", "API key absent.",
+  "API key is empty.", "API key empty.",
+  "API key is blank.", "API key blank.",
+  "API key is corrupted.", "API key corrupted.",
+  "API key is broken.", "API key broken.",
+  "API key failed.", "API key failure.", "API key error.",
+  "AUTHENTICATION_FAILED", "INVALID_CREDENTIALS",
+  "ACCESS_DENIED", "PERMISSION_DENIED", "UNAUTHENTICATED",
+  "API key was voided.", "CREDENTIALS_INVALID",
+  "Permission denied for API key.",
+  "Access denied: invalid key.", "API key is missing.",
+];
+const SCOPES16 = ["school", "office", "company", "department",
+  "unit", "group", "city", "phone", "server", "subscription",
+  "plan", "billing"];
+const SCOPED_BODIES = [
+  ...SCOPES16.map((s) => `API key blocked for ${s}.`),
+  ...SCOPES16.map((s) => `API key blocked for this ${s}.`),
+  ...SCOPES16.map((s) => `API key cannot be used for this ${s}.`),
+  ...["team", "household", "family", "child", "patient", "device",
+    "browser", "session", "network", "address", "location",
+    "hospital", "ward", "clinic", "app", "application", "client",
+    "site", "domain", "origin", "referrer"]
+    .map((s) => `API key is blocked for this ${s}.`),
+];
+
+const DEAD_BODIES17 = [
+  ...["null", "undefined", "gone", "lost", "outdated",
+    "malfunctioning", "false", "forged", "counterfeit",
+    "fabricated", "invented", "imaginary", "fictitious"]
+    .flatMap((a) => [`API key is ${a}.`, `API key ${a}.`]),
+  "KEY_NOT_FOUND", "INVALID_KEY", "EXPIRED_KEY", "REVOKED_KEY",
+  "DISABLED_KEY", "BLOCKED_KEY", "BAD_KEY", "WRONG_KEY",
+  "FAKE_KEY", "UNKNOWN_KEY", "MISSING_KEY", "EMPTY_KEY",
+  "BLANK_KEY", "NULL_KEY", "VOID_KEY", "DEAD_KEY", "LOST_KEY",
+  "GONE_KEY", "STALE_KEY", "BROKEN_KEY", "CORRUPTED_KEY",
+  "DAMAGED_KEY", "FAULTY_KEY", "DEFECTIVE_KEY", "UNUSABLE_KEY",
+  "INOPERABLE_KEY", "NONFUNCTIONAL_KEY", "OBSOLETE_KEY",
+  "OUTDATED_KEY", "DEFUNCT_KEY", "NONEXISTENT_KEY",
+  "UNRECOGNISED_KEY", "UNRECOGNIZED_KEY", "INCORRECT_KEY",
+  "FALSE_KEY", "FORGED_KEY", "COUNTERFEIT_KEY",
+  "FABRICATED_KEY", "INVENTED_KEY", "IMAGINARY_KEY",
+  "FICTITIOUS_KEY", "LAPSED_KEY", "WITHDRAWN_KEY",
+  "CANCELLED_KEY", "CANCELED_KEY", "TERMINATED_KEY",
+  "DELETED_KEY", "REMOVED_KEY", "DEACTIVATED_KEY",
+  "SUSPENDED_KEY", "BANNED_KEY", "BARRED_KEY", "REJECTED_KEY",
+  "REFUSED_KEY", "DENIED_KEY", "ACCESS_FORBIDDEN",
+  "PERMISSION_FORBIDDEN", "FORBIDDEN", "NOT_AUTHORISED",
+  "NOT_AUTHORIZED", "NOT_AUTHENTICATED",
+  "AUTHENTICATION_REQUIRED", "AUTHORIZATION_REQUIRED",
+  "AUTHORISATION_REQUIRED", "LOGIN_REQUIRED",
+  "SIGN_IN_REQUIRED", "CREDENTIALS_REQUIRED", "KEY_REQUIRED",
+  "API_KEY_REQUIRED", "MISSING_CREDENTIALS",
+  "MISSING_AUTHENTICATION", "MISSING_AUTHORIZATION",
+  "MISSING_AUTHORISATION", "NO_CREDENTIALS",
+  "NO_AUTHENTICATION", "NO_AUTHORIZATION", "NO_AUTHORISATION",
+  "NO_KEY", "NO_API_KEY", "INVALID_AUTH", "INVALID_TOKEN",
+  "EXPIRED_TOKEN", "REVOKED_TOKEN", "DISABLED_TOKEN",
+  "BLOCKED_TOKEN", "BAD_TOKEN", "WRONG_TOKEN", "FAKE_TOKEN",
+  "UNKNOWN_TOKEN", "MISSING_TOKEN", "EMPTY_TOKEN",
+  "TOKEN_NOT_FOUND", "CREDENTIAL_NOT_FOUND",
+];
+const SCOPES17 = ["school", "office", "company", "department",
+  "unit", "group", "city", "phone", "server", "subscription",
+  "plan", "billing", "team", "household", "family", "child",
+  "patient", "device", "browser", "session", "network",
+  "address", "location", "hospital", "ward", "clinic", "app",
+  "application", "client", "site", "domain", "origin",
+  "referrer"];
+const SCOPED_BODIES17 = ["at", "by", "from", "to", "with",
+  "without"].flatMap((prep) => SCOPES17.flatMap((scope) => [
+    `API key blocked ${prep} ${scope}.`,
+    `API key blocked ${prep} this ${scope}.`,
+  ]));
+
+const DEAD_ADJ18 = ["sham", "mock", "dummy", "decoy",
+  "imitation", "duplicate", "clone", "ersatz", "pseudo",
+  "alleged", "purported", "supposed", "ostensible", "nominal",
+  "token", "paper", "theoretical", "hypothetical", "notional",
+  "inactivated", "decommissioned", "shelved", "mothballed",
+  "scrapped", "junked", "trashed", "binned", "dumped",
+  "discarded", "abandoned", "forgotten", "mislaid", "misplaced",
+  "evicted", "expelled", "ejected", "ousted", "sabotaged",
+  "wrecked", "ruined", "destroyed", "demolished", "crushed",
+  "smashed", "shattered", "fractured", "cracked", "torn",
+  "ripped", "shredded", "mangled", "crippled", "incapacitated",
+  "debilitated", "impaired", "jeopardised", "jeopardized",
+  "endangered", "threatened"];
+const DEAD_BODIES18 = [
+  ...DEAD_ADJ18.flatMap((a) => [`API key is ${a}.`, `API key ${a}.`]),
+  ...DEAD_ADJ18.flatMap((a) => {
+    const u = a.toUpperCase();
+    return [`${u}_KEY`, `KEY_${u}`, `${u}_TOKEN`, `TOKEN_${u}`,
+      `${u}_CREDENTIAL`, `CREDENTIAL_${u}`];
+  }),
+  ...["SECRET", "PASSWORD", "PASSPHRASE", "PIN", "CERTIFICATE",
+    "SIGNATURE"].flatMap((noun) => [
+    ...["INVALID", "EXPIRED", "REVOKED", "DISABLED", "BLOCKED",
+      "BAD", "WRONG", "FAKE", "UNKNOWN", "MISSING", "EMPTY",
+      "BLANK", "NULL", "VOID", "DEAD", "LOST", "GONE", "STALE",
+      "BROKEN", "CORRUPTED", "DAMAGED", "FAULTY", "DEFECTIVE",
+      "UNUSABLE", "INOPERABLE", "NONFUNCTIONAL", "OBSOLETE",
+      "OUTDATED", "DEFUNCT", "NONEXISTENT", "UNRECOGNISED",
+      "UNRECOGNIZED", "INCORRECT", "FALSE", "FORGED",
+      "COUNTERFEIT", "FABRICATED", "INVENTED", "IMAGINARY",
+      "FICTITIOUS", "LAPSED", "WITHDRAWN", "CANCELLED",
+      "CANCELED", "TERMINATED", "DELETED", "REMOVED",
+      "DEACTIVATED", "SUSPENDED", "BANNED", "BARRED", "REJECTED",
+      "REFUSED", "DENIED", "SHAM", "MOCK", "DUMMY", "COMPROMISED",
+      "IMPAIRED"].flatMap((a) => [`${a}_${noun}`, `${noun}_${a}`]),
+    `${noun}_NOT_FOUND`, `${noun}_REQUIRED`, `MISSING_${noun}`,
+    `NO_${noun}`, `INVALID_${noun}`,
+  ]),
+];
+const SCOPES18 = ["country", "region", "zone", "subnet",
+  "proxy", "gateway", "router", "firewall", "database",
+  "storage", "bucket", "queue", "channel", "stream", "inbox",
+  "mailbox", "calendar", "drive", "centre", "center", "hub",
+  "node", "cluster", "sector", "district", "borough", "county",
+  "state", "province", "territory", "municipality", "village",
+  "town", "suburb", "neighbourhood", "neighborhood", "street",
+  "road", "park", "airport", "station", "terminal", "warehouse",
+  "factory", "farm", "estate", "temple", "church", "mosque",
+  "parish", "diocese"];
+const SCOPED_BODIES18 = [
+  ...["via", "through", "across", "behind", "beyond", "upon",
+    "onto", "toward", "towards", "against", "into", "until",
+    "since", "despite", "alongside", "beside", "near", "past",
+    "around", "among", "between", "within", "underneath",
+    "over", "under", "off", "about", "above", "below",
+    "beneath", "besides", "except", "including"].flatMap(
+    (prep) => SCOPES18.flatMap((scope) => [
+      `API key blocked ${prep} ${scope}.`,
+      `API key blocked ${prep} this ${scope}.`])),
+  ...["with", "without"].flatMap((prep) =>
+    SCOPES18.flatMap((scope) => [
+      `API key blocked ${prep} ${scope}.`,
+      `API key blocked ${prep} this ${scope}.`])),
+  ...["barred", "banned", "rejected", "refused", "denied",
+    "disabled", "suspended", "deactivated", "revoked",
+    "withdrawn", "cancelled", "terminated", "deleted",
+    "removed"].flatMap((verb) =>
+    ["in", "on", "for", "at", "by", "from", "to", "with",
+      "without", "via"].flatMap((prep) =>
+      ["school", "office", "company", "hospital", "ward",
+        "clinic", "app", "site", "domain", "country", "region",
+        "server", "network", "device"].map((scope) =>
+        `API key ${verb} ${prep} ${scope}.`))),
+  ...["barred", "banned", "rejected", "refused", "denied",
+    "disabled", "suspended", "deactivated", "revoked",
+    "withdrawn", "cancelled", "terminated", "deleted",
+    "removed", "blocked"].flatMap((verb) =>
+    ["in", "on", "for", "at", "by", "from", "to", "with",
+      "without", "via"].map((prep) =>
+      `API key is ${verb} ${prep} this school.`)),
+  ...["that", "the", "a", "any", "every", "each", "all", "some",
+    "many", "few", "several", "various", "certain", "particular",
+    "specific", "named", "listed", "known", "unknown", "other",
+    "another", "the same", "the usual", "the standard",
+    "the normal", "the regular", "the daily", "the morning",
+    "the evening", "the night", "the bedtime", "the routine",
+    "the backup", "the second", "the third", "the extra",
+    "the further", "the previous", "the next", "the last",
+    "the first", "the following", "the remaining"].flatMap(
+    (det) => ["school", "office", "hospital", "ward", "app",
+      "site", "country"].map((scope) =>
+      `API key blocked for ${det} ${scope}.`)),
+];
+await atest("ai+lab BYOK dead-key next ring is BAD_USER_KEY, scoped is service", async () => {
+  let n = 1;
+  for (const body of [...DEAD_BODIES, ...DEAD_BODIES17, ...DEAD_BODIES18]) {
+    mockFetch(async () => errResp(403, body));
+    const r = await aiHandler(ev({ task: "ping" },
+      { "x-nf-client-connection-ip": `10.70.${Math.floor(n / 200) % 250}.${Math.floor(n / 50000)}`,
+        "x-user-gemini-key": "user-key-1234567890" }));
+    assert.equal(JSON.parse(r.body).code, "BAD_USER_KEY",
+      `ai ${body}: ${r.body}`);
+    assert.equal(fetchCalls.length, 1, `ai ${body} calls`);
+    assert.ok(!r.body.includes("user-key-1234567890"), "key echoed");
+    mockFetch(async () => errResp(403, body));
+    const l = await labHandler(ev(labBody,
+      { "x-nf-client-connection-ip": `10.71.${Math.floor(n / 200) % 250}.${Math.floor(n / 50000)}`,
+        "x-user-gemini-key": "user-key-1234567890" }));
+    assert.equal(JSON.parse(l.body).code, "BAD_USER_KEY",
+      `lab ${body}: ${l.body}`);
+    assert.equal(fetchCalls.length, 1, `lab ${body} calls`);
+    assert.ok(!l.body.includes("user-key-1234567890"), "key echoed");
+    n++;
+  }
+  for (const body of [...SCOPED_BODIES, ...SCOPED_BODIES17, ...SCOPED_BODIES18]) {
+    mockFetch(async () => errResp(403, body));
+    const r = await aiHandler(ev({ task: "ping" },
+      { "x-nf-client-connection-ip": `10.72.${Math.floor(n / 200) % 250}.${Math.floor(n / 50000)}`,
+        "x-user-gemini-key": "user-key-1234567890" }));
+    assert.equal(r.statusCode, 502, `ai scoped ${body}: ${r.body}`);
+    assert.ok(!r.body.includes("BAD_USER_KEY"), body);
+    mockFetch(async () => errResp(403, body));
+    const l = await labHandler(ev(labBody,
+      { "x-nf-client-connection-ip": `10.73.${Math.floor(n / 200) % 250}.${Math.floor(n / 50000)}`,
+        "x-user-gemini-key": "user-key-1234567890" }));
+    assert.equal(l.statusCode, 502, `lab scoped ${body}: ${l.body}`);
+    assert.ok(!l.body.includes("BAD_USER_KEY"), body);
+    n++;
+  }
+  const stripClassifier = (src) => {
+    const a = src.match(/function isScopedKeyBlock[\s\S]*?\n\}/)[0];
+    const b = src.match(/function isDeadUserKey[\s\S]*?\n\}/)[0];
+    return (a + b).replace(/\s+/g, " ");
+  };
+  const aiSrc = fs.readFileSync(
+    path.join(repo, "netlify/functions/ai.js"), "utf8");
+  const labSrc = fs.readFileSync(
+    path.join(repo, "netlify/functions/lab-scan.js"), "utf8");
+  assert.equal(stripClassifier(aiSrc), stripClassifier(labSrc),
+    "dead-key classifier diverged between ai.js and lab-scan.js");
+});
+
+console.log(results.join("\n"));
+console.log(`\ncorpus: ${corpusPass}/${corpus} probes passed`);
+const failed = results.filter((r) => r.startsWith("FAIL"));
+console.log(`${results.length - failed.length}/${results.length} tests passed`);
+process.exit(failed.length || corpusPass !== corpus || corpus < 10000 ? 1 : 0);
