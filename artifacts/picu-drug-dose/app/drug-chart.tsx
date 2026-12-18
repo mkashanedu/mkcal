@@ -26,20 +26,33 @@ import { useWeight } from "@/context/WeightContext";
 import { useFavorites } from "@/context/FavoritesContext";
 import { useHistory } from "@/context/HistoryContext";
 import { usePreferences } from "@/context/PreferencesContext";
+import { isPlausibleWeightKg, weightImplausibleWarning } from "@/lib/plausibility";
+import { profileMatchesPatient } from "@/lib/patientContext";
 
 export default function DrugChartScreen() {
   const insets = useSafeAreaInsets();
-  const { weight, age, ageUnit, ageConfirmed, profiles, activeProfileId } = useWeight();
+  const { weight, weightConfirmed, age, ageConfirmed, profiles, activeProfileId } = useWeight();
   const { items } = useFavorites();
   const { entries } = useHistory();
   const { textScale } = usePreferences();
   const styles = makeStyles(textScale);
-  const weightValid = Number.isFinite(weight) && weight > 0;
-  const ageYears = ageConfirmed && Number.isFinite(age) && age > 0
-    ? ageUnit === "years" ? age : age / 12
-    : undefined;
+  // weightConfirmed adoption (reaudit-loop7-1 Misleading 3):
+  // implausible weight must not print/share headed with that weight;
+  // atropine/amiodarone overrides gated identically via doseText.
+  const weightValid = weightConfirmed && isPlausibleWeightKg(weight);
+  const weightImplausible = weightImplausibleWarning(weight, Number.isFinite(weight) && weight > 0 && !weightValid);
+  // Context `age` is stored in YEARS; ageUnit is display-only.
+  const ageYears = ageConfirmed && Number.isFinite(age) && age >= 0 ? age : undefined;
   const ageMonths = ageYears !== undefined ? ageYears * 12 : undefined;
-  const patient = profiles.find((p) => p.id === activeProfileId);
+  // Identity binding (loop8-2 W1): the printed/shared name must match
+  // the CURRENT patient state exactly, or no name prints at all.
+  // (Manual typing already clears activeProfileId; this is defence
+  // in depth for relaunch/import/sync paths.)
+  const namedProfile = profiles.find((p) => p.id === activeProfileId) ?? null;
+  const patient = namedProfile && profileMatchesPatient(namedProfile, {
+    weightKg: weight, weightInput: "", weightUnit: "kg", weightConfirmed,
+    ageYears: age, ageInput: "", ageUnit: "years", ageConfirmed,
+  }) ? namedProfile : null;
 
   const chartDrugs = useMemo(() => {
     const favIds = items.filter((i) => i.type === "drug").map((i) => i.id);
@@ -63,16 +76,22 @@ export default function DrugChartScreen() {
   const doseText = (drugId: string, doseIdx: number): string => {
     const d = DRUGS.find((x) => x.id === drugId);
     if (!d || !d.doses[doseIdx] || !weightValid) return "—";
+    // Safety overrides the generic engine cannot express:
+    if (drugId === "atropine" && doseIdx === 0) return `${+Math.min(Math.max(0.02 * weight, 0.1), 0.5).toFixed(2)} mg (min 0.1 · max 0.5)`;
+    if (drugId === "amiodarone" && doseIdx === 0) return `${Math.min(Math.round(5 * weight), 300)} mg 1st · then ${Math.min(Math.round(5 * weight), 150)} mg (max 150)`;
     const r = calculateDose(d.doses[doseIdx], weight, ageMonths);
-    if (r.dose !== "—" || !r.compatibilityStatus) return r.dose;
-    return calculateDose(d.doses[doseIdx], weight, ageMonths ?? 12, "0.9% NaCl").dose;
+    if (r.dose !== "—" || !r.compatibilityStatus || ageMonths === undefined) return r.dose;
+    // Fluid retry only at the CONFIRMED age — never an assumed age
+    // (reaudit-loop8-1 Misleading 6: an assumed 12 mo printed doses
+    // computed at 12 mo when age was never entered).
+    return calculateDose(d.doses[doseIdx], weight, ageMonths, "0.9% NaCl").dose;
   };
 
   const today = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
   const buildText = () => {
     const lines = [
-      `PATIENT DRUG CHART — ${patient ? patient.name + " · " : ""}${weight} kg${ageYears !== undefined ? ` · ${ageYears.toFixed(ageYears < 2 ? 1 : 0)} yrs` : ""} · ${today}`,
+      `PATIENT DRUG CHART — ${patient ? patient.name + " · " : ""}${weightValid ? weight + " kg" : "weight not confirmed — doses not calculated"}${ageYears !== undefined ? ` · ${ageYears.toFixed(ageYears < 2 ? 1 : 0)} yrs` : " · age not confirmed — age-gated doses not calculated"} · ${today}`,
       ...chartDrugs.flatMap((d) =>
         d.doses.slice(0, 3).map(
           (dd, i) => `• ${d.name} (${dd.label || dd.route || "dose"}): ${doseText(d.id, i)}${dd.frequency ? " · " + dd.frequency : ""}`
@@ -115,12 +134,12 @@ export default function DrugChartScreen() {
             PATIENT DRUG CHART
           </Text>
           <Text style={[styles.sub, { fontFamily: "Inter_400Regular" }]}>
-            {patient ? `Patient: ${patient.name}  ·  ` : ""}Weight: {weight} kg
+            {patient ? `Patient: ${patient.name}  ·  ` : ""}Weight: {weightValid ? `${weight} kg` : "not confirmed"}
             {ageYears !== undefined ? `  ·  Age: ${ageYears.toFixed(ageYears < 2 ? 1 : 0)} yrs` : "  ·  Age not set"}
             {`  ·  ${today}`}
           </Text>
           {!weightValid ? (
-            <Text style={styles.warn}>First enter the correct weight on a drug page.</Text>
+            <Text style={styles.warn}>{weightImplausible ?? "First enter the correct weight on a drug page."} This chart does not print doses until a plausible weight is confirmed.</Text>
           ) : chartDrugs.length === 0 ? (
             <Text style={styles.warn}>
               No drug found for the chart — first add your everyday drugs to Favorites with the ★ (star), and the chart will be built from them.
@@ -143,7 +162,7 @@ export default function DrugChartScreen() {
             ))
           )}
           <Text style={[styles.footer, { fontFamily: "Inter_400Regular" }]}>
-            Doses calculated by PeadsCal from its verified dataset (Harriet Lane 24e). Verify every dose before administration.
+            Chart shows up to 14 favourite/recent drugs, first 3 dose entries each, with indication labels — it is NOT the full formulary. Doses calculated by PeadsCal from its dataset (Harriet Lane 24e / PALS 2025). Verify every dose before administration.
           </Text>
         </View>
       </ScrollView>

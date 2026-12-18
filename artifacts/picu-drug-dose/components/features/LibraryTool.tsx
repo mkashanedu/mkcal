@@ -2,21 +2,18 @@
  * My Library — built-in reference documents + user bookmarks.
  *
  * Honest platform note (also shown in-app): the web build cannot store
- * arbitrary local files, so the library links built-in documents that
- * ship with the app and saves bookmarks (name + URL) on-device.
+ * arbitrary local files. The built-in JCI document is an EXTERNAL link
+ * (needs internet; does not ship with the app or work offline) and
+ * bookmarks (name + URL) are saved on-device.
  */
 import React, { useEffect, useState } from "react";
 import { Linking, Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 
 import { CCard, CInput, CRef, CTitle, palette, useTs } from "@/components/cardiac/CardiacUI";
-import { BUILT_IN_DOCS, isValidBookmarkUrl, loadBookmarks, saveBookmarks, type LibraryBookmark } from "@/lib/library";
+import { BUILT_IN_DOCS, isDuplicateBookmark, isValidBookmarkUrl, loadBookmarks, newBookmarkId, saveBookmarks, type LibraryBookmark } from "@/lib/library";
 
 const ACCENT = "#64748B";
-
-function openUrl(url: string) {
-  void Linking.openURL(url).catch(() => { /* browser may block; user can copy */ });
-}
 
 export function LibraryTool({ isDark }: { isDark: boolean }) {
   const ts = useTs();
@@ -30,11 +27,18 @@ export function LibraryTool({ isDark }: { isDark: boolean }) {
     void loadBookmarks().then(setBookmarks);
   }, []);
 
+  const openUrl = (url: string) => {
+    void Linking.openURL(url).catch(() => {
+      setMsg(`Could not open this link — check your internet connection, or copy it manually: ${url}`);
+    });
+  };
+
   const add = async () => {
     if (!name.trim()) { setMsg("Give the document a name first."); return; }
     if (!isValidBookmarkUrl(url)) { setMsg("Enter a full web address starting with https://"); return; }
+    if (isDuplicateBookmark(bookmarks, url)) { setMsg("That web address is already in your bookmarks."); return; }
     const next = [
-      { id: `bm-${Date.now()}`, name: name.trim(), url: url.trim(), ts: Date.now() },
+      { id: newBookmarkId(), name: name.trim(), url: url.trim(), ts: Date.now() },
       ...bookmarks,
     ];
     setBookmarks(next);
@@ -121,7 +125,7 @@ export function LibraryTool({ isDark }: { isDark: boolean }) {
           )}
         </View>
         <View style={{ marginTop: 10 }}>
-          <CRef isDark={isDark}>Bookmarks never leave this device. Built-in documents ship with the app and work offline once loaded.</CRef>
+          <CRef isDark={isDark}>Bookmarks never leave this device. The built-in JCI document is an external link — it needs an internet connection and does not work offline.</CRef>
         </View>
       </CCard>
     </View>

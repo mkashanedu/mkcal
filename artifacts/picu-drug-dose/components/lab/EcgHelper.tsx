@@ -7,7 +7,7 @@
  * diagnosis — the summary is a tidy record of what the user observed, and
  * says so on screen.
  */
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Image, Platform, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 
@@ -17,7 +17,11 @@ import { LabLang } from "@/lib/labStore";
 
 const ECG_ACCENT = "#B45309";
 
-function pickImageFile(cb: (dataUrl: string) => void): boolean {
+function pickImageFile(
+  cb: (dataUrl: string) => void,
+  onError?: () => void,
+  onCancel?: () => void,
+): boolean {
   if (Platform.OS !== "web") return false;
   const g: any = globalThis as any;
   if (!g.document) return false;
@@ -27,11 +31,13 @@ function pickImageFile(cb: (dataUrl: string) => void): boolean {
   input.capture = "environment";
   input.onchange = () => {
     const file = input.files && input.files[0];
-    if (!file) return;
+    if (!file) { onCancel?.(); return; }
     const reader = new g.FileReader();
     reader.onload = () => cb(String(reader.result));
+    reader.onerror = () => onError?.();
     reader.readAsDataURL(file);
   };
+  if (input.addEventListener) input.addEventListener("cancel", () => onCancel?.());
   input.click();
   return true;
 }
@@ -46,23 +52,39 @@ interface EcgItem {
 const ECG_ITEMS: EcgItem[] = [
   { id: "regularity", label: "Rhythm regularity", help: "Compare successive R–R intervals across the strip.", options: ["Regular", "Irregular", "Regularly irregular", "Cannot tell"] },
   { id: "pwave", label: "P wave before every QRS?", options: ["Yes — every QRS", "No — some/absent P waves", "Cannot tell"] },
-  { id: "qrs", label: "QRS width", help: "Narrow = <3 small squares (<120 ms). Wide = ≥3 small squares (≥120 ms) — think bundle branch block or ventricular origin.", options: ["Narrow (<120 ms)", "Wide (≥120 ms)", "Cannot tell"] },
-  { id: "qt", label: "QT — eyeball rule", help: "A normal QT is less than half the preceding R–R interval at normal heart rates.", options: ["QT < half of R–R", "QT > half of R–R", "Cannot tell"] },
+  { id: "qrs", label: "QRS width", help: "Adult eyeball rule: narrow = <3 small squares (<120 ms). Paediatric QRS norms are age-based and narrower in infants/children (HL Ch.7 ECG standards) — a QRS that is \"narrow\" by adult rules can still be wide for age. Wide for age — think bundle branch block or ventricular origin.", options: ["Narrow for age", "Wide for age", "Cannot tell"] },
+  { id: "qt", label: "QT — eyeball rule", help: "A normal QT is less than half the preceding R–R interval at normal heart rates. This is an eyeball aid only — no QTc is calculated here, and paediatric QT norms are age/rate-based; measure QTc properly if prolongation is suspected.", options: ["QT < half of R–R", "QT > half of R–R", "Cannot tell"] },
   { id: "st", label: "ST segment / T waves (your observation)", options: ["Nothing abnormal seen", "ST elevation seen", "ST depression seen", "Peaked / abnormal T waves", "Cannot assess"] },
 ];
 
-export function EcgHelper({ isDark, lang, onBack }: { isDark: boolean; lang: LabLang; onBack: () => void }) {
+export interface EcgDraft {
+  photo: string | null; gridOn: boolean; speed: string;
+  largeSquares: number | null; manualRate: string;
+  answers: Record<string, string>; note: string; done: boolean;
+}
+
+export function EcgHelper({ isDark, lang, onBack, draft, onDraftChange }: {
+  isDark: boolean; lang: LabLang; onBack: () => void;
+  draft?: EcgDraft | null;
+  onDraftChange?: (d: EcgDraft) => void;
+}) {
   const ts = useTs();
   const p = palette(isDark);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(draft?.photo ?? null);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
-  const [gridOn, setGridOn] = useState(false);
-  const [speed, setSpeed] = useState<string>("");
-  const [largeSquares, setLargeSquares] = useState<number | null>(null);
-  const [manualRate, setManualRate] = useState("");
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [note, setNote] = useState("");
-  const [done, setDone] = useState(false);
+  const [gridOn, setGridOn] = useState(draft?.gridOn ?? false);
+  const [speed, setSpeed] = useState<string>(draft?.speed ?? "");
+  const [largeSquares, setLargeSquares] = useState<number | null>(draft?.largeSquares ?? null);
+  const [manualRate, setManualRate] = useState(draft?.manualRate ?? "");
+  const [answers, setAnswers] = useState<Record<string, string>>(draft?.answers ?? {});
+  const [note, setNote] = useState(draft?.note ?? "");
+  const [done, setDone] = useState(draft?.done ?? false);
+  const pickBusyRef = useRef(false);
+  const pickGenRef = useRef(0);
+  useEffect(() => {
+    onDraftChange?.({ photo, gridOn, speed, largeSquares, manualRate, answers, note, done });
+  }, [photo, gridOn, speed, largeSquares, manualRate, answers, note, done, onDraftChange]);
+  useEffect(() => () => { pickGenRef.current += 1; pickBusyRef.current = false; }, []);
 
   // 300-method: at 25 mm/s one large square = 0.2 s → rate = 300 ÷ squares.
   // At 50 mm/s one large square = 0.1 s → rate = 600 ÷ squares.
@@ -72,15 +94,21 @@ export function EcgHelper({ isDark, lang, onBack }: { isDark: boolean; lang: Lab
       : largeSquares && speed === "50 mm/s"
         ? Math.round(600 / largeSquares)
         : null;
-  const manualRateNum = parseFloat(manualRate);
-  const shownRate = countedRate ?? (!Number.isNaN(manualRateNum) ? Math.round(manualRateNum) : null);
+  const manualRateNum = /^\d+(\.\d+)?$/.test(manualRate.trim()) ? Number(manualRate.trim()) : NaN;
+  // loop9 m6: manual rate is bounded; 0 / 99999 never enter summary.
+  const manualRateValid = !Number.isNaN(manualRateNum) && manualRateNum >= 10 && manualRateNum <= 300;
+  const manualRateError = manualRate.trim() !== "" && !manualRateValid;
+  const shownRate = manualRateValid ? Math.round(manualRateNum) : countedRate;
 
   const summaryRows: { label: string; value: string }[] = [];
   if (speed) summaryRows.push({ label: "Paper speed", value: speed });
   if (shownRate !== null)
     summaryRows.push({
       label: "Heart rate",
-      value: `${shownRate} bpm${countedRate !== null ? ` (counted: ${largeSquares} large squares between R–R)` : " (entered manually)"}`,
+      // Both rates named when both exist — neither silently wins.
+      value: manualRateValid && countedRate !== null
+        ? `${Math.round(manualRateNum)} bpm (entered manually; counted ${countedRate} bpm from ${largeSquares} large squares — check which is right)`
+        : `${shownRate} bpm${countedRate !== null ? ` (counted: ${largeSquares} large squares between R–R)` : " (entered manually)"}`,
     });
   for (const it of ECG_ITEMS) if (answers[it.id]) summaryRows.push({ label: it.label, value: answers[it.id] });
   if (note.trim()) summaryRows.push({ label: "Your note", value: note.trim() });
@@ -103,8 +131,16 @@ export function EcgHelper({ isDark, lang, onBack }: { isDark: boolean; lang: Lab
         <CTitle isDark={isDark}>1 · {lt(lang, "attachPhoto")}</CTitle>
         <TouchableOpacity
           onPress={() => {
-            const ok = pickImageFile((d) => setPhoto(d));
-            if (!ok) setPhotoMsg("Photo attach runs in the web version of the app — the guided check works without it.");
+              if (pickBusyRef.current) return; // one picker in flight
+              pickBusyRef.current = true;
+              const gen = ++pickGenRef.current;
+              const settle = () => { if (gen === pickGenRef.current) pickBusyRef.current = false; };
+              const ok = pickImageFile(
+                (d) => { settle(); if (gen === pickGenRef.current) setPhoto(d); },
+                () => { settle(); setPhotoMsg("That photo could not be read — nothing was attached. Pick it again, or use the guided check without a photo."); },
+                settle,
+              );
+              if (!ok) { settle(); setPhotoMsg("Photo attach runs in the web version of the app — the guided check works without it."); }
           }}
           activeOpacity={0.8}
           style={{ backgroundColor: ECG_ACCENT, borderRadius: 12, padding: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
@@ -162,6 +198,11 @@ export function EcgHelper({ isDark, lang, onBack }: { isDark: boolean; lang: Lab
         ) : null}
         <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tp, marginBottom: 6 }}>…or type the rate (bpm)</Text>
         <TextInput style={inputStyle} value={manualRate} onChangeText={(v) => { setManualRate(v); setDone(false); }} keyboardType="decimal-pad" placeholder="e.g. 120" placeholderTextColor={p.tm} />
+        {manualRateError ? (
+          <Text style={{ fontSize: Math.round(12 * ts), fontWeight: "700", color: "#DC2626", marginTop: 6 }}>
+            Rate must be between 10 and 300 bpm — “{manualRate.trim()}” was NOT used in the summary.
+          </Text>
+        ) : null}
       </CCard>
 
       <CCard isDark={isDark}>

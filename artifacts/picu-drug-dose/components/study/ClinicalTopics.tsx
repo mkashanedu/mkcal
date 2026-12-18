@@ -197,7 +197,7 @@ export function ClinicalTopicDetail({
           style={{ marginTop: 12, borderRadius: 11, borderWidth: 1.5, borderColor: ACCENT, backgroundColor: ACCENT + "14", paddingVertical: 11, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 7 }}
         >
           <Feather name="printer" size={15} color={ACCENT} />
-          <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "800", color: ACCENT }}>One-Page Sheet</Text>
+          <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "800", color: ACCENT }}>Study Sheet</Text>
         </TouchableOpacity>
       </CCard>
     </View>

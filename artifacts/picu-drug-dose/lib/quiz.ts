@@ -71,6 +71,8 @@ export interface QuizQuestion {
   options: string[];
   correctIndex: number;
   correctText: string;
+  /** Why the keyed answer is correct — shown after answering. */
+  explanation: string;
   reference: string;
 }
 
@@ -110,7 +112,8 @@ export function generateQuiz(drugs: Drug[], count: number, rng: Rng): QuizQuesti
       options,
       correctIndex: options.indexOf(src.text),
       correctText: src.text,
-      reference: src.drug.reference || "Harriet Lane 24e",
+      explanation: `The formulary entry for ${src.drug.name}${label ? ` (${label})` : ""} gives ${src.text}. The other options are real dose ranges taken from other formulary entries — they belong to different drugs.`,
+      reference: src.drug.reference || "Formulary entry in this app (no source line recorded)",
     });
   }
   return questions;

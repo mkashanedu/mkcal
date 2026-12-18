@@ -128,7 +128,7 @@ export const CONDITION_GROUPS: ConditionGroup[] = [
     id: "sepsis",
     label: "Sepsis",
     aliases: ["sepsis", "septic", "septicemia", "septicaemia", "severe infection", "blood infection"],
-    drugIds: ["ampicillin", "gentamicin", "ceftriaxone", "meropenem", "ceftazidime", "fx-flucloxacillin", "fx-amikacin-iv", "fx-ciprofloxacin-iv", "fx-clindamycin-iv", "albumin"],
+    drugIds: ["ampicillin", "gentamicin", "ceftriaxone", "meropenem", "ceftazidime", "fx-flucloxacillin", "fx-amikacin-iv", "fx-ciprofloxacin", "fx-clindamycin-iv", "albumin"],
   },
   {
     id: "pneumonia",
@@ -140,13 +140,13 @@ export const CONDITION_GROUPS: ConditionGroup[] = [
     id: "uti",
     label: "Urinary Tract Infection (UTI)",
     aliases: ["uti", "urinary tract infection", "urinary infection", "pyelonephritis"],
-    drugIds: ["fx-amoxicillin", "fx-amoxicillin-clavulanate", "fx-cephalexin", "fx-ciprofloxacin", "fx-ciprofloxacin-iv", "fx-co-trimoxazole", "fx-nitrofurantoin", "fx-trimethoprim", "fx-amikacin-iv"],
+    drugIds: ["fx-amoxicillin", "fx-amoxicillin-clavulanate", "fx-cephalexin", "fx-ciprofloxacin", "fx-co-trimoxazole", "fx-nitrofurantoin", "fx-trimethoprim", "fx-amikacin-iv"],
   },
   {
     id: "heart-failure",
     label: "Heart Failure",
     aliases: ["heart failure", "cardiac failure", "low cardiac output", "pulmonary edema", "pulmonary oedema"],
-    drugIds: ["dobutamine", "milrinone", "levosimendan", "digoxin", "furosemide-respiratory", "captopril", "fx-enalapril", "fx-losartan", "fx-spironolactone"],
+    drugIds: ["dobutamine", "milrinone", "levosimendan", "digoxin", "furosemide", "captopril", "fx-enalapril", "fx-losartan", "fx-spironolactone"],
   },
   {
     id: "bleeding",
@@ -170,7 +170,7 @@ export const CONDITION_GROUPS: ConditionGroup[] = [
     id: "constipation",
     label: "Constipation",
     aliases: ["constipation", "laxative"],
-    drugIds: ["fx-lactulose", "fx-bisacodyl", "fx-senna", "fx-glycerin", "fx-mineral-oil"],
+    drugIds: ["fx-lactulose", "fx-bisacodyl", "fx-senna-sennosides", "fx-glycerin", "fx-mineral-oil"],
   },
   {
     id: "fungal",
@@ -182,7 +182,7 @@ export const CONDITION_GROUPS: ConditionGroup[] = [
     id: "malaria",
     label: "Malaria",
     aliases: ["malaria"],
-    drugIds: ["fx-chloroquine", "fx-hydroxychloroquine", "fx-quinidine"],
+    drugIds: ["fx-chloroquine", "fx-hydroxychloroquine-sulfate", "fx-quinidine"],
   },
   {
     id: "raised-icp",

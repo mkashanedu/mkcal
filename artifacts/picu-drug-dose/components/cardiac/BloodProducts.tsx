@@ -18,12 +18,14 @@ import {
   CScreenHead,
   CTitle,
 } from "@/components/cardiac/CardiacUI";
-import { useWeight } from "@/context/WeightContext";
+import { useWeight, useSyncedWeightText } from "@/context/WeightContext";
+import { isPlausibleWeightKg, strictNumber } from "@/lib/plausibility";
+import { Text } from "react-native";
 
 const ACCENT = "#B91C1C";
 
 function parseWeightKg(raw: string): number {
-  const n = parseFloat(raw);
+  const n = strictNumber(raw);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
@@ -31,21 +33,32 @@ function rangeMl(weightKg: number, lowPerKg: number, highPerKg: number): string 
   return Math.round(weightKg * lowPerKg) + "–" + Math.round(weightKg * highPerKg) + " mL";
 }
 
-function plateletUnits(weightKg: number): number {
-  return Math.ceil(weightKg / 5);
+function plateletText(weightKg: number): string {
+  // HL24e Table 14.15: <=30 kg 5-10 mL/kg or 1 equivalent unit (~50 mL)
+  // per 5-10 kg; >30 kg 1 apheresis unit (~300 mL). Never ceil(wt/5) units.
+  if (weightKg <= 30) {
+    return `${Math.round(weightKg * 5)}–${Math.round(weightKg * 10)} mL ≈ ${Math.max(1, Math.ceil(weightKg / 10))}–${Math.max(1, Math.ceil(weightKg / 5))} equiv. units`;
+  }
+  return "1 apheresis unit (~300 mL)";
+}
+function cryoText(weightKg: number): string {
+  if (weightKg < 5) return "1 unit";
+  if (weightKg <= 50) return `${Math.max(1, Math.ceil(weightKg / 10))}–${Math.max(1, Math.ceil(weightKg / 5))} units`;
+  return "1–2 pools";
 }
 
 export function BloodProducts({ isDark }: { isDark: boolean }) {
-  const { weight: ctxWeight } = useWeight();
-  const [weight, setWeight] = useState<string>(ctxWeight > 0 ? ctxWeight.toString() : "");
+  const { weight: ctxWeight, weightConfirmed: ctxWeightConfirmed } = useWeight();
+  const [weight, setWeight] = useState<string>(ctxWeightConfirmed ? ctxWeight.toString() : "");
+  useSyncedWeightText(setWeight);
 
   const weightKg = parseWeightKg(weight);
-  const units = weightKg > 0 ? plateletUnits(weightKg) : 0;
+  const weightPlausible = isPlausibleWeightKg(weightKg);
 
   return (
     <View style={{ gap: 12 }}>
       <CScreenHead isDark={isDark} color={ACCENT} kicker="TRANSFUSION">
-        Post-bypass blood products by weight — volumes from the PeadsCal transfusion protocol (Harriet Lane 24e · Nelson 22e).
+        Post-bypass blood products by weight — volumes per Harriet Lane 24e Table 14.15.
       </CScreenHead>
 
       <CCard isDark={isDark}>
@@ -53,30 +66,31 @@ export function BloodProducts({ isDark }: { isDark: boolean }) {
         <CInput isDark={isDark} value={weight} onChange={setWeight} placeholder="e.g. 10" />
       </CCard>
 
-      {weightKg > 0 ? (
+      {weight.trim() !== "" && !weightPlausible ? (
+        <CCard isDark={isDark}>
+          <Text style={{ color: "#DC2626", fontWeight: "700" }}>⚠ Weight outside 0.5–150 kg — re-check the entry; no volumes are calculated.</Text>
+        </CCard>
+      ) : null}
+      {weightPlausible ? (
         <CCard isDark={isDark}>
           <CTitle isDark={isDark}>Volumes for {weightKg} kg</CTitle>
           <CRow isDark={isDark} label="PRBC (10–15 mL/kg)" value={rangeMl(weightKg, 10, 15)} />
-          <CRow isDark={isDark} label="FFP (10–15 mL/kg)" value={rangeMl(weightKg, 10, 15)} />
-          <CRow
-            isDark={isDark}
-            label="Platelets (1 unit / 5 kg)"
-            value={units + " unit" + (units > 1 ? "s" : "")}
-          />
-          <CRow isDark={isDark} label="Cryoprecipitate (5–10 mL/kg)" value={rangeMl(weightKg, 5, 10)} />
+          <CRow isDark={isDark} label="FFP (15 mL/kg, HL)" value={`${Math.round(weightKg * 15)} mL`} />
+          <CRow isDark={isDark} label="Platelets (HL: ≤30 kg 5–10 mL/kg; >30 kg 1 apheresis unit)" value={plateletText(weightKg)} />
+          <CRow isDark={isDark} label="Cryoprecipitate (HL, by units)" value={cryoText(weightKg)} />
         </CCard>
       ) : null}
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>Giving rules (existing protocol)</CTitle>
+        <CTitle isDark={isDark}>Giving rules (HL24e Table 14.15/14.16)</CTitle>
         <CBullets
           isDark={isDark}
           items={[
-            "PRBC over 3–4 hours (max 5 mL/kg/hr in a haemodynamically stable patient).",
-            "FFP within 30 minutes of thawing — for INR > 1.5 with active bleeding.",
-            "Platelet targets: > 50K for bleeding, > 100K pre-surgery.",
-            "Cryoprecipitate for fibrinogen < 100 mg/dL or DIC with bleeding.",
-            "Pre-medicate with paracetamol ± chlorphenamine to prevent reactions.",
+            "PRBC max rate 2–4 mL/kg/hr; transfuse within 4 hours of leaving the blood bank. Restrictive threshold generally Hb <7 g/dL in stable patients.",
+            "FFP 15 mL/kg — unlikely to have significant effect if INR ≤1.6; give promptly after thawing per blood-bank instruction.",
+            "Platelet targets: > 50K for bleeding, > 100K pre-surgery. Equivalent unit ≈50 mL; apheresis unit ≈300 mL — never chart bare 'units' without the product type.",
+            "Cryoprecipitate for hypofibrinogenaemia; post-bypass bleeding usually aims fibrinogen ≥150 mg/dL per surgical protocol (<100 mg/dL is late).",
+            "NO routine premedication (little evidence) — consider antipyretic premedication only for FUTURE transfusions after a febrile reaction.",
           ]}
         />
       </CCard>
@@ -96,7 +110,7 @@ export function BloodProducts({ isDark }: { isDark: boolean }) {
       </CCard>
 
       <CRef isDark={isDark}>
-        Ref: Harriet Lane 24e · Nelson 22e (transfusion volumes, via the PeadsCal Pediatric Transfusion protocol) · ICU Cardiac Information Folder (post-bypass points)
+        Ref: Harriet Lane 24e Tables 14.15–14.16 (volumes/rules) · ICU Cardiac Information Folder, undated (post-bypass points)
       </CRef>
     </View>
   );

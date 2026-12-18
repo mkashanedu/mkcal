@@ -2,7 +2,7 @@
   "expo": {
     "name": "peadscal",
     "slug": "peadscal",
-    "version": "1.0.0",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "peadscal",
@@ -14,11 +14,13 @@
       "backgroundColor": "#06231D"
     },
     "ios": {
+      "buildNumber": "9",
       "supportsTablet": false,
       "bundleIdentifier": "com.peadscal.app"
     },
     "android": {
-      "package": "com.peadscal.app"
+      "package": "com.peadscal.app",
+      "versionCode": 9
     },
     "web": {
       "favicon": "./assets/images/favicon.png"

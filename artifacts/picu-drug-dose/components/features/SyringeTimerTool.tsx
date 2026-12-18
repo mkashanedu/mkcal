@@ -12,8 +12,9 @@ import { Text, TouchableOpacity, View } from "react-native";
 
 import { CCard, CChip, CInput, CRef, CTitle, palette, useTs } from "@/components/cardiac/CardiacUI";
 import { INFUSION_DRUGS, calculateInfusionRate, computeRecipe, formatRate } from "@/constants/infusions";
-import { useWeight } from "@/context/WeightContext";
+import { useWeight, useSyncedWeightText, usePatientChangeReset } from "@/context/WeightContext";
 import { formatClock, formatDuration, syringeStatus } from "@/lib/syringeTimer";
+import { isPlausibleWeightKg, strictNumber } from "@/lib/plausibility";
 
 const ACCENT = "#0891B2";
 const SYRINGE_SIZES = [20, 50];
@@ -21,14 +22,21 @@ const SYRINGE_SIZES = [20, 50];
 export function SyringeTimerTool({ isDark }: { isDark: boolean }) {
   const ts = useTs();
   const p = palette(isDark);
-  const { weight } = useWeight();
+  const { weight, weightConfirmed } = useWeight();
   const [query, setQuery] = useState("");
   const [drugId, setDrugId] = useState<string>("");
   const [concIdx, setConcIdx] = useState(0);
   const [doseText, setDoseText] = useState("");
-  const [weightText, setWeightText] = useState(weight > 0 ? String(weight) : "");
+  const [weightText, setWeightText] = useState(weightConfirmed ? String(weight) : "");
+  useSyncedWeightText(setWeightText);
   const [syringeMl, setSyringeMl] = useState(50);
   const [infusedText, setInfusedText] = useState("0");
+  // Census (loop10-2 M3): drug/dose/infused belong to the previous
+  // patient; remaining-time must never recompute for the next child.
+  usePatientChangeReset(() => {
+    setQuery(""); setDrugId(""); setConcIdx(0); setDoseText("");
+    setSyringeMl(50); setInfusedText("0");
+  });
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -43,11 +51,11 @@ export function SyringeTimerTool({ isDark }: { isDark: boolean }) {
     return list.slice(0, 10);
   }, [query]);
 
-  const weightKg = parseFloat(weightText) || 0;
+  const weightKg = strictNumber(weightText) || 0;
   const dose = parseFloat(doseText) || 0;
   const infusedMl = parseFloat(infusedText) || 0;
 
-  const recipe = drug && weightKg > 0 ? computeRecipe(drug, concIdx, weightKg, syringeMl) : null;
+  const recipe = drug && isPlausibleWeightKg(weightKg) ? computeRecipe(drug, concIdx, weightKg, syringeMl) : null;
   const rate =
     drug && recipe && dose > 0
       ? calculateInfusionRate(dose, drug.primaryUnit, weightKg, recipe.finalConc_per_mL)
@@ -82,7 +90,7 @@ export function SyringeTimerTool({ isDark }: { isDark: boolean }) {
 
       {drug && (
         <CCard isDark={isDark}>
-          <CTitle isDark={isDark} color={ACCENT}>Tayyari aur dose</CTitle>
+          <CTitle isDark={isDark} color={ACCENT}>Preparation and dose</CTitle>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {drug.standardConcentrations.map((c, i) => (
               <CChip key={i} isDark={isDark} label={c.label} color={ACCENT} selected={concIdx === i} onPress={() => setConcIdx(i)} />
@@ -121,13 +129,13 @@ export function SyringeTimerTool({ isDark }: { isDark: boolean }) {
           {status ? (
             <View style={{ marginTop: 14, gap: 4 }}>
               <Text style={{ fontSize: Math.round(15 * ts), fontWeight: "800", color: p.tp }}>
-                {`Baqi: ${Math.round(status.remainingMl * 10) / 10} mL`}
+                {`Remaining: ${Math.round(status.remainingMl * 10) / 10} mL`}
               </Text>
               <Text style={{ fontSize: Math.round(15 * ts), fontWeight: "800", color: p.tp }}>
-                {`Waqt baqi: ${formatDuration(status.hoursLeft)}`}
+                {`Time left: ${formatDuration(status.hoursLeft)}`}
               </Text>
               <Text style={{ fontSize: Math.round(15 * ts), fontWeight: "800", color: ACCENT }}>
-                {`Syringe khatam (andaza): ${formatClock(status.finishMs)}`}
+                {`Syringe finishes (estimated): ${formatClock(status.finishMs)}`}
               </Text>
               {status.overRun && (
                 <Text style={{ fontSize: Math.round(12.5 * ts), color: "#DC2626", fontWeight: "700" }}>
@@ -137,7 +145,7 @@ export function SyringeTimerTool({ isDark }: { isDark: boolean }) {
             </View>
           ) : (
             <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, marginTop: 12 }}>
-              Dose likhne par baqi waqt yahan nazar aayega.
+              Enter the dose and the remaining time will show here.
             </Text>
           )}
         </CCard>

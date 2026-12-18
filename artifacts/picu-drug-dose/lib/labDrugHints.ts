@@ -15,7 +15,7 @@
  * verified page are shown as plain text — a missing link is acceptable,
  * a dead one is not.
  */
-import { Flag } from "@/lib/labInterpret";
+import { Flag } from "./labInterpret";
 
 export interface HintDrug {
   name: string;
@@ -35,10 +35,12 @@ export interface DrugHint {
 const REF = "Harriet Lane 24e · standard clinical pharmacology";
 const CHECK = "Check the drug chart / medication history — a possibility to review, not a diagnosis.";
 
-const isHigh = (f?: Flag) => f === "high" || f === "critical-high";
+const isHigh = (f?: Flag) => f === "high" || f === "category-high" || f === "critical-high";
 const isLow = (f?: Flag) => f === "low" || f === "critical-low";
 
 export function drugHints(panelId: string, flags: Record<string, Flag>): DrugHint[] {
+  // loop28: a null/junk flags container yields no hints, never throws.
+  if (!flags || typeof flags !== "object") flags = {};
   const out: DrugHint[] = [];
   void panelId; // hints key on the analyte flags; the panel only scopes which exist
 

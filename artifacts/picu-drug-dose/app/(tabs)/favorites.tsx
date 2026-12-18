@@ -15,6 +15,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useFavorites } from "@/context/FavoritesContext";
 import { useDrawer } from "@/context/DrawerContext";
 import { ProfessionalFooter } from "@/components/ProfessionalFooter";
+import { DRUGS } from "@/constants/allDrugs";
 
 const typeLabels: Record<string, string> = {
   drug: "Drugs",
@@ -61,6 +62,8 @@ export default function FavoritesScreen() {
       >
         <View style={styles.headerRow}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Open menu"
             onPress={openDrawer}
             style={[styles.hamburgerBtn, { backgroundColor: isDark ? "#1D5243" : "#F0F4F8" }]}
             activeOpacity={0.7}
@@ -72,7 +75,7 @@ export default function FavoritesScreen() {
               PeadsCal
             </Text>
             <Text style={[styles.headerSub, { color: textMuted }]}>
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 548 drugs
+              Pediatric Clinical Guide • Based on Harriet Lane & Nelson • {DRUGS.length} drugs
             </Text>
           </View>
           <TouchableOpacity

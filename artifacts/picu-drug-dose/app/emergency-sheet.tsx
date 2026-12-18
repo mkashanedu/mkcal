@@ -26,36 +26,41 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DRUGS, calculateDose } from "@/constants/allDrugs";
 import { useWeight } from "@/context/WeightContext";
 import { usePreferences } from "@/context/PreferencesContext";
+import { isPlausibleWeightKg, roundSmallDose } from "@/lib/plausibility";
 
 // ── Same formulas as app/(tabs)/emergency.tsx (PALS 2025) ─────────────────
+const roundHalf = (n: number) => Math.round(n * 2) / 2;
 function calcETTube(ageYears: number) {
-  const cuffed = ageYears / 4 + 3.5;
-  const uncuffed = ageYears / 4 + 4;
-  const depth =
-    ageYears >= 1
-      ? `${(ageYears / 2 + 12).toFixed(0)} cm`
-      : `${(ageYears * 4 + 8).toFixed(0)} cm`;
-  return { uncuffed: uncuffed.toFixed(1), cuffed: cuffed.toFixed(1), cuffedNum: +cuffed.toFixed(1), depth };
+  // HL24e: age formula 2-10 yr only, 0.5 mm sizes, depth = size x 3.
+  if (ageYears < 2) return { uncuffed: "by wt/length", cuffed: "by wt/length", cuffedNum: null as number | null, depth: "wt(kg)+6 cm (neonate)" };
+  if (ageYears > 10) return { uncuffed: "by length", cuffed: "by length", cuffedNum: null as number | null, depth: "size × 3 cm" };
+  const cuffedNum = roundHalf(ageYears / 4 + 3.5);
+  const uncuffedNum = roundHalf(ageYears / 4 + 4);
+  return { uncuffed: uncuffedNum.toFixed(1), cuffed: cuffedNum.toFixed(1), cuffedNum: cuffedNum as number | null, depth: `${(cuffedNum * 3).toFixed(1)} cm` };
 }
 function calcDefib(weightKg: number) {
   return {
-    unsync1st: Math.min(+(2 * weightKg).toFixed(0), 200),
-    unsyncSub: Math.min(+(4 * weightKg).toFixed(0), 360),
-    unsyncMax: Math.min(+(10 * weightKg).toFixed(0), 360),
-    // Synchronised cardioversion: purely J/kg — PALS sets no absolute caps.
-    sync1st: +(0.5 * weightKg).toFixed(0),
-    syncSub: +(2 * weightKg).toFixed(0),
+    unsync1st: Math.min(roundSmallDose(2 * weightKg), 200),
+    unsyncSub: Math.min(roundSmallDose(4 * weightKg), 200), // HL24e adult max 200 J
+    unsyncMax: Math.min(roundSmallDose(10 * weightKg), 200), // HL24e adult max 200 J
+    // Synchronised cardioversion: 0.5–1 then 2 J/kg, capped at the
+    // same 200 J adult maximum (reaudit2-2 M4).
+    // roundSmallDose: sync low end 0.3 J at 0.6 kg, never 0 J (m5).
+    sync1stLo: Math.min(roundSmallDose(0.5 * weightKg), 200),
+    sync1stHi: Math.min(roundSmallDose(1 * weightKg), 200),
+    syncSub: Math.min(roundSmallDose(2 * weightKg), 200),
   };
 }
 function calcBlade(ageYears: number) {
-  if (ageYears < 0.08) return "Miller 00";
-  if (ageYears < 1) return "Miller 0";
-  if (ageYears < 6) return "Miller 1";
-  if (ageYears < 12) return "Miller 2 / Mac 2";
+  // HL24e Ch.1 blade bands.
+  if (ageYears < 1 / 12) return "Miller 00–0";
+  if (ageYears <= 3) return "Miller 1";
+  if (ageYears <= 8) return "Mac 2";
   return "Mac 3";
 }
 // LMA size by WEIGHT — the same table as the Emergency tab (audit P7).
 function calcLMA(weightKg: number) {
+  if (!isPlausibleWeightKg(weightKg)) return "—"; // blank weight never prints Size 1 (m7)
   if (weightKg < 5) return "1";
   if (weightKg < 10) return "1.5";
   if (weightKg < 20) return "2";
@@ -67,61 +72,78 @@ function calcLMA(weightKg: number) {
 
 export default function EmergencySheetScreen() {
   const insets = useSafeAreaInsets();
-  const { weight, age, ageUnit, ageConfirmed } = useWeight();
+  const { weight, weightConfirmed, weightInput, weightUnit, age, ageConfirmed } = useWeight();
   const { textScale } = usePreferences();
   const styles = makeStyles(textScale);
-  const weightValid = Number.isFinite(weight) && weight > 0;
-  const ageYears = ageConfirmed && Number.isFinite(age) && age > 0
-    ? ageUnit === "years" ? age : age / 12
-    : undefined;
+  // BLOCKING gate (reaudit-loop5-2 M1): context weight 1000 kg printed
+  // the sheet (dextrose 5000-10000 mL) with no warning at all. Same
+  // 0.5-150 kg plausibility block as the calculators/emergency tab.
+  const weightValid = weightConfirmed && isPlausibleWeightKg(weight); // confirmed-flagged (M1): fresh install prints no sheet
+  const weightEnteredImplausible = weightInput.trim() !== "" && !weightValid;
+  // Context `age` is stored in YEARS (ageUnit is only the input display
+  // unit) — dividing again in months mode was the double-division bug.
+  const ageYears = ageConfirmed && Number.isFinite(age) && age >= 0 && age <= 18 ? age : undefined; // 0-18 gate (M2)
   const ageMonths = ageYears !== undefined ? ageYears * 12 : undefined;
 
   const doseOf = (drugId: string, doseIdx = 0): string => {
     const d = DRUGS.find((x) => x.id === drugId);
     if (!d || !d.doses[doseIdx] || !weightValid) return "—";
     const first = calculateDose(d.doses[doseIdx], weight, ageMonths);
-    if (first.dose !== "—" || !first.compatibilityStatus) return first.dose;
-    // Three dataset doses (lidocaine ×2, magnesium-emergency ×1) carry
-    // carrier-fluid compatibility rules and the engine withholds the dose
-    // until a compatible fluid is on record. Their rules mark NS as
-    // compatible at every age band, so retry with NS (age defaulted only
-    // for the compatibility check — the dose math itself is per-kg).
-    return calculateDose(d.doses[doseIdx], weight, ageMonths ?? 12, "0.9% NaCl").dose;
+    if (first.dose !== "—" || !first.compatibilityStatus || ageMonths === undefined) return first.dose;
+    // Fluid retry only at the CONFIRMED age — never an assumed age
+    // (reaudit-loop8-1 Misleading 6, same fallback as drug-chart).
+    return calculateDose(d.doses[doseIdx], weight, ageMonths, "0.9% NaCl").dose;
   };
 
   const defib = weightValid ? calcDefib(weight) : null;
+  // Per-line cap note (reaudit3-2 M1): say when 200 J is below the
+  // J/kg figure at this weight (4 J/kg caps >50 kg, 10 J/kg >20 kg).
+  const capNoteFor = (jPerKg: number) => weightValid && jPerKg * weight > 200
+    ? ` (capped at 200 J adult max — below ${jPerKg} J/kg at this weight)` : "";
   const ett = ageYears !== undefined ? calcETTube(ageYears) : null;
-  const epiMg = weightValid ? Math.min(weight * 0.01, 1) : null; // 0.01 mg/kg, max 1 mg (dataset cap)
-  const epiMl = weightValid ? Math.round(weight * 0.1 * 10) / 10 : null; // 0.1 mL/kg of 0.1 mg/mL
+  const epiMg = weightValid ? Math.min(weight * 0.01, 1) : null; // 0.01 mg/kg, max 1 mg
+  const epiMl = epiMg !== null ? roundSmallDose(epiMg * 10) : null; // capped with the 1 mg cap: max 10 mL
+  const atropineMg = weightValid ? +Math.min(Math.max(0.02 * weight, 0.1), 0.5).toFixed(2) : null; // 0.1 mg floor, 0.5 mg cap
+  const amioFirstMg = weightValid ? Math.min(Math.round(5 * weight), 300) : null;
+  const amioSubMg = weightValid ? Math.min(Math.round(5 * weight), 150) : null;
+  const isNeonate = ageMonths !== undefined && ageMonths < 1;
 
   const rows: { label: string; value: string }[] = weightValid
     ? [
         { label: "Epinephrine IV/IO (arrest)", value: `${doseOf("epinephrine", 0)}  ·  ${epiMl} mL of 0.1 mg/mL (1:10,000)` },
-        { label: "Amiodarone (pulseless VT/VF)", value: doseOf("amiodarone", 0) },
-        { label: "Atropine (bradycardia)", value: doseOf("atropine", 0) },
+        { label: "Amiodarone (pulseless VT/VF)", value: `${amioFirstMg} mg 1st (max 300) · then ${amioSubMg} mg (max 150)` },
+        { label: "Atropine (bradycardia)", value: `${atropineMg} mg (min 0.1 · max 0.5)` },
         { label: "Adenosine 1st dose (SVT)", value: doseOf("adenosine", 0) },
         { label: "Lidocaine (pulseless VT/VF alt.)", value: doseOf("lidocaine", 0) },
-        { label: "Defibrillation", value: defib ? `${defib.unsync1st} J → ${defib.unsyncSub} J (max ${defib.unsyncMax} J)` : "—" },
-        { label: "Synchronised cardioversion", value: defib ? `${defib.sync1st} J → ${defib.syncSub} J` : "—" },
-        { label: "Fluid bolus (crystalloid)", value: `${Math.round(weight * 10)} mL (10 mL/kg) · ${Math.round(weight * 20)} mL (20 mL/kg)` },
-        { label: "Dextrose — neonates (D10)", value: doseOf("dextrose", 0) },
-        { label: "Dextrose — infants/children (D25)", value: doseOf("dextrose", 1) },
+        { label: "Defibrillation", value: defib ? `${defib.unsync1st} J (2 J/kg${capNoteFor(2)}) → ${defib.unsyncSub} J (4 J/kg${capNoteFor(4)}; max ${defib.unsyncMax} J = 10 J/kg${capNoteFor(10)})` : "—" },
+        { label: "Synchronised cardioversion", value: defib ? `${defib.sync1stLo}–${defib.sync1stHi} J (0.5–1 J/kg, max 200 J${capNoteFor(1)}) → ${defib.syncSub} J (2 J/kg, max 200 J${capNoteFor(2)})` : "—" },
+        { label: "Fluid bolus (crystalloid)", value: `${Math.min(Math.round(weight * 10), 1000)} mL (10 mL/kg) · ${Math.min(Math.round(weight * 20), 1000)} mL (20 mL/kg) — max 1 L per bolus, reassess` },
+        // ONE age-appropriate dextrose row when age is known. Unknown
+        // age must NEVER print only the infant/child row (5x the
+        // neonatal volume if the child is actually a neonate) — both
+        // rows are shown, explicitly labelled, age confirmation first.
+        isNeonate
+          ? { label: "Dextrose — neonate (D10 2 mL/kg)", value: `${roundSmallDose(2 * weight)} mL` }
+          : ageMonths === undefined
+            ? { label: "Dextrose — AGE NOT SET, confirm age first", value: `Neonate: D10 ${roundSmallDose(2 * weight)} mL (2 mL/kg) · Infant/child: D10 ${roundSmallDose(5 * weight)}–${roundSmallDose(10 * weight)} mL or D25 ${roundSmallDose(2 * weight)}–${roundSmallDose(4 * weight)} mL (0.5–1 g/kg)` }
+            : { label: "Dextrose — infant/child", value: `D10 ${roundSmallDose(5 * weight)}–${roundSmallDose(10 * weight)} mL or D25 ${roundSmallDose(2 * weight)}–${roundSmallDose(4 * weight)} mL (0.5–1 g/kg)` },
       ]
     : [];
 
   const buildText = () => {
     const lines = [
-      `EMERGENCY SHEET — ${weight} kg${ageYears !== undefined ? `, age ${ageYears.toFixed(ageYears < 2 ? 1 : 0)} yrs` : ""}`,
+      `EMERGENCY SHEET — ${+weight.toFixed(3)} kg${ageYears !== undefined ? `, age ${+ageYears.toFixed(3)} yrs` : ""}`, // m1 exact, never rounded
       ...rows.map((r) => `• ${r.label}: ${r.value}`),
     ];
     if (ett && ageYears !== undefined) {
-      lines.push(`• ETT cuffed ${ett.cuffed} mm (uncuffed ${ett.uncuffed}), depth ${ett.depth}, blade ${calcBlade(ageYears)}, LMA ${calcLMA(weight)}, suction ${Math.round(ett.cuffedNum * 2)} Fr`);
+      lines.push(`• ETT cuffed ${ett.cuffed} mm (uncuffed ${ett.uncuffed}), depth ${ett.depth}, blade ${calcBlade(ageYears)}, LMA ${calcLMA(weight)}, suction ${ett.cuffedNum !== null ? Math.round(ett.cuffedNum * 1.5) + " Fr" : "—"}`);
     }
     lines.push("Verify every dose before administration. PeadsCal · PALS 2025.");
     return lines.join("\n");
   };
 
   const handlePrint = async () => {
+    if (!weightValid) return; // m1: never share/print a 0 kg sheet
     if (Platform.OS === "web") {
       try {
         (globalThis as any).window?.print?.();
@@ -147,7 +169,7 @@ export default function EmergencySheetScreen() {
             One page · print or save as PDF
           </Text>
         </View>
-        <Pressable onPress={handlePrint} style={styles.printBtn}>
+        <Pressable onPress={handlePrint} disabled={!weightValid} style={[styles.printBtn, !weightValid && { opacity: 0.4 }]}>
           <Feather name="printer" size={15} color="#FFFFFF" />
           <Text style={{ color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: Math.round(13 * textScale) }}>Print</Text>
         </Pressable>
@@ -157,13 +179,15 @@ export default function EmergencySheetScreen() {
         {!weightValid ? (
           <View style={styles.sheet}>
             <Text style={{ fontFamily: "Inter_600SemiBold", fontSize: Math.round(14 * textScale), color: "#B91C1C" }}>
-              Set a valid weight first (on any drug page or the Calculator) — the sheet is built for that weight.
+              {weightEnteredImplausible
+                ? `Weight "${weightInput}" ${weightUnit} is outside the plausible 0.5–150 kg range — re-check for a decimal/unit slip. No sheet is built from an implausible weight.`
+                : "Set a valid weight first (on any drug page or the Calculator) — the sheet is built for that weight."}
             </Text>
           </View>
         ) : (
           <View style={styles.sheet}>
             <Text style={[styles.sheetTitle, { fontFamily: "Inter_700Bold" }]}>
-              EMERGENCY — {weight} KG{ageYears !== undefined ? ` · ${ageYears.toFixed(ageYears < 2 ? 1 : 0)} YRS` : ""}
+              EMERGENCY — {+weight.toFixed(3)} KG{ageYears !== undefined ? ` · ${+ageYears.toFixed(3)} YRS` : ""}
             </Text>
             {rows.map((r) => (
               <View key={r.label} style={styles.row}>
@@ -181,7 +205,7 @@ export default function EmergencySheetScreen() {
                 </View>
                 <View style={styles.row}>
                   <Text style={[styles.rowLabel, { fontFamily: "Inter_500Medium" }]}>Blade · LMA · Suction</Text>
-                  <Text style={[styles.rowValue, { fontFamily: "Inter_700Bold" }]}>{calcBlade(ageYears)} · LMA {calcLMA(weight)} · {Math.round(ett.cuffedNum * 2)} Fr</Text>
+                  <Text style={[styles.rowValue, { fontFamily: "Inter_700Bold" }]}>{calcBlade(ageYears)} · LMA {calcLMA(weight)} · {ett.cuffedNum !== null ? `${Math.round(ett.cuffedNum * 1.5)} Fr` : "suction —"}</Text>
                 </View>
               </>
             ) : (
@@ -191,7 +215,7 @@ export default function EmergencySheetScreen() {
             )}
 
             <Text style={[styles.footer, { fontFamily: "Inter_600SemiBold", color: "#0D1B2A" }]}>
-              CPR: 100–120/min · depth ≥ ⅓ chest · 15:2 / 30:2 · Epi ASAP in non-shockable arrest, after 2nd shock in VF/pVT · Amiodarone max 3 doses
+              CPR: 100–120/min · depth ≥ ⅓ chest · 15:2 / 30:2 · Epi ASAP in non-shockable arrest, after 2nd shock in VF/pVT · Amiodarone 1st max 300 mg, subsequent max 150 mg, max 3 doses
             </Text>
             <Text style={[styles.footer, { fontFamily: "Inter_600SemiBold", color: "#0D1B2A" }]}>
               Bradycardia: HR &lt; 60 + poor perfusion → CPR → Epinephrine first (atropine only for vagal / AV block, max single 0.5 mg)
@@ -200,7 +224,7 @@ export default function EmergencySheetScreen() {
               After ROSC: SpO2 94–98% · SBP/MAP above the 10th percentile for age · temp ≤ 37.5°C · PaCO2 35–45 · check glucose
             </Text>
             <Text style={[styles.footer, { fontFamily: "Inter_400Regular" }]}>
-              Doses calculated by PeadsCal from its verified dataset (PALS 2025). Verify every dose before administration.
+              Doses calculated by PeadsCal from its dataset (Harriet Lane 24e · PALS 2025; defibrillation capped at the HL adult maximum 200 J). Verify every dose before administration.
             </Text>
           </View>
         )}

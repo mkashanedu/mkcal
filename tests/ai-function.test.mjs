@@ -65,11 +65,11 @@ await test("BYOK header key is used instead of server key", async () => {
 });
 
 await test("429 rotates to next model and succeeds", async () => {
-  mockFetch(async (_u, _o, n) => (n === 1 ? errResp(429) : okJson("explained")));
-  const r = await handler(ev({ task: "explain", lang: "en", items: [{ name: "Potassium", value: 6.1, unit: "mmol/L", flag: "critical-high", rangeLow: 3.5, rangeHigh: 5.2 }] }));
+  mockFetch(async (_u, _o, n) => (n === 1 ? errResp(429) : okJson("OK")));
+  const r = await handler(ev({ task: "ping" }));
   assert.equal(r.statusCode, 200);
   const b = JSON.parse(r.body);
-  assert.equal(b.text, "explained");
+  assert.equal(b.text, "OK");
   assert.equal(b.model, MODELS[1]);
   assert.equal(fetchCalls.length, 2);
 });
@@ -104,8 +104,14 @@ await test("all models 429 → QUOTA_EXHAUSTED", async () => {
   assert.equal(fetchCalls.length, MODELS.length);
 });
 
-await test("invalid user key (Google 400) → BAD_USER_KEY, no rotation", async () => {
-  mockFetch(async () => errResp(400));
+await test("invalid user key (Google 400 naming the key) → BAD_USER_KEY, no rotation", async () => {
+  // Loop 8D: a BYOK 400 is BAD_USER_KEY only when the upstream
+  // body names the API key (mirror of lab-scan.js).
+  mockFetch(async () => ({
+    status: 400, ok: false,
+    json: async () => ({}),
+    text: async () => "API key not valid. Please pass a valid API key.",
+  }));
   const r = await handler(ev({ task: "ping" }, { "x-user-gemini-key": "bad-key-1234567890" }));
   assert.equal(r.statusCode, 400);
   assert.equal(JSON.parse(r.body).code, "BAD_USER_KEY");
@@ -120,31 +126,18 @@ await test("malformed user key → BAD_USER_KEY without any fetch", async () => 
   assert.equal(fetchCalls.length, 0);
 });
 
-await test("chat success returns text", async () => {
-  mockFetch(async () => okJson("Paracetamol dose is in the entry."));
-  const r = await handler(ev({
-    task: "chat",
-    question: "Paracetamol dose?",
-    entries: [{ name: "Paracetamol", doses: ["15 mg/kg IV"], reference: "Harriet Lane 24e" }],
-  }));
-  assert.equal(r.statusCode, 200);
-  assert.equal(JSON.parse(r.body).text, "Paracetamol dose is in the entry.");
-  // the refusal sentence must be inside the prompt sent to the model
-  const sent = JSON.parse(fetchCalls[0].opts.body);
-  assert.ok(sent.contents[0].parts[0].text.includes("This information is not in the app's data"));
+await test("AI answer tasks disabled → 410, no fetch", async () => {
+  // User decision 2026-12-13: Assistant AI answers off. chat /
+  // general / explain / handover are rejected server-side.
+  mockFetch(async () => okJson("should never be called"));
+  for (const task of ["chat", "general", "explain", "handover"]) {
+    const r = await handler(ev({ task, question: "Paracetamol dose?", notes: "bed 4", items: [{ name: "Potassium", value: 6.1 }] }));
+    assert.equal(r.statusCode, 410, task);
+    assert.equal(JSON.parse(r.body).code, "AI_ANSWERS_DISABLED", task);
+  }
+  assert.equal(fetchCalls.length, 0);
 });
 
-await test("handover returns sanitised fields only", async () => {
-  mockFetch(async () => okJson(JSON.stringify({ patient: "5 yr, 18 kg", surgery: "VSD closure", evil: "drop me", lines: 42 })));
-  const r = await handler(ev({ task: "handover", notes: "5 yr 18 kg, VSD closure done" }));
-  assert.equal(r.statusCode, 200);
-  const b = JSON.parse(r.body);
-  assert.equal(b.fields.patient, "5 yr, 18 kg");
-  assert.equal(b.fields.surgery, "VSD closure");
-  assert.equal(b.fields.lines, ""); // non-string dropped
-  assert.ok(!("evil" in b.fields)); // unknown key dropped
-  assert.equal(Object.keys(b.fields).length, 10);
-});
 
 await test("missing server key → clean 500", async () => {
   delete process.env.GEMINI_API_KEY;
@@ -157,7 +150,7 @@ await test("missing server key → clean 500", async () => {
 
 await test("oversized body → 413", async () => {
   mockFetch(async () => okJson("OK"));
-  const r = await handler(ev({ task: "chat", question: "x".repeat(70_000) }));
+  const r = await handler(ev({ task: "ping", question: "x".repeat(70_000) }));
   assert.equal(r.statusCode, 413);
   assert.equal(fetchCalls.length, 0);
 });

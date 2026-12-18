@@ -12,14 +12,24 @@
  */
 import { Platform } from "react-native";
 
-import { AGE_BANDS, AgeBand, LabPanel } from "@/constants/labRanges";
-import { FLAG_LABEL, Flag } from "@/lib/labInterpret";
+import { AGE_BANDS, AgeBand, LabPanel } from "../constants/labRanges";
+import { Flag, flagLabel } from "./labInterpret";
 
 export interface PrintRow {
   name: string;
   display: string; // "5.9 mmol/L" or the qualitative result text
   flag: Flag | null; // null for qualitative rows
-  rangeText?: string; // e.g. "Ref 135–145 mmol/L" — optional
+  rangeText?: string;
+  /** range not verified against HL/Nelson — label must travel (M10) */
+  unverified?: boolean;
+  /** qualitative alert result (M12) */
+  alert?: boolean;
+  /** moderate qualitative positive (M-1) */
+  attention?: boolean;
+  /** sub-age composite band caveat must travel (M-2) */
+  composite?: boolean;
+  /** range is a local custom override — composite caveat suppressed (loop14 m3) */
+  custom?: boolean;
 }
 
 const esc = (s: string): string =>
@@ -32,6 +42,7 @@ const esc = (s: string): string =>
 export function buildLabSheetHtml(opts: {
   panel: LabPanel;
   band: AgeBand;
+  sex?: string;
   patientLabel?: string;
   rows: PrintRow[];
   notes: string[];
@@ -41,12 +52,19 @@ export function buildLabSheetHtml(opts: {
   const when = new Date(opts.ts).toLocaleString();
   const rowsHtml = opts.rows
     .map((r) => {
-      const flagWord = r.flag && r.flag !== "none" ? FLAG_LABEL[r.flag] : "";
+      const flagWord = r.alert
+        ? "ALERT"
+        : r.attention
+          ? "ATTENTION"
+          : r.flag && r.flag !== "none"
+            ? flagLabel(r.flag)
+            : "";
       const flagCell =
-        r.flag === "critical-low" || r.flag === "critical-high"
+        r.alert || r.flag === "critical-low" || r.flag === "critical-high"
           ? `<strong>${esc(flagWord)}</strong>`
           : esc(flagWord);
-      return `<tr><td>${esc(r.name)}</td><td class="v">${esc(r.display)}</td><td>${flagCell}</td><td class="r">${esc(r.rangeText ?? "")}</td></tr>`;
+      const rangeCell = `${r.rangeText ?? ""}${r.composite && !r.custom ? " · sub-age composite band — check exact-age limit" : ""}${r.unverified ? " [UNVERIFIED RANGE]" : ""}`.trim();
+      return `<tr><td>${esc(r.name)}</td><td class="v">${esc(r.display)}</td><td>${flagCell}</td><td class="r">${esc(rangeCell)}</td></tr>`;
     })
     .join("\n");
   const notesHtml =
@@ -74,7 +92,7 @@ export function buildLabSheetHtml(opts: {
 </style></head><body>
 <h1>PeadsCal</h1>
 <div class="sub"><strong>${esc(opts.panel.title)}</strong><br>
-${esc(when)} · Age band: ${esc(bandLabel)}${opts.patientLabel ? ` · ${esc(opts.patientLabel)}` : ""}</div>
+${esc(when)} · Age band: ${esc(bandLabel)}${opts.sex && opts.sex !== "unspecified" ? ` · ${esc(opts.sex)}` : ""}${opts.patientLabel ? ` · ${esc(opts.patientLabel)}` : ""}</div>
 <table>
 <tr><th>Test</th><th>Result</th><th>Flag</th><th>Reference</th></tr>
 ${rowsHtml}
@@ -95,6 +113,9 @@ export function printLabSheet(html: string): boolean {
     const g: any = globalThis as any;
     const win = g.window?.open("", "_blank", "width=900,height=700");
     if (!win) return false;
+    // Sever the opener link (m6) without noopener, which would make
+    // window.open return null and break the document write.
+    try { win.opener = null; } catch { /* same-origin about:blank */ }
     win.document.open();
     win.document.write(html);
     win.document.close();

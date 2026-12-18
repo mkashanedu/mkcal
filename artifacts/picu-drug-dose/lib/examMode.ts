@@ -26,6 +26,8 @@ export interface ExamQuestion {
   question: string;
   options: string[];
   correctIndex: number;
+  /** Why the keyed answer is correct — shown in the review. */
+  explanation: string;
   reference: string;
   category: string;
 }
@@ -40,7 +42,7 @@ function shuffle<T>(arr: T[], rng: Rng): T[] {
 }
 
 function withShuffledOptions(
-  q: { question: string; options: string[]; correctIndex: number; reference: string },
+  q: { question: string; options: string[]; correctIndex: number; explanation: string; reference: string },
   category: string,
   rng: Rng,
 ): ExamQuestion {
@@ -50,22 +52,30 @@ function withShuffledOptions(
     question: q.question,
     options,
     correctIndex: options.indexOf(correctText),
+    explanation: q.explanation,
     reference: q.reference,
     category,
   };
 }
 
-/** Lesion SpO₂-target questions — only built when ≥4 distinct targets exist. */
+/** Lesion SpO₂-target questions — ONE per distinct target value.
+ *  Most of the 19 lesions share "Normal >95%", so one question per lesion
+ *  made the set repetitive/trivial (audit F-32); one representative
+ *  lesion per distinct target keeps every question discriminating. */
 export function lesionQuestions(rng: Rng): ExamQuestion[] {
   const targets = [...new Set(STUDY_TOPICS.map((t) => t.spo2Target))];
   if (targets.length < 4) return [];
-  return STUDY_TOPICS.map((t) => {
+  const representatives = targets.map(
+    (target) => shuffle(STUDY_TOPICS.filter((t) => t.spo2Target === target), rng)[0],
+  );
+  return representatives.map((t) => {
     const others = shuffle(targets.filter((x) => x !== t.spo2Target), rng).slice(0, 3);
     const options = shuffle([t.spo2Target, ...others], rng);
     return {
       question: `What is the post-op target SpO₂ for ${t.title}?`,
       options,
       correctIndex: options.indexOf(t.spo2Target),
+      explanation: `The source pathway for ${t.title} states the post-op target as ${t.spo2Target}. Targets differ by physiology: biventricular repairs aim for normal saturations, single-ventricle/shunt stages accept lower ranges.`,
       reference: t.reference,
       category: "Lesions",
     };
@@ -103,6 +113,7 @@ export function labQuestions(rng: Rng): ExamQuestion[] {
       question: `What is the reference range for ${c.name} in a child?`,
       options,
       correctIndex: options.indexOf(c.text),
+      explanation: `The lab panel entry for ${c.name} gives the child reference range as ${c.text}. The other options are ranges for other analytes with the same unit.`,
       reference: c.reference,
       category: "Labs",
     });
@@ -119,6 +130,7 @@ export function examPool(drugs: Drug[], rng: Rng): ExamQuestion[] {
       question: q.question,
       options: q.options,
       correctIndex: q.correctIndex,
+      explanation: q.explanation,
       reference: q.reference,
       category: "Drugs",
     });

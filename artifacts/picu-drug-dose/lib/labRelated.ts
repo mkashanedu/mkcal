@@ -16,7 +16,7 @@
  * section with this result's abnormal K⁺/Na⁺ (route params the Calcs
  * screen seeds its fields from — verified in app/(tabs)/calcs.tsx).
  */
-import { Flag } from "@/lib/labInterpret";
+import { Flag } from "./labInterpret";
 
 export type RelatedRoute =
   | { kind: "drug"; id: string }
@@ -61,7 +61,7 @@ const KCL: RelatedLink = { label: "Drug: Potassium Chloride", route: { kind: "dr
 const DEXTROSE: RelatedLink = { label: "Drug: Dextrose", route: { kind: "drug", id: "dextrose" } };
 const BICARB: RelatedLink = { label: "Drug: Sodium Bicarbonate", route: { kind: "drug", id: "sodium-bicarbonate" } };
 
-const isHigh = (f?: Flag) => f === "high" || f === "critical-high";
+const isHigh = (f?: Flag) => f === "high" || f === "category-high" || f === "critical-high";
 const isLow = (f?: Flag) => f === "low" || f === "critical-low";
 const isAbnormal = (f?: Flag) => isHigh(f) || isLow(f);
 
@@ -70,7 +70,16 @@ export function relatedLinks(
   flags: Record<string, Flag>,
   gasNotes: string[],
   values: Record<string, number> = {},
+  censored: Record<string, "<" | ">" | "≤" | "≥"> = {},
 ): RelatedLink[] {
+  // loop28: null/junk containers behave as empty, never throw
+  // (reaudit-loop27 §4.1 — callers pass constructed objects today).
+  const asRecord = <T,>(x: T): Record<string, never> | T =>
+    x && typeof x === "object" ? x : {};
+  flags = asRecord(flags) as Record<string, Flag>;
+  values = asRecord(values) as Record<string, number>;
+  censored = asRecord(censored) as Record<string, "<" | ">" | "≤" | "≥">;
+  if (!Array.isArray(gasNotes)) gasNotes = [];
   const out: RelatedLink[] = [];
   const add = (l: RelatedLink) => {
     if (!out.some((x) => x.label === l.label)) out.push(l);
@@ -80,8 +89,10 @@ export function relatedLinks(
     // One Electrolyte Correction link, pre-filled with whichever of this
     // result's K⁺ / Na⁺ values are abnormal.
     const prefill: { k?: number; na?: number } = {};
-    if (isAbnormal(flags["k"]) && values["k"] !== undefined) prefill.k = values["k"];
-    if (isAbnormal(flags["na"]) && values["na"] !== undefined) prefill.na = values["na"];
+    // W3: a censored bound is never pre-filled as an exact value.
+    // loop25: a non-finite value is never pre-filled (label or payload).
+    if (isAbnormal(flags["k"]) && Number.isFinite(values["k"]) && !censored["k"]) prefill.k = values["k"];
+    if (isAbnormal(flags["na"]) && Number.isFinite(values["na"]) && !censored["na"]) prefill.na = values["na"];
     const elec = calcsElecLink(prefill);
     if (isHigh(flags["k"])) { add(elec); add(CA_GLUC); add(GLU_INS); }
     if (isLow(flags["k"])) { add(elec); add(KCL); }
@@ -96,7 +107,7 @@ export function relatedLinks(
     if (isHigh(flags["creat"])) { add(RENAL); }
   }
   if (panelId === "abg" || panelId === "vbg" || panelId === "cap-gas") {
-    const metAcidosis = gasNotes.some((n) => n.includes("metabolic acidosis"));
+    const metAcidosis = gasNotes.some((n) => typeof n === "string" && /metabolic acidosis/i.test(n));
     if (metAcidosis) { add(VENT); add(BICARB); }
   }
   return out;

@@ -30,7 +30,7 @@ export function WardSummaryTool({ isDark }: { isDark: boolean }) {
   return (
     <View style={{ gap: 12 }}>
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark} color={ACCENT}>Ward ke saved patients</CTitle>
+        <CTitle isDark={isDark} color={ACCENT}>Saved ward patients</CTitle>
         <Text
           style={{
             fontSize: Math.round(13 * ts), color: p.tp, lineHeight: Math.round(20 * ts),

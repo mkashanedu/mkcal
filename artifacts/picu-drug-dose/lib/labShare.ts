@@ -8,19 +8,30 @@
  */
 import { Linking, Platform } from "react-native";
 
-import { AGE_BANDS, AgeBand, LabPanel } from "@/constants/labRanges";
-import { FLAG_LABEL, Flag } from "@/lib/labInterpret";
+import { AGE_BANDS, AgeBand, LabPanel } from "../constants/labRanges";
+import { Flag, flagLabel } from "./labInterpret";
 
 export interface SummaryRow {
   name: string;
   display: string; // "5.9 mmol/L" or the qualitative result text
   flag: Flag | null; // null for qualitative rows
   rangeText?: string;
+  /** range not verified against HL/Nelson — label must travel (M10) */
+  unverified?: boolean;
+  /** qualitative alert result (M12) */
+  alert?: boolean;
+  /** moderate qualitative positive (M-1) */
+  attention?: boolean;
+  /** range is a local custom override, not published (M-5) */
+  custom?: boolean;
+  /** sub-age composite band caveat must travel (M-2) */
+  composite?: boolean;
 }
 
 export function buildHandoverSummary(opts: {
   panel: LabPanel;
   band: AgeBand;
+  sex?: string;
   patientLabel?: string;
   rows: SummaryRow[];
   notes: string[];
@@ -30,11 +41,26 @@ export function buildHandoverSummary(opts: {
   const when = new Date(opts.ts).toLocaleString();
   const lines: string[] = [];
   lines.push(`LAB RESULT — ${opts.panel.title}`);
-  lines.push(`Age band: ${bandLabel}${opts.patientLabel ? ` · ${opts.patientLabel}` : ""} · ${when}`);
+  lines.push(`Age band: ${bandLabel}${opts.sex && opts.sex !== "unspecified" ? ` · ${opts.sex}` : ""}${opts.patientLabel ? ` · ${opts.patientLabel}` : ""} · ${when}`);
   lines.push("");
   for (const r of opts.rows) {
-    const flag = r.flag && r.flag !== "normal" && r.flag !== "none" ? `  ⚠ ${FLAG_LABEL[r.flag]}` : "";
-    lines.push(`• ${r.name}: ${r.display}${flag}`);
+    const flag = r.alert
+      ? "  ⚠ ALERT"
+      : r.attention
+        ? "  ⚠ ATTENTION"
+        : r.flag && r.flag !== "normal" && r.flag !== "none"
+          ? `  ⚠ ${flagLabel(r.flag)}`
+          : "";
+    const unv = r.unverified ? "  [UNVERIFIED RANGE]" : "";
+    // loop14 m3: under a custom range the exact-age composite note
+    // no longer describes the flagging limit — do not attach it.
+    const composite = r.composite && !r.custom;
+    const range = r.rangeText
+      ? ` (${r.custom ? "Custom lab range " : ""}${r.rangeText}${composite ? "; sub-age composite band — check exact-age limit" : ""})`
+      : composite
+        ? " (sub-age composite band — check exact-age limit)"
+        : "";
+    lines.push(`• ${r.name}: ${r.display}${flag}${range}${unv}`);
   }
   if (opts.notes.length > 0) {
     lines.push("");
@@ -46,17 +72,23 @@ export function buildHandoverSummary(opts: {
   return lines.join("\n");
 }
 
-export type ShareOutcome = "shared" | "copied" | "unavailable";
+export type ShareOutcome = "shared" | "copied" | "cancelled" | "unavailable" | "failed";
 
-/** Web Share API → clipboard fallback. Returns what actually happened. */
+/** Web Share API → clipboard fallback. Returns what actually happened.
+ *  A user CANCEL of the share sheet is final (loop6 m6) — it must
+ *  never fall through to silently copying the summary. */
 export async function shareSummaryText(text: string): Promise<ShareOutcome> {
   const g: any = globalThis as any;
   if (Platform.OS === "web" && g.navigator?.share) {
     try {
       await g.navigator.share({ text });
       return "shared";
-    } catch {
-      /* user cancelled or share failed — fall through to copy */
+    } catch (e: any) {
+      if (e && (e.name === "AbortError" || e.code === 20)) return "cancelled";
+      // loop9 M7: a genuine share failure is REPORTED — the summary
+      // is never silently rerouted to clipboard/WhatsApp; the user
+      // chooses the fallback destination themselves.
+      return "failed";
     }
   }
   if (Platform.OS === "web" && g.navigator?.clipboard?.writeText) {
@@ -64,14 +96,21 @@ export async function shareSummaryText(text: string): Promise<ShareOutcome> {
       await g.navigator.clipboard.writeText(text);
       return "copied";
     } catch {
-      return "unavailable";
+      return "failed";
     }
   }
   return "unavailable";
 }
 
-/** Opens WhatsApp with the summary pre-filled (user picks the recipient). */
-export function openWhatsAppShare(text: string): void {
+/** Opens WhatsApp with the summary pre-filled (user picks the
+ *  recipient). Returns false when the open failed so the caller can
+ *  say so instead of swallowing it (loop6 m6). */
+export async function openWhatsAppShare(text: string): Promise<boolean> {
   const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-  Linking.openURL(url).catch(() => {});
+  try {
+    await Linking.openURL(url);
+    return true;
+  } catch {
+    return false;
+  }
 }

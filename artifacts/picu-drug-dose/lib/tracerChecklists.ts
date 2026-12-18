@@ -2,9 +2,13 @@
  * Mock Survey / Tracer checklists — Patient Safety hub (expansion batch).
  *
  * Surveyor-style SELF-AUDIT lists. Every item is written in our own
- * words and derived from the substance of the JCI standards quoted in
- * the Patient Safety hub (JCI Accreditation Standards for Hospitals,
- * 8th Edition, 2025 — free standards-only list). This is a self-audit
+ * words. Items are aligned with the JCI standards quoted in the
+ * Patient Safety hub (free standards-only list), but some items go
+ * beyond the quoted statements (e.g. annual reassessment, approved
+ * abbreviations MOI.02.02, site marking before leaving the ward,
+ * newborn naming, hand-hygiene data) — those summarise JCI's public
+ * Summary of Changes / general hospital practice and are NOT quoted
+ * requirements (audit F-19). This is a self-audit
  * aid aligned with the 8th edition; it is NOT an official JCI tool and
  * carries no JCI endorsement. State is kept on-device only.
  *
@@ -36,7 +40,7 @@ export const TRACER_AREAS: TracerArea[] = [
   {
     id: "communication",
     title: "Communication & Handover",
-    codes: ["IPSG.02.00", "IPSG.02.01"],
+    codes: ["IPSG.02.00", "IPSG.02.01", "MOI.02.02"],
     items: [
       "Verbal and telephone orders are written down and read back to the prescriber before acting.",
       "Critical results are communicated to the responsible clinician and read back, within the defined time.",
@@ -54,7 +58,7 @@ export const TRACER_AREAS: TracerArea[] = [
       "An independent double-check is done before high-alert medicines are given.",
       "Look-alike / sound-alike (LASA) pairs are separated and clearly labelled in storage.",
       "Concentrated electrolytes are not kept as open ward stock outside the defined safe areas.",
-      "Electrolyte and high-alert risks are re-assessed at least annually, as the standard requires.",
+      "Electrolyte and high-alert risks are re-assessed regularly (at least annually per JCI's public change summary / local policy).",
       "Labels are read at preparation and again at the bedside — never from memory.",
     ],
   },
@@ -76,7 +80,7 @@ export const TRACER_AREAS: TracerArea[] = [
     codes: ["IPSG.05.00", "PCI.03.00"],
     items: [
       "Hand hygiene follows the WHO Five Moments — observed at the point of care, not only at sinks.",
-      "Hand-hygiene compliance data is collected and reviewed, as the 8th edition requires.",
+      "Hand-hygiene compliance data is collected and reviewed (per JCI's public change summary / local policy).",
       "Standard precautions (PPE, aseptic technique) are used for every patient, every time.",
       "Device care follows the unit's bundle practice for lines, tubes and catheters.",
       "Isolation precautions are in place and signed for patients who need them.",

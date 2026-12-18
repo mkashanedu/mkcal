@@ -30,16 +30,16 @@ const C = Colors.light;
 const INFUSION_CATS = [
   { key: "all",       label: "All",         color: "#14B8A6", match: [] as string[] },
   { key: "inotrope",  label: "Inotropes",   color: "#7C3AED", match: ["Inotrope", "Vasopressor", "Inodilator"] },
-  { key: "sedation",  label: "Sedation",    color: "#805AD5", match: ["Sedative", "Opioid", "Analgosedative", "Analgesic"] },
+  { key: "sedation",  label: "Sedation",    color: "#805AD5", match: ["Sedative", "Sedation", "Opioid", "Analgosedative", "Analgesic"] },
   { key: "resp",      label: "Respiratory", color: "#38A169", match: ["Bronchodilator", "Respiratory"] },
   { key: "cardiac",   label: "Cardiac",     color: "#DD6B20", match: ["Antiarrhythmic", "Vasodilator", "Antihypertensive", "Diuretic"] },
   { key: "nmbd",      label: "NMBDs",       color: "#D69E2E", match: ["NMBD"] },
-  { key: "other",     label: "Other",       color: "#718096", match: ["Anticoagulant", "Hormone", "Electrolyte", "Antiepileptic"] },
+  { key: "other",     label: "Other",       color: "#718096", match: ["Anticoagulant", "Hormone", "Electrolyte", "Antiepileptic", "Prostaglandin"] },
 ] as const;
 type InfusionCatKey = typeof INFUSION_CATS[number]["key"];
 
 export default function InfusionScreen() {
-  const { weightInput: weight, setWeightInput: setWeight } = useWeight();
+  const { weightInput: weight, setWeightInput: setWeight, weightUnit, weightConfirmed } = useWeight(); // typing syncs numeric+confirmed centrally
   const { isDark, toggleDark } = useTheme();
   const { textScale } = usePreferences();
   const { openDrawer } = useDrawer();
@@ -89,7 +89,7 @@ export default function InfusionScreen() {
               PeadsCal
             </Text>
             <Text style={[styles.headerSubtitle, { color: MUTED }]} numberOfLines={1}>
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson's • 548 drugs
+              PICU infusions • Harriet Lane 24e where it covers the drug; unit practice labelled
             </Text>
           </View>
           <View style={styles.headerRight}>
@@ -101,7 +101,7 @@ export default function InfusionScreen() {
               <Feather name={isDark ? "sun" : "moon"} size={15} color={isDark ? "#F6E05E" : C.tint} />
             </TouchableOpacity>
             <View style={styles.weightBadge}>
-              <Text style={[styles.weightLabel, { color: C.tint }]}>WT (KG)</Text>
+              <Text style={[styles.weightLabel, { color: C.tint }]}>WT ({weightUnit.toUpperCase()})</Text>
               <TextInput
                 style={[styles.weightInput, { color: C.tint, borderColor: C.tint, backgroundColor: C.tint + "10" }]}
                 value={weight}
@@ -115,6 +115,11 @@ export default function InfusionScreen() {
           </View>
         </View>
 
+        {weight.trim() !== "" && !weightConfirmed && (
+          <Text style={{ color: "#B91C1C", fontWeight: "700", fontSize: 12, paddingHorizontal: 16, paddingBottom: 6 }} accessibilityRole="alert">
+            Weight "{weight}" {weightUnit} is not a plausible paediatric weight — infusions do NOT use it. Re-check decimal/unit.
+          </Text>
+        )}
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={{ paddingBottom: 130 }}
@@ -222,7 +227,9 @@ export default function InfusionScreen() {
               {INFUSION_DRUGS.length} PICU infusion drugs
             </Text>
             <Text style={[styles.hintSubtitle, { color: MUTED }]}>
-              Tap any drug above to open its calculator
+              Tap any drug above to open its calculator. Every calculator checks the dose
+              against its displayed range and absolute caps, and asks you to confirm the
+              vial strength before showing draw-up volume.
             </Text>
           </View>
 

@@ -31,6 +31,11 @@ interface LatestVersion {
   versionCode: number;
   versionName: string;
   apkUrl: string;
+  /** versionCode of the APK actually at apkUrl — must equal versionCode
+   * before any update is offered (audit 2026-12-12 loop 2D: the checker
+   * previously advertised 1.4 while apkUrl still served an older build).
+   * Null/empty until a matching APK is uploaded. */
+  apkVersionCode?: number | null;
   notes: string;
 }
 
@@ -101,6 +106,11 @@ export function UpdateChecker({
           j &&
           typeof j.versionCode === "number" &&
           typeof j.apkUrl === "string" &&
+          j.apkUrl.startsWith("https://") &&
+          // Truthful offer gate: only offer an update when the APK at
+          // apkUrl IS the advertised version. A stale apkUrl (older
+          // build) or an unset one offers nothing.
+          j.apkVersionCode === j.versionCode &&
           j.versionCode > installed
         ) {
           setUpdate(j);
@@ -201,8 +211,8 @@ export function UpdateChecker({
           color: tm,
         }}
       >
-        After downloading, tap the notification to install — the old version
-        data mehfooz rahega.
+        After downloading, tap the notification to install — your saved
+        data stays in place.
       </Text>
       <TouchableOpacity
         onPress={openUpdate}

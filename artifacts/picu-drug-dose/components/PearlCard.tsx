@@ -1,5 +1,5 @@
 /**
- * Roz ka Pearl — Home card with one short clinical pearl per day,
+ * Daily Pearl — Home card with one short clinical pearl per day,
  * rotating by date through constants/pearls.ts. Every pearl is text
  * that already exists inside the app (pathways / JET / LCOS / post-op
  * cards); the source card is named on the card.
@@ -32,7 +32,7 @@ export function PearlCard({ isDark, textScale = 1 }: { isDark: boolean; textScal
       <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 7 }}>
         <Feather name="sun" size={15} color={ACCENT} />
         <Text style={{ fontSize: Math.round(13.5 * textScale), fontWeight: "900", color: ACCENT }}>
-          Roz ka Pearl
+          Daily Pearl
         </Text>
       </View>
       <Text style={{ fontSize: Math.round(14 * textScale), color: tp, lineHeight: Math.round(21 * textScale), fontWeight: "600" }}>

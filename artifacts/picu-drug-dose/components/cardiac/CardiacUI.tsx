@@ -13,6 +13,7 @@ import React, { useState } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { usePreferences } from "@/context/PreferencesContext";
+import { usePatientChangeReset } from "@/context/WeightContext";
 
 export function useTs(): number {
   const { textScale } = usePreferences();
@@ -131,12 +132,17 @@ export function CRow({ isDark, label, value }: { isDark: boolean; label: string;
   );
 }
 
-/** Big tappable checklist (own state; resets when the screen unmounts). */
+/** Big tappable checklist (own state; resets on patient identity change + unmount). */
 export function CChecklist({ isDark, items, color }: { isDark: boolean; items: string[]; color?: string }) {
   const ts = useTs();
   const p = palette(isDark);
   const accent = color ?? "#0D9488";
   const [done, setDone] = useState<boolean[]>(() => items.map(() => false));
+  // Census (loop11-2 M2): ticks belong to ONE patient — open-chest/
+  // closure/handover/pacing/read-back/time-out checklists must not
+  // stay ticked for the next child while the screen stays mounted
+  // across a profile switch/sync/reset.
+  usePatientChangeReset(() => setDone(items.map(() => false)), "identity");
   const doneCount = done.filter(Boolean).length;
   return (
     <View style={{ gap: 6 }}>
@@ -201,9 +207,10 @@ export function CScreenHead({ isDark, color, kicker, children }: {
  * pass keyboard="default" — before v14 every field inherited the number
  * pad, which is the bug Kashan reported.
  */
-export function CInput({ isDark, value, onChange, placeholder, keyboard = "decimal-pad" }: {
+export function CInput({ isDark, value, onChange, placeholder, keyboard = "decimal-pad", editable = true }: {
   isDark: boolean; value: string; onChange: (t: string) => void; placeholder?: string;
   keyboard?: "default" | "decimal-pad" | "number-pad" | "numbers-and-punctuation";
+  editable?: boolean;
 }) {
   const ts = useTs();
   const p = palette(isDark);
@@ -212,10 +219,11 @@ export function CInput({ isDark, value, onChange, placeholder, keyboard = "decim
       style={{
         color: p.tp, backgroundColor: p.inputBg, borderColor: p.border, borderWidth: 1,
         borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10,
-        fontSize: Math.round(16 * ts), fontWeight: "600",
+        fontSize: Math.round(16 * ts), fontWeight: "600", opacity: editable ? 1 : 0.6,
       }}
       value={value}
       onChangeText={onChange}
+      editable={editable}
       keyboardType={keyboard}
       placeholder={placeholder}
       placeholderTextColor={p.tm}

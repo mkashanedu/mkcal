@@ -57,7 +57,8 @@ export interface VentStarterResult {
 
 export function ventStarter(weightKg: number, bandKey: string): VentStarterResult | null {
   const band = VENT_BANDS.find((b) => b.key === bandKey);
-  if (!band || !Number.isFinite(weightKg) || weightKg <= 0) return null;
+  // Plausibility gate (loop7-2 M2): 1000 kg printed Vt 6000-8000 mL.
+  if (!band || !Number.isFinite(weightKg) || weightKg < 0.5 || weightKg > 150) return null;
   const round1 = (n: number) => Math.round(n * 10) / 10;
   return {
     band,

@@ -32,7 +32,7 @@ const RECOGNISE_ITEMS: string[] = [
 
 const FIRST_STEPS_ITEMS: string[] = [
   "Run off a baseline rhythm strip on return from theatre and file it in the chart for comparison.",
-  "Check electrolytes — K, Mg, Ca — and keep them within target range.",
+  "Check electrolytes and correct to TARGETS: K ≥4.0 mmol/L, Mg ≥1.0 mmol/L (folder Mg target), ionised Ca in normal range — recheck after correction.",
   "Cool the child to 35 degrees — this may be needed for a couple of days until the oedema settles and the JET resolves.",
   "If cooling, the child MUST be paralysed to prevent shivering — shivering raises metabolic rate and negates the cooling.",
   "Ensure adequate sedation and analgesia.",
@@ -41,9 +41,10 @@ const FIRST_STEPS_ITEMS: string[] = [
 
 const ESTABLISHED_PRACTICE_ITEMS: string[] = [
   "Reduce catecholamine infusions where haemodynamics allow — JET is catecholamine-sensitive.",
-  "Correct potassium and magnesium aggressively. (Magnesium is also used to keep serum Mg > 1.0 mmol/L in the folder's pulmonary hypertension care.)",
-  "Amiodarone is the usual first-line drug — dose from the PeadsCal drug formulary (search \"Amiodarone\").",
-  "Overdrive suppression / AV-sequential pacing via the epicardial pacing wires can restore AV synchrony and control rate.",
+  "Correct potassium and magnesium aggressively to the targets above (K ≥4.0, Mg ≥1.0 mmol/L).",
+  "DEXMEDETOMIDINE infusion is first-line in published JET pathways (sympatholytic; dose per local pathway/formulary — HL24e lists it as a sedation drug, not a JET dose).",
+  "Amiodarone: SLOW loading 5 mg/kg IV over 30–60 min (max 300 mg — formulary stable-tachycardia row) — NOT the rapid arrest bolus in the formulary's first entry. Watch BP; with a pulse present, IV calcium pretreatment prevents hypotension (HL24e).",
+  "AV-sequential (DDD) pacing via epicardial wires at 10–20/min ABOVE the JET rate restores AV synchrony and cardiac output even before the JET slows.",
   "Alternatives (esmolol, procainamide) and refractory cases (consider ECMO) are consultant decisions.",
 ];
 
@@ -77,7 +78,7 @@ export function JetCard({ isDark }: { isDark: boolean }) {
       />
 
       <CRef isDark={isDark}>
-        Ref: ICU Cardiac Information Folder — VSD, TOF &amp; general post-op guidelines (cooling to 35 °C for JET) · Drug doses: PeadsCal formulary (Harriet Lane 24e) · JET drug/pacing steps: established post-operative practice — verify with local policy.
+        Ref: ICU Cardiac Information Folder (undated) — cooling to 35 °C · Published JET pathways (dexmedetomidine, slow amiodarone load, AV-sequential pacing +10–20/min) — Harriet Lane 24e has no JET protocol · Verify with local policy.
       </CRef>
     </View>
   );

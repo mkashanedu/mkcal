@@ -4,7 +4,10 @@
  * Shown after a report photo is picked (and after the quality check),
  * before anything is sent to the vision function. The clinician drags on
  * the photo to draw black boxes over the patient name / MR number /
- * report header; dragging inside an existing box moves it. On confirm,
+ * report header; dragging inside an existing box moves it. Sending
+ * requires at least one box OR an explicit attestation that no
+ * identifiers are visible (loop4 W5) — zero boxes can no longer be
+ * tapped through silently. On confirm,
  * the boxes are BURNED INTO a copy of the image on a canvas, downscaled
  * to at most 1600 px on the long edge and re-encoded as JPEG — only that
  * redacted copy ever leaves the device. The original photo is never
@@ -15,6 +18,7 @@ import { Image, Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 
 import { LabLang } from "@/lib/labStore";
+import { burnedRectPixels, redactRectValid } from "@/lib/labScanCore";
 import { lt } from "@/lib/labI18n";
 import { CBox, CCard, palette, useTs } from "@/components/cardiac/CardiacUI";
 
@@ -42,13 +46,41 @@ export function LabRedact({ isDark, lang, dataUrl, onDone, onCancel }: Props) {
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [rects, setRects] = useState<FracRect[]>([]);
+  const [noIdentifiers, setNoIdentifiers] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [boxLimitMsg, setBoxLimitMsg] = useState(false);
+  const [sliverMsg, setSliverMsg] = useState(false);
+  // loop7 W3: busy is mirrored in a ref so touch handlers (which may
+  // fire before a re-render) also refuse modification during export.
+  const busyRef = useRef(false);
+  // Export generation (loop6 W5): Cancel invalidates any in-flight
+  // export, so a late img.onload can never send a cancelled photo.
+  const exportGen = useRef(0);
   const gesture = useRef<
     | { mode: "draw"; startX: number; startY: number }
     | { mode: "move"; idx: number; offX: number; offY: number }
     | null
   >(null);
+
+  // Identity binding (loop8 W1): a new photo NEVER inherits the
+  // previous photo's boxes/attestation, even if this component is
+  // reused — reset everything when the photo identity changes.
+  const [photoIdentity, setPhotoIdentity] = useState(dataUrl);
+  if (photoIdentity !== dataUrl) {
+    setPhotoIdentity(dataUrl);
+    setRects([]);
+    setNoIdentifiers(false);
+    setError(false);
+    setBusy(false);
+    setBoxLimitMsg(false);
+    setSliverMsg(false);
+    setNat(null);
+    setLoadFailed(false);
+    exportGen.current += 1;
+    busyRef.current = false;
+    gesture.current = null;
+  }
 
   // natural pixel size of the picked photo (needed for exact letterboxing)
   useEffect(() => {
@@ -79,6 +111,7 @@ export function LabRedact({ isDark, lang, dataUrl, onDone, onCancel }: Props) {
   };
 
   const onTouchStart = (e: any) => {
+    if (busyRef.current) return; // export in flight — boxes are frozen (W3)
     const pt = toFrac(e.nativeEvent.locationX, e.nativeEvent.locationY);
     if (!pt) return;
     // topmost existing box first → move it
@@ -89,12 +122,17 @@ export function LabRedact({ isDark, lang, dataUrl, onDone, onCancel }: Props) {
         return;
       }
     }
-    if (rects.length >= MAX_BOXES) return;
+    if (rects.length >= MAX_BOXES) {
+      setBoxLimitMsg(true); // m8: the 6th box attempt is never silent
+      return;
+    }
     gesture.current = { mode: "draw", startX: pt.fx, startY: pt.fy };
+    setNoIdentifiers(false); // loop9 m2: drawing voids a prior attestation
     setRects((prev) => [...prev, { x: pt.fx, y: pt.fy, w: 0, h: 0 }]);
   };
 
   const onTouchMove = (e: any) => {
+    if (busyRef.current) return;
     const g = gesture.current;
     if (!g) return;
     const pt = toFrac(e.nativeEvent.locationX, e.nativeEvent.locationY);
@@ -126,23 +164,37 @@ export function LabRedact({ isDark, lang, dataUrl, onDone, onCancel }: Props) {
   const onTouchEnd = () => {
     const g = gesture.current;
     gesture.current = null;
+    if (busyRef.current) return;
     if (g?.mode === "draw") {
-      // discard accidental taps / slivers
+      // loop8 W3: a box must have real width AND height — a
+      // zero-height line burns nothing yet used to enable sending.
+      // A strip across a name line is kept only when it is at least
+      // MIN_REDACT_FRACTION tall (and wide); anything thinner is
+      // discarded with a message.
       setRects((prev) => {
         const last = prev[prev.length - 1];
-        if (last && (last.w < 0.03 || last.h < 0.03)) return prev.slice(0, -1);
+        if (last && !redactRectValid(last)) {
+          setSliverMsg(true);
+          return prev.slice(0, -1);
+        }
         return prev;
       });
     }
   };
 
   const exportRedacted = () => {
+    if (busyRef.current) return; // double-tap never exports twice
     setError(false);
+    busyRef.current = true;
     setBusy(true);
+    gesture.current = null;
+    const gen = ++exportGen.current;
+    const snapshot = rects.map((r) => ({ ...r })); // frozen at tap time (W3)
     try {
       const g: any = globalThis as any;
       const img = new g.Image();
       img.onload = () => {
+        if (gen !== exportGen.current) return; // cancelled meanwhile (W5)
         try {
           const scale = Math.min(1, MAX_EDGE / Math.max(img.width, img.height));
           const w = Math.max(1, Math.round(img.width * scale));
@@ -154,21 +206,44 @@ export function LabRedact({ isDark, lang, dataUrl, onDone, onCancel }: Props) {
           if (!ctx) throw new Error("no 2d context");
           ctx.drawImage(img, 0, 0, w, h);
           ctx.fillStyle = "#000000";
-          rects.forEach((r) => ctx.fillRect(r.x * w, r.y * h, r.w * w, r.h * h));
+          // Burned-area verification (loop8 W3): every box must burn
+          // a real pixel area, and the centre of each burned rect is
+          // read back black before anything is sent.
+          const burned = snapshot.map((r) => burnedRectPixels(r, w, h));
+          if (burned.some((b) => b === null))
+            throw new Error("redaction box too thin to burn");
+          burned.forEach((b) => ctx.fillRect(b!.x, b!.y, b!.w, b!.h));
+          for (const b of burned) {
+            const cx = b!.x + Math.floor(b!.w / 2);
+            const cy = b!.y + Math.floor(b!.h / 2);
+            const px = ctx.getImageData(cx, cy, 1, 1).data;
+            if (px[0] > 16 || px[1] > 16 || px[2] > 16)
+              throw new Error("redaction burn verification failed");
+          }
+          if (gen !== exportGen.current) return;
           onDone(canvas.toDataURL("image/jpeg", 0.85));
         } catch {
+          if (gen !== exportGen.current) return;
+          busyRef.current = false;
           setBusy(false);
           setError(true);
         }
       };
-      img.onerror = () => { setBusy(false); setError(true); };
+      img.onerror = () => {
+        if (gen !== exportGen.current) return;
+        busyRef.current = false;
+        setBusy(false);
+        setError(true);
+      };
       img.src = dataUrl;
     } catch {
+      busyRef.current = false;
       setBusy(false);
       setError(true);
     }
   };
 
+  const validRects = rects.filter(redactRectValid);
   return (
     <CCard isDark={isDark}>
       <CBox isDark={isDark} color="#DC2626" title={lt(lang, "redactTitle")} text={lt(lang, "redactReminder")} />
@@ -221,23 +296,28 @@ export function LabRedact({ isDark, lang, dataUrl, onDone, onCancel }: Props) {
 
       <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
         <TouchableOpacity
-          onPress={() => setRects((prev) => prev.slice(0, -1))}
-          disabled={rects.length === 0}
+          onPress={() => { if (!busyRef.current) { setNoIdentifiers(false); setRects((prev) => prev.slice(0, -1)); } }}
+          disabled={rects.length === 0 || busy}
           activeOpacity={0.8}
-          style={{ flex: 1, backgroundColor: p.chipBg, borderColor: p.border, borderWidth: 1, borderRadius: 12, padding: 12, alignItems: "center", opacity: rects.length === 0 ? 0.5 : 1 }}
+          style={{ flex: 1, backgroundColor: p.chipBg, borderColor: p.border, borderWidth: 1, borderRadius: 12, padding: 12, alignItems: "center", opacity: rects.length === 0 || busy ? 0.5 : 1 }}
         >
           <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "800", color: p.tp }}>{lt(lang, "redactUndo")}</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={() => setRects([])}
-          disabled={rects.length === 0}
+          onPress={() => { if (!busyRef.current) { setNoIdentifiers(false); setRects([]); } }}
+          disabled={rects.length === 0 || busy}
           activeOpacity={0.8}
-          style={{ flex: 1, backgroundColor: p.chipBg, borderColor: p.border, borderWidth: 1, borderRadius: 12, padding: 12, alignItems: "center", opacity: rects.length === 0 ? 0.5 : 1 }}
+          style={{ flex: 1, backgroundColor: p.chipBg, borderColor: p.border, borderWidth: 1, borderRadius: 12, padding: 12, alignItems: "center", opacity: rects.length === 0 || busy ? 0.5 : 1 }}
         >
           <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "800", color: p.tp }}>{lt(lang, "redactClear")}</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={onCancel}
+          onPress={() => {
+            exportGen.current += 1; // invalidate pending export (W5)
+            busyRef.current = false;
+            setBusy(false);
+            onCancel();
+          }}
           activeOpacity={0.8}
           style={{ flex: 1, backgroundColor: p.chipBg, borderColor: p.border, borderWidth: 1, borderRadius: 12, padding: 12, alignItems: "center" }}
         >
@@ -248,20 +328,61 @@ export function LabRedact({ isDark, lang, dataUrl, onDone, onCancel }: Props) {
       {error ? (
         <Text style={{ fontSize: Math.round(12 * ts), color: "#DC2626", marginTop: 10 }}>{lt(lang, "redactError")}</Text>
       ) : null}
+      {boxLimitMsg ? (
+        <Text style={{ fontSize: Math.round(12 * ts), color: "#D97706", marginTop: 10 }}>
+          Maximum {MAX_BOXES} black boxes — move or undo a box to cover another area. Make sure every identifier is covered; the app cannot verify coverage.
+        </Text>
+      ) : null}
+
+      {sliverMsg ? (
+        <Text style={{ fontSize: Math.round(12 * ts), color: "#D97706", marginTop: 10 }}>
+          That box was too thin/small to black anything out and was discarded — drag a box with real height and width over the identifier (a strip across a name line must still cover the text).
+        </Text>
+      ) : null}
+      {busy ? (
+        <Text style={{ fontSize: Math.round(12 * ts), color: p.tm, marginTop: 10 }}>
+          Preparing the blacked-out copy — boxes are frozen until it is ready, so what you see is exactly what is sent.
+        </Text>
+      ) : null}
+
+      {validRects.length === 0 ? (
+        <TouchableOpacity
+          onPress={() => { if (!busyRef.current) setNoIdentifiers((v) => !v); }}
+          disabled={busy}
+          activeOpacity={0.8}
+          style={{
+            flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 12,
+            borderWidth: 1.5, marginTop: 12,
+            backgroundColor: noIdentifiers ? ACCENT + "20" : p.chipBg,
+            borderColor: noIdentifiers ? ACCENT : "#DC2626",
+          }}
+        >
+          <View style={{
+            width: 24, height: 24, borderRadius: 6, alignItems: "center", justifyContent: "center",
+            backgroundColor: noIdentifiers ? ACCENT : "transparent", borderWidth: noIdentifiers ? 0 : 2,
+            borderColor: "#DC2626",
+          }}>
+            {noIdentifiers ? <Feather name="check" size={15} color="#FFF" /> : null}
+          </View>
+          <Text style={{ flex: 1, fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tp, lineHeight: Math.round(17 * ts) }}>
+            No patient identifiers are visible in this photo — I checked the name, MR number and report header. (Otherwise draw a black box over them; sending is blocked until one of these is done.)
+          </Text>
+        </TouchableOpacity>
+      ) : null}
 
       <TouchableOpacity
         onPress={exportRedacted}
-        disabled={!disp || busy}
+        disabled={!disp || busy || (validRects.length === 0 && !noIdentifiers)}
         activeOpacity={0.8}
         style={{
-          backgroundColor: !disp || busy ? p.chipBg : ACCENT,
+          backgroundColor: !disp || busy || (validRects.length === 0 && !noIdentifiers) ? p.chipBg : ACCENT,
           borderRadius: 12, padding: 15, alignItems: "center", marginTop: 12,
           flexDirection: "row", justifyContent: "center", gap: 8,
         }}
       >
-        <Feather name="eye-off" size={17} color={!disp || busy ? p.tm : "#FFF"} />
-        <Text style={{ fontSize: Math.round(14.5 * ts), fontWeight: "800", color: !disp || busy ? p.tm : "#FFF" }}>
-          {lt(lang, "redactSend")} ({rects.length})
+        <Feather name="eye-off" size={17} color={!disp || busy || (validRects.length === 0 && !noIdentifiers) ? p.tm : "#FFF"} />
+        <Text style={{ fontSize: Math.round(14.5 * ts), fontWeight: "800", color: !disp || busy || (validRects.length === 0 && !noIdentifiers) ? p.tm : "#FFF" }}>
+          {lt(lang, "redactSend")} ({validRects.length})
         </Text>
       </TouchableOpacity>
     </CCard>

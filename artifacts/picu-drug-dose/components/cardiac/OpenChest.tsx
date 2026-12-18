@@ -34,7 +34,7 @@ const OPEN_WAYS: string[] = [
 const ARREST_ITEMS: string[] = [
   "Do NOT do external chest compressions — they are usually ineffective and can rupture the heart over the stented area",
   "Call an emergency chest re-open immediately",
-  "Give the first dose of adrenaline",
+  "Adrenaline: NO routine full arrest dose — small titrated doses ONLY on surgeon/senior instruction (adult CSU-ALS 50–100 mcg increments are a full dose for a 5–10 kg child; never apply unscaled)",
   "Remove the silastic membrane with sterile gloves and a stitch cutter",
   "The most senior medical officer on duty (preferably a surgeon) starts INTERNAL compressions with sterile gloves",
   "Know where the chest re-open trolley is and keep it fully stocked",
@@ -63,7 +63,7 @@ const READY_FOR_CLOSURE: string[] = [
   "Oedema resolved and cardiovascularly stable on inotropic support",
   "Closure may be staged (stent removed first, patch plicated smaller) before final closure",
   "1 full unit of blood available in the laboratory for the procedure",
-  "Consent for closure is covered by the original operation consent",
+  "Consent: folder states closure is covered by the original operation consent — VERIFY against local consent policy and document the discussion with parents",
   "Heparin infusion is normally continued for closure — ask the surgeon's advice if the APTT is at the upper limits",
   "Parents informed — closure must happen before ventilation weaning and drain removal",
 ];
@@ -74,7 +74,7 @@ const CLOSURE_CHECKS: string[] = [
   "1 unit of cross-matched blood available in the laboratory",
   "Arterial and CVP monitoring accurate — problems resolved in advance",
   "Transducer re-aligned and zeroed",
-  "Feeds stopped 2 hours before (trophic feeds: aspirate immediately before instead)",
+  "Fasting by feed type (not a flat 2 hours): solids/formula 6 hr, breast milk 4 hr, clear fluids 2 hr before; trophic feeds: aspirate immediately before instead — confirm with anaesthetist",
   "Ask the surgeon whether a heparin infusion should be stopped (usually continued unless APTT is high)",
   "Identify the anaesthetist/intensivist and clarify which drugs to prepare (muscle relaxant, sedation and/or extra opiate)",
   "Dedicated line for the anaesthetist — 200 cm line primed with saline, connected close to the patient, tap with a 20 mL saline syringe at the anaesthetist's end",
@@ -131,7 +131,7 @@ export function OpenChest({ isDark }: { isDark: boolean }) {
       </CCard>
 
       <CRef isDark={isDark}>
-        Ref: ICU Cardiac Information Folder — Specific care of the patient with an open chest; Responsibilities of the bedside nurse in chest closure on PICU
+        Ref: ICU Cardiac Information Folder (undated, unverified) — open-chest care + closure checklist · Arrest adrenaline rule per CSU-ALS/PALS labelling on the Emergency tab
       </CRef>
     </View>
   );

@@ -201,7 +201,7 @@ export function ExamMode({ isDark }: { isDark: boolean }) {
         <View style={{ gap: 5, marginTop: 12 }}>
           {questions.map((qq, i) => (
             <Text key={i} style={{ fontSize: Math.round(12 * ts), color: p.tm, lineHeight: Math.round(16 * ts) }}>
-              {picked[i] === qq.correctIndex ? "✓" : "✗"} {qq.question} — {qq.options[qq.correctIndex]} ({qq.reference})
+              {picked[i] === qq.correctIndex ? "✓" : "✗"} {qq.question} — {qq.options[qq.correctIndex]}. {qq.explanation} ({qq.reference})
             </Text>
           ))}
         </View>

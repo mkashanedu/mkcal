@@ -25,7 +25,7 @@ interface RhythmInfo {
   id: string;
   name: string;
   rate: string;
-  regular: boolean;
+  regularity: "regular" | "irregular" | "varies";
   points: string[];
   action: string;
 }
@@ -36,8 +36,8 @@ const RHYTHMS: RhythmInfo[] = [
   {
     id: "nsr",
     name: "Normal sinus rhythm",
-    rate: "Rate by age (infant ≈ 100–160/min)",
-    regular: true,
+    rate: "Rate by age and state — judge against the child's age norm, not one number",
+    regularity: "regular",
     points: [
       "P wave before every QRS",
       "Constant PR interval, one P : one QRS throughout",
@@ -49,8 +49,8 @@ const RHYTHMS: RhythmInfo[] = [
   {
     id: "sinus-tachy",
     name: "Sinus tachycardia",
-    rate: "≈ 170–220/min",
-    regular: true,
+    rate: "Above age norm, usually below SVT thresholds (>220/min infant, >180/min child suggests SVT)",
+    regularity: "regular",
     points: [
       "P wave before every QRS (at high rates it may merge into the preceding T)",
       "Regular, narrow QRS",
@@ -62,8 +62,8 @@ const RHYTHMS: RhythmInfo[] = [
   {
     id: "sinus-brady",
     name: "Sinus bradycardia",
-    rate: "Below the age norm (e.g. < 60–80/min)",
-    regular: true,
+    rate: "Below the age norm — the same rate can be normal asleep in an older child and ominous in an infant",
+    regularity: "regular",
     points: [
       "P before every QRS, constant PR interval",
       "Regular, narrow QRS — normal morphology, just slow",
@@ -75,7 +75,7 @@ const RHYTHMS: RhythmInfo[] = [
     id: "sinus-arrhythmia",
     name: "Sinus arrhythmia",
     rate: "Varies with breathing",
-    regular: false,
+    regularity: "irregular",
     points: [
       "P before every QRS, constant PR interval",
       "RR interval shortens and lengthens in a repeating pattern (with respiration)",
@@ -87,47 +87,47 @@ const RHYTHMS: RhythmInfo[] = [
   {
     id: "svt",
     name: "SVT (supraventricular tachycardia)",
-    rate: "220–300/min",
-    regular: true,
+    rate: "Typically >220/min in infants, >180/min in children (PALS thresholds)",
+    regularity: "regular",
     points: [
-      "Very fast, regular, narrow-complex tachycardia",
+      "Very fast, regular tachycardia — usually narrow-complex, but aberrancy can widen the QRS, so a wide complex does not exclude SVT",
       "P waves hidden in the QRS/T — no clear P before the beats",
       "Abrupt start and stop",
       "Rate does NOT vary with crying, fever or state (unlike sinus tachycardia)",
     ],
-    action: "If unstable → synchronised cardioversion 0.5–1 J/kg, then 2 J/kg (Emergency tab PALS energies). Escalate immediately.",
+    action: "Stable with a pulse → vagal manoeuvres, then adenosine per the Emergency tab PALS pathway (do not delay if deteriorating). Unstable → synchronised cardioversion 0.5–1 J/kg, then 2 J/kg (max 200 J adult max). Escalate immediately.",
   },
   {
     id: "vt",
     name: "Monomorphic VT",
-    rate: "≈ 150–250/min",
-    regular: true,
+    rate: "≈ 120–250/min (age/context dependent)",
+    regularity: "regular",
     points: [
       "Wide-complex, regular tachycardia",
       "Uniform (monomorphic) QRS shape, beat after beat",
-      "No P waves marching with the QRS",
+      "P waves dissociated from the QRS (AV dissociation), or capture/fusion beats — P waves may still march through independently",
       "Treat as an emergency rhythm until proven otherwise",
     ],
-    action: "Pulseless → defibrillate 2 J/kg, then 4 J/kg + CPR. Unstable with a pulse → synchronised cardioversion 0.5–1 J/kg (Emergency tab).",
+    action: "Pulseless → defibrillate 2 J/kg, then 4 J/kg, then ≥4 J/kg (max 10 J/kg, capped at 200 J adult max) + CPR. Unstable with a pulse → synchronised cardioversion 0.5–1 J/kg, escalating to 2 J/kg if needed (max 200 J). Stable wide-complex tachycardia → urgent expert help and PALS drug pathway (Emergency tab); do not assume SVT with aberrancy.",
   },
   {
     id: "vf",
     name: "Ventricular fibrillation (VF)",
     rate: "No rate — chaotic",
-    regular: false,
+    regularity: "irregular",
     points: [
       "Chaotic baseline — no QRS complexes at all",
       "No pulse: this is a cardiac-arrest rhythm",
       "Waves vary in size (coarse → fine) with no repeating pattern",
       "Never dismiss it as artefact — check the patient first",
     ],
-    action: "Shockable: defibrillate 2 J/kg, then 4 J/kg, then ≥ 4 J/kg (max 10 J/kg) + CPR (Emergency tab PALS energies).",
+    action: "Shockable: defibrillate 2 J/kg, then 4 J/kg, then ≥ 4 J/kg (max 10 J/kg, capped at 200 J adult max) + CPR (Emergency tab PALS energies).",
   },
   {
     id: "asystole",
     name: "Asystole",
     rate: "No ventricular activity",
-    regular: false,
+    regularity: "irregular",
     points: [
       "Near-flat line with only slight baseline wander",
       "No QRS anywhere on the strip",
@@ -140,7 +140,7 @@ const RHYTHMS: RhythmInfo[] = [
     id: "pea",
     name: "PEA (pulseless electrical activity)",
     rate: "Strip can look normal",
-    regular: true,
+    regularity: "regular",
     points: [
       "An organised rhythm on the monitor…",
       "…but NO pulse and no perfusion — the heart is not ejecting",
@@ -153,7 +153,7 @@ const RHYTHMS: RhythmInfo[] = [
     id: "avb1",
     name: "First-degree AV block",
     rate: "Rate usually normal",
-    regular: true,
+    regularity: "regular",
     points: [
       "P before every QRS — no beat is dropped",
       "PR interval prolonged beyond the age norm, and constant",
@@ -165,7 +165,7 @@ const RHYTHMS: RhythmInfo[] = [
     id: "mobitz1",
     name: "Mobitz I (Wenckebach)",
     rate: "Grouped beating",
-    regular: false,
+    regularity: "irregular",
     points: [
       "PR interval lengthens beat by beat…",
       "…then a P wave appears with NO QRS after it — a dropped beat",
@@ -178,7 +178,7 @@ const RHYTHMS: RhythmInfo[] = [
     id: "mobitz2",
     name: "Mobitz II",
     rate: "Sudden dropped beats",
-    regular: false,
+    regularity: "irregular",
     points: [
       "Constant PR interval in the conducted beats",
       "A QRS suddenly drops with NO PR lengthening before it",
@@ -191,10 +191,10 @@ const RHYTHMS: RhythmInfo[] = [
     id: "chb",
     name: "Complete heart block (3rd degree)",
     rate: "Atria fast, ventricles slow (≈ 40/min escape)",
-    regular: true,
+    regularity: "regular",
     points: [
       "P waves march through the strip at their own, faster rate",
-      "QRS complexes escape at a slower, independent rate",
+      "QRS complexes escape at a slower, independent rate — escape may be wide (ventricular, as drawn) or narrow (junctional)",
       "Atria and ventricles are fully dissociated — the PR interval varies constantly",
       "A classic post-op rhythm — and a classic epicardial-pacing indication",
     ],
@@ -203,10 +203,10 @@ const RHYTHMS: RhythmInfo[] = [
   {
     id: "jet",
     name: "JET (junctional ectopic tachycardia)",
-    rate: "≈ 170–250/min",
-    regular: true,
+    rate: "Often 170–250/min post-op (rate alone does not diagnose JET)",
+    regularity: "regular",
     points: [
-      "Narrow-complex tachycardia, regular",
+      "Narrow-complex tachycardia, regular (usually)",
       "AV dissociation: slower independent P waves may be seen marching through",
       "Classic in the first days after congenital cardiac surgery",
       "Loss of AV synchrony drops cardiac output in the post-op heart",
@@ -217,11 +217,11 @@ const RHYTHMS: RhythmInfo[] = [
     id: "pvcs",
     name: "PVCs (premature ventricular contractions)",
     rate: "Sinus rhythm + early wide beats",
-    regular: false,
+    regularity: "irregular",
     points: [
       "A wide, bizarre QRS that arrives EARLY",
       "No P wave before the early beat",
-      "A pause follows it (compensatory) before the next sinus beat",
+      "A pause usually follows it — typically a full compensatory pause, though interpolated/non-compensatory pauses also occur",
       "Occasional single PVCs differ from a run of VT (≥ 3 in a row)",
     ],
     action: "Recognise + escalate; frequent PVCs, couplets or runs need urgent senior review.",
@@ -230,14 +230,14 @@ const RHYTHMS: RhythmInfo[] = [
     id: "torsades",
     name: "Torsades de pointes",
     rate: "≈ 200–250/min",
-    regular: false,
+    regularity: "irregular",
     points: [
       "QRS complexes twist around the baseline — a spindle shape",
       "Amplitude waxes and wanes every few beats, flipping polarity",
       "Fast, wide-complex",
       "Associated with a prolonged QT interval",
     ],
-    action: "Emergency: if pulseless → unsynchronised shock (4 J/kg, from the Emergency tab's defib calculator) + CPR. Magnesium sulfate 25–50 mg/kg IV (max 2 g). Escalate immediately — consultant-led management.",
+    action: "Emergency: if pulseless (or unstable polymorphic VT) → unsynchronised defibrillation 2 J/kg first, then 4 J/kg, then ≥4 J/kg (max 10 J/kg, capped at 200 J adult max) + CPR — the same PALS sequence as VF. Magnesium sulfate 25–50 mg/kg IV (max 2 g), stop QT-prolonging drugs, correct potassium (and other electrolytes), and get expert help immediately. With a pulse and stable: magnesium, stop the QT culprit, correct K⁺/electrolytes and urgent cardiology/consultant management — do not shock a stable perfusing rhythm.",
   },
 ];
 
@@ -246,7 +246,9 @@ export function RhythmLibrary({ isDark }: { isDark: boolean }) {
   const p = palette(isDark);
   const [sel, setSel] = useState("nsr");
   const tick = useSweep(true);
-  const info = RHYTHMS.find((x) => x.id === sel) ?? RHYTHMS[0];
+  const found = RHYTHMS.find((x) => x.id === sel);
+  if (!found) throw new Error(`RhythmLibrary: unknown rhythm id "${sel}"`);
+  const info = found;
   const stripData = useMemo(() => rhythmStrip(info.id), [info.id]);
 
   return (
@@ -274,9 +276,9 @@ export function RhythmLibrary({ isDark }: { isDark: boolean }) {
       <View style={{ backgroundColor: MONITOR_BG, borderRadius: 14, padding: 12, gap: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <Text style={{ color: "#F8FAFC", fontSize: Math.round(15 * ts), fontWeight: "900", flex: 1 }}>{info.name}</Text>
-          <View style={{ backgroundColor: info.regular ? "#14532D" : "#713F12", borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 }}>
-            <Text style={{ color: info.regular ? "#BBF7D0" : "#FDE68A", fontSize: 10.5, fontWeight: "900" }}>
-              {info.regular ? "REGULAR" : "IRREGULAR"}
+          <View style={{ backgroundColor: info.regularity === "regular" ? "#14532D" : "#713F12", borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 }}>
+            <Text style={{ color: info.regularity === "regular" ? "#BBF7D0" : "#FDE68A", fontSize: 10.5, fontWeight: "900" }}>
+              {info.regularity === "regular" ? "REGULAR" : info.regularity === "irregular" ? "IRREGULAR" : "REGULARITY VARIES"}
             </Text>
           </View>
         </View>

@@ -50,7 +50,7 @@ export function QuizTool({ isDark }: { isDark: boolean }) {
   if (finished) {
     return (
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark} color={ACCENT}>Round khatam</CTitle>
+        <CTitle isDark={isDark} color={ACCENT}>Round complete</CTitle>
         <Text style={{ fontSize: Math.round(20 * ts), fontWeight: "800", color: p.tp, marginVertical: 6 }}>
           Score: {score} / {questions.length}
         </Text>

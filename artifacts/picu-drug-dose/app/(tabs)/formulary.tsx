@@ -19,6 +19,7 @@ import { useDrawer } from "@/context/DrawerContext";
 import { useWeight, MIN_WEIGHT_KG, MAX_WEIGHT_KG } from "@/context/WeightContext";
 import { FORMULARY_CATEGORIES, FORMULARY_DRUGS, FormularyCategory } from "@/data/allFormularyDrugs";
 import { ProfessionalFooter } from "@/components/ProfessionalFooter";
+import { strictNumber } from "@/lib/plausibility";
 
 export default function FormularyScreen() {
   const insets = useSafeAreaInsets();
@@ -26,15 +27,13 @@ export default function FormularyScreen() {
   const { textScale } = usePreferences();
   const { openDrawer } = useDrawer();
   const {
-    weight, setWeight, weightInput, setWeightInput, weightUnit, setWeightUnit,
-    age, setAge, ageInput, setAgeInput, ageUnit, setAgeUnit,
+    weight, weightInput, setWeightInput, weightUnit, setWeightUnit, weightConfirmed,
+    age, ageInput, setAgeInput, ageUnit, setAgeUnit, ageConfirmed,
   } = useWeight();
   const colors = Colors.light;
   const topPadding = insets.top;
 
   const [profileOpen, setProfileOpen] = useState(false);
-  const [weightInputError, setWeightInputError] = useState("");
-  const [weightRangeWarning, setWeightRangeWarning] = useState(false);
 
   const bg = isDark ? "#06231D" : "#F0F9FF";
   const cardBg = isDark ? "#0B352B" : "#FFFFFF";
@@ -49,60 +48,24 @@ export default function FormularyScreen() {
     (typeof FORMULARY_CATEGORIES)[FormularyCategory]
   ][];
 
-  // Weight display helpers
-  const displayWeight =
-    weight > 0
-      ? weightUnit === "lbs"
-        ? `${(weight * 2.20462).toFixed(1)} lbs`
-        : `${weight} kg`
-      : "Invalid weight";
+  // Header is truthful (W2): confirmed values only, age shown from
+  // canonical years in the selected unit — never raw text relabelled.
+  const displayWeight = weightConfirmed
+    ? weightUnit === "lbs" ? `${(weight * 2.20462).toFixed(1)} lbs` : `${weight} kg`
+    : weightInput.trim() ? "Invalid weight" : "Weight not set";
   const visibleWeightInputError =
-    weightInputError || (weight <= 0 && weightInput.trim() ? "Enter a valid positive weight." : "");
-  const displayAge =
-    ageUnit === "months" ? `${age} mo` : `${age} yr`;
+    weightInput.trim() && !weightConfirmed && !(strictNumber(weightInput) > 0)
+      ? "Enter a valid positive weight." : "";
+  const weightRangeWarning = weightInput.trim() !== "" && !weightConfirmed && strictNumber(weightInput) > 0;
+  const displayAge = ageConfirmed
+    ? ageUnit === "months" ? `${+(age * 12).toFixed(1)} mo` : `${age} yr` // m1: 0.48 mo never rounds to "0 mo"
+    : "Age not set";
+  const ageEnteredImplausible = ageInput.trim() !== "" && !ageConfirmed;
 
-  function commitWeight(text: string) {
-    const num = Number(text);
-    if (text.trim() === "" || !Number.isFinite(num) || num <= 0) {
-      setWeight(0);
-      setWeightInputError(`Enter a valid positive weight in ${weightUnit}.`);
-      setWeightRangeWarning(false);
-      return;
-    }
-    const kg = weightUnit === "lbs" ? num / 2.20462 : num;
-    if (!Number.isFinite(kg) || kg <= 0) {
-      setWeight(0);
-      setWeightInputError(`Enter a valid positive weight in ${weightUnit}.`);
-      setWeightRangeWarning(false);
-      return;
-    }
-    setWeight(kg);
-    setWeightInputError("");
-    setWeightRangeWarning(kg < MIN_WEIGHT_KG || kg > MAX_WEIGHT_KG);
-  }
-
-  function commitAge(text: string) {
-    const num = parseFloat(text);
-    if (isNaN(num) || num < 0) return;
-    setAge(num);
-  }
-
-  function handleWeightUnitToggle(unit: "kg" | "lbs") {
-    if (unit === weightUnit) return;
-    if (unit === "lbs") {
-      const lbs = (weight * 2.20462).toFixed(1);
-      setWeightInput(lbs);
-    } else {
-      setWeightInput(weight.toString());
-    }
-    setWeightUnit(unit);
-  }
-
-  function handleAgeUnitToggle(unit: "years" | "months") {
-    if (unit === ageUnit) return;
-    setAgeUnit(unit);
-    setAgeInput(age.toString());
-  }
+  // Typing/toggles go through the central atomic setters only:
+  // months convert to years, lbs to kg, implausible unconfirms.
+  const handleWeightUnitToggle = (unit: "kg" | "lbs") => setWeightUnit(unit);
+  const handleAgeUnitToggle = (unit: "years" | "months") => setAgeUnit(unit);
 
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
@@ -183,9 +146,7 @@ export default function FormularyScreen() {
                   <TextInput
                     style={[styles.profileInput, { backgroundColor: inputBg, borderColor: visibleWeightInputError ? "#DC2626" : accent + "40", color: textPrimary, fontFamily: "Inter_400Regular" }]}
                     value={weightInput}
-                    onChangeText={(t) => { setWeightInput(t); commitWeight(t); }}
-                    onBlur={() => commitWeight(weightInput)}
-                    onSubmitEditing={() => commitWeight(weightInput)}
+                    onChangeText={setWeightInput}
                     keyboardType="decimal-pad"
                     returnKeyType="done"
                     placeholder={weightUnit === "lbs" ? "e.g. 44" : "e.g. 20"}
@@ -212,12 +173,12 @@ export default function FormularyScreen() {
                   </Text>
                 ) : weightRangeWarning ? (
                   <Text style={styles.weightInputWarning}>
-                    Weight is outside the usual {MIN_WEIGHT_KG}–{MAX_WEIGHT_KG} kg range. Verify it; calculations use the entered value.
+                    Weight is outside the usual {MIN_WEIGHT_KG}–{MAX_WEIGHT_KG} kg range. Verify it — calculations do NOT use the entered value until it is plausible.
                   </Text>
                 ) : null}
                 {weightUnit === "lbs" && (
                   <Text style={[styles.convertHint, { color: accent, fontFamily: "Inter_400Regular" }]}>
-                    = {weight} kg (stored internally)
+                    = {weightConfirmed ? `${weight} kg (stored internally)` : "not a plausible weight — not used"}
                   </Text>
                 )}
               </View>
@@ -231,9 +192,7 @@ export default function FormularyScreen() {
                   <TextInput
                     style={[styles.profileInput, { backgroundColor: inputBg, borderColor: accent + "40", color: textPrimary, fontFamily: "Inter_400Regular" }]}
                     value={ageInput}
-                    onChangeText={(t) => { setAgeInput(t); }}
-                    onBlur={() => commitAge(ageInput)}
-                    onSubmitEditing={() => commitAge(ageInput)}
+                    onChangeText={setAgeInput}
                     keyboardType="decimal-pad"
                     returnKeyType="done"
                     placeholder="e.g. 5"
@@ -256,6 +215,11 @@ export default function FormularyScreen() {
                 </View>
               </View>
 
+              {ageEnteredImplausible && (
+                <Text style={styles.weightInputWarning} accessibilityRole="alert">
+                  Age "{ageInput}" {ageUnit} is outside 0–18 years — not used. Re-check years vs months.
+                </Text>
+              )}
               <View style={[styles.profileNote, { backgroundColor: accent + "0D", borderColor: accent + "30" }]}>
                 <Feather name="info" size={12} color={accent} style={{ marginRight: 6 }} />
                 <Text style={[styles.profileNoteText, { color: accent, fontFamily: "Inter_400Regular" }]}>

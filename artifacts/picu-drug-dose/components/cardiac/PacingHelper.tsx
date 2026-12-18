@@ -57,7 +57,7 @@ const THRESHOLD_CHECKS: string[] = [
 const ARRHYTHMIA_CHECKS: string[] = [
   "Run off a baseline rhythm strip on return — ALWAYS; print it and stick it in the medical chart as the baseline to evaluate any changes against",
   "Beware switches (arterial switch) and children with potential coronary ischaemia",
-  "Check electrolytes — K, Mg, Ca — and ensure they are within the target range",
+  "Check electrolytes to TARGETS: K ≥4.0 mmol/L, Mg ≥1.0 mmol/L, ionised Ca normal (JET/arrhythmia targets)",
   "If the child is paced, note the type (atrial or AV sequential), the mode and which pacing box is in use",
 ];
 
@@ -107,7 +107,7 @@ export function PacingHelper({ isDark }: { isDark: boolean }) {
       </CCard>
 
       <CRef isDark={isDark}>
-        Ref: ICU Cardiac Information Folder — PICU Pacing Record; General post-op guidelines (Arrhythmias and pacing); S.T.I.C.H. handover
+        Ref: ICU Cardiac Information Folder (undated — record fields folder-derived) — PICU Pacing Record; Arrhythmias and pacing; S.T.I.C.H. handover
       </CRef>
     </View>
   );

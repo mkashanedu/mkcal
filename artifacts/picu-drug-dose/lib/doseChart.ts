@@ -43,7 +43,11 @@ export const COMMON_INFUSION_IDS = [
   "morphine-infusion",
 ];
 
+/** Chart cap: first 16 emergency-category drugs in dataset order.
+ *  This truncation is DISCLOSED on the sheet (see buildDoseChartText). */
 const MAX_EMERGENCY_DRUGS = 16;
+export const DOSE_CHART_TRUNCATION_NOTE =
+  "Emergency section: first 16 emergency drugs in dataset order (not every emergency drug) · Infusions: 10 common infusions at their first standard concentration, starting dose only.";
 
 export function buildDoseChart(
   drugs: Drug[],
@@ -56,10 +60,23 @@ export function buildDoseChart(
     const parts: string[] = [];
     for (const dose of drug.doses) {
       const calc = calculateDose(dose, weightKg, ageMonths);
-      let line = `${dose.route}: ${calc.dose}`;
+      // Indication label FIRST — route alone cannot distinguish naloxone
+      // reversal vs titration, epi arrest vs anaphylaxis, amiodarone
+      // bolus vs infusion, or neonatal vs child dextrose.
+      const label = dose.label ? `${dose.label} · ` : "";
+      let doseText = calc.dose;
+      if (drug.id === "atropine" && /bradycardia/i.test(dose.label ?? "")) {
+        doseText = `${+Math.min(Math.max(0.02 * weightKg, 0.1), 0.5).toFixed(2)} mg (min 0.1 · max 0.5)`;
+      }
+      if (drug.id === "amiodarone" && /pulseless/i.test(dose.label ?? "")) {
+        doseText = `${Math.min(Math.round(5 * weightKg), 300)} mg 1st (max 300) · then ${Math.min(Math.round(5 * weightKg), 150)} mg (max 150)`;
+      }
+      let line = `${label}${dose.route}: ${doseText}`;
       if (calc.range && calc.range !== "(fixed dose)") line += ` ${calc.range}`;
       if (dose.frequency) line += ` · ${dose.frequency}`;
-      if (dose.maxDose) line += ` · max ${dose.maxDose}`;
+      // Amiodarone pulseless line already states 1st/subsequent caps —
+      // appending the dataset maxDose again was noisy duplication.
+      if (dose.maxDose && !(drug.id === "amiodarone" && /pulseless/i.test(dose.label ?? ""))) line += ` · max ${dose.maxDose}`;
       parts.push(line);
     }
     if (parts.length) {
@@ -78,7 +95,7 @@ export function buildDoseChart(
     infusions.push({
       name: drug.name,
       detail: `${dose} ${drug.primaryUnit} → ${formatRate(rate)}`,
-      sub: `${drug.standardConcentrations[0].label} · 50 mL syringe`,
+      sub: `${drug.standardConcentrations[0].label} · 50 mL syringe${recipe.rescaled ? ` · RESCALED from labelled ${recipe.sourceVolumeML} mL preparation — concentration unchanged, total amount differs; label by concentration` : ""}`,
     });
   }
 
@@ -103,8 +120,9 @@ export function buildDoseChartText(chart: DoseChart, patientLabel?: string): str
   }
   lines.push(
     "",
+    DOSE_CHART_TRUNCATION_NOTE,
     "Verify against the prescription before administration.",
-    "Reference: Harriet Lane 24e · PeadsCal by M. Kashan, RN",
+    "Reference: Harriet Lane 24e · PALS 2025 · PeadsCal by M. Kashan, RN",
   );
   return lines.join("\n");
 }

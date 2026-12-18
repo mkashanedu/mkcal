@@ -9,6 +9,10 @@ export const LASA_PAIRS: { a: string; aName: string; b: string; bName: string }[
   { a: "amiodarone", aName: "Amiodarone", b: "fx-amlodipine", bName: "Amlodipine" },
   { a: "fx-hydralazine-hydrochloride", aName: "Hydralazine", b: "fx-hydroxyzine", bName: "Hydroxyzine" },
   { a: "prednisolone", aName: "Prednisolone", b: "methylprednisolone", bName: "Methylprednisolone" },
+  { a: "prednisone", aName: "Prednisone", b: "prednisolone", bName: "Prednisolone" },
+  { a: "fx-cefazolin", aName: "Cefazolin", b: "fx-cefotaxime", bName: "Cefotaxime" },
+  { a: "morphine", aName: "Morphine", b: "fx-hydromorphone-hcl", bName: "Hydromorphone" },
+  { a: "fx-valganciclovir", aName: "Valganciclovir (oral only)", b: "fx-ganciclovir", bName: "Ganciclovir (IV)" },
 ];
 
 export function lasaPartner(drugId: string): { id: string; name: string } | null {

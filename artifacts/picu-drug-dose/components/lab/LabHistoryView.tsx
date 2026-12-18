@@ -5,24 +5,31 @@
  * are recomputed live against the current ranges — including custom lab
  * ranges — so an entry always displays the way it would flag today.
  */
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 
-import { AGE_BANDS, LAB_PANELS, getRange } from "@/constants/labRanges";
+import { AGE_BANDS, LAB_PANELS, formatLabRange, getRange, isSubAgeComposite } from "@/constants/labRanges";
 import { CCard, CChip, CRef, CTitle, palette, useTs } from "@/components/cardiac/CardiacUI";
-import { FLAG_LABEL, Flag, flagValue } from "@/lib/labInterpret";
+import { Flag, flagCensoredValue, flagLabel, flagValue, qualitativeAlert, qualitativeAttention } from "@/lib/labInterpret";
 import { lt } from "@/lib/labI18n";
 import { CustomRanges, LabHistoryEntry, getCustomRange } from "@/lib/labStore";
+import { effectiveRange } from "@/lib/labParse";
 import { LabCompareView } from "@/components/lab/LabCompareView";
 
 const ACCENT = "#0D9488";
-const FLAG_COLORS: Record<Flag, string> = {
-  "critical-low": "#DC2626", "critical-high": "#DC2626", low: "#2563EB",
-  high: "#D97706", normal: "#16A34A", none: "#64748B",
-};
+// loop28: null-prototype — a junk flag never resolves via Object.prototype.
+const FLAG_COLORS: Record<Flag, string> = Object.assign(Object.create(null), {
+  "critical-low": "#DC2626", "critical-high": "#DC2626", "category-high": "#EA580C", low: "#2563EB",
+  borderline: "#D97706", high: "#D97706", normal: "#16A34A", censored: "#7C3AED", none: "#64748B",
+});
 
-export function LabHistoryView({ isDark, lang, history, customs, onDelete, onClear, onBack }: {
+export interface HistoryDraft {
+  query: string; dateFilter: "all" | "today" | "week";
+  compareMode: boolean; selected: string[]; viewing: boolean;
+}
+
+export function LabHistoryView({ isDark, lang, history, customs, onDelete, onClear, onBack, draft, onDraftChange }: {
   isDark: boolean;
   lang: import("@/lib/labStore").LabLang;
   history: LabHistoryEntry[];
@@ -30,15 +37,40 @@ export function LabHistoryView({ isDark, lang, history, customs, onDelete, onCle
   onDelete: (id: string) => void;
   onClear: () => void;
   onBack: () => void;
+  draft?: HistoryDraft | null;
+  onDraftChange?: (d: HistoryDraft) => void;
 }) {
   const ts = useTs();
   const p = palette(isDark);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [query, setQuery] = useState("");
-  const [dateFilter, setDateFilter] = useState<"all" | "today" | "week">("all");
-  const [compareMode, setCompareMode] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [viewing, setViewing] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const deleteBusyRef = useRef(false);
+  const [query, setQuery] = useState(draft?.query ?? "");
+  const [dateFilter, setDateFilter] = useState<"all" | "today" | "week">(draft?.dateFilter ?? "all");
+  const [compareMode, setCompareMode] = useState(draft?.compareMode ?? false);
+  const [selected, setSelected] = useState<string[]>(draft?.selected ?? []);
+  const [viewing, setViewing] = useState(draft?.viewing ?? false);
+  useEffect(() => {
+    onDraftChange?.({ query, dateFilter, compareMode, selected, viewing });
+  }, [query, dateFilter, compareMode, selected, viewing, onDraftChange]);
+  // loop9 m3: delete/clear confirm expires; compare selection and
+  // viewing draft never point at deleted entries.
+  useEffect(() => {
+    if (!confirmClear && !confirmDeleteId) return;
+    const t = setTimeout(() => { setConfirmClear(false); setConfirmDeleteId(null); }, 10_000);
+    return () => clearTimeout(t);
+  }, [confirmClear, confirmDeleteId]);
+  useEffect(() => {
+    const ids = new Set(history.map((e) => e.id));
+    setSelected((prev) => {
+      const next = prev.filter((id) => ids.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+    if (confirmDeleteId && !ids.has(confirmDeleteId)) setConfirmDeleteId(null);
+  }, [history, confirmDeleteId]);
+  useEffect(() => {
+    if (viewing && selected.length !== 2) setViewing(false);
+  }, [viewing, selected]);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => {
@@ -91,7 +123,9 @@ export function LabHistoryView({ isDark, lang, history, customs, onDelete, onCle
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={ACCENT}>{lt(lang, "historyTitle")} · {history.length} {lt(lang, "entriesWord")}</CTitle>
         <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, lineHeight: Math.round(18 * ts) }}>
-          {lt(lang, "historyEmpty")}
+          {history.length === 0
+            ? lt(lang, "historyEmpty")
+            : "Confirmed results are stored on this device only."}
         </Text>
         <View
           style={{
@@ -192,33 +226,60 @@ export function LabHistoryView({ isDark, lang, history, customs, onDelete, onCle
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: Math.round(14 * ts), fontWeight: "800", color: p.tp }}>{panel.title}</Text>
                 <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm }}>
-                  {new Date(e.ts).toLocaleString()} · {bandLabel}{e.patientLabel ? ` · ${e.patientLabel}` : ""}
+                  {new Date(e.ts).toLocaleString()} · {bandLabel}{e.sex && e.sex !== "unspecified" ? ` · ${e.sex}` : ""}{e.patientLabel ? ` · ${e.patientLabel}` : ""}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => onDelete(e.id)} style={{ padding: 6 }}>
-                <Feather name="trash-2" size={16} color="#DC2626" />
-              </TouchableOpacity>
+              {confirmDeleteId === e.id ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    if (deleteBusyRef.current) return;
+                    deleteBusyRef.current = true;
+                    setConfirmDeleteId(null);
+                    onDelete(e.id);
+                    setTimeout(() => { deleteBusyRef.current = false; }, 600);
+                  }}
+                  activeOpacity={0.8}
+                  style={{ backgroundColor: "#DC2626", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 6 }}
+                >
+                  <Text style={{ fontSize: Math.round(11 * ts), fontWeight: "800", color: "#FFF" }}>Delete?</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity onPress={() => setConfirmDeleteId(e.id)} style={{ padding: 6 }}>
+                  <Feather name="trash-2" size={16} color="#DC2626" />
+                </TouchableOpacity>
+              )}
             </View>
             <View style={{ gap: 4, marginTop: 8 }}>
               {panel.analytes.map((a) => {
                 const v = e.values[a.id];
                 if (v === undefined || a.kind === "note") return null;
                 if (typeof v !== "number") {
+                  const alert = qualitativeAlert(a.id, v);
+                  const attention = !alert && qualitativeAttention(a.id, v);
                   return (
                     <View key={a.id} style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
                       <Text style={{ flex: 1, fontSize: Math.round(12.5 * ts), color: p.tm }}>{a.name}</Text>
-                      <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tp }}>{v}</Text>
+                      <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: alert ? "#DC2626" : attention ? "#D97706" : p.tp }}>
+                        {v}{alert ? "  ⚠ ALERT" : attention ? "  ⚠ ATTENTION" : ""}
+                      </Text>
                     </View>
                   );
                 }
-                const custom = getCustomRange(customs, panel.id, a.id, e.band);
-                const f = flagValue(a, e.band, v, custom ?? getRange(a, e.band));
+                const custom = getCustomRange(customs, panel.id, a.id, e.band, e.sex ?? "unspecified");
+                const range = effectiveRange(custom, getRange(a, e.band, e.sex ?? "unspecified"), a.flagMode);
+                const censor = e.censored?.[a.id];
+                const f = censor
+                  ? flagCensoredValue(a, e.band, v, censor, range)
+                  : flagValue(a, e.band, v, range);
                 return (
                   <View key={a.id} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                    <Text style={{ flex: 1, fontSize: Math.round(12.5 * ts), color: p.tm }}>{a.name}</Text>
-                    <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tp }}>{v} {a.unit}</Text>
+                    <Text style={{ flex: 1, fontSize: Math.round(12.5 * ts), color: p.tm }}>
+                      {a.name}{a.unverified ? " · UNVERIFIED" : ""} · {range ? `${custom ? "Custom lab range" : "Ref"} ${formatLabRange(a, range)}` : formatLabRange(a, range)}
+                      {!custom && isSubAgeComposite(a, e.band, panel.id) ? " · ⚠ sub-age composite" : ""}
+                    </Text>
+                    <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tp }}>{censor ?? ""}{v} {a.unit}</Text>
                     {f !== "normal" && f !== "none" ? (
-                      <Text style={{ fontSize: Math.round(10.5 * ts), fontWeight: "800", color: FLAG_COLORS[f] }}>{FLAG_LABEL[f]}</Text>
+                      <Text style={{ fontSize: Math.round(10.5 * ts), fontWeight: "800", color: FLAG_COLORS[f] }}>{flagLabel(f)}</Text>
                     ) : null}
                   </View>
                 );
@@ -230,7 +291,7 @@ export function LabHistoryView({ isDark, lang, history, customs, onDelete, onCle
 
       {history.length > 0 ? (
         <TouchableOpacity
-          onPress={() => (confirmClear ? onClear() : setConfirmClear(true))}
+          onPress={() => { if (confirmClear) { setConfirmClear(false); setSelected([]); setViewing(false); onClear(); } else setConfirmClear(true); }}
           activeOpacity={0.8}
           style={{ borderColor: "#DC2626", borderWidth: 1.5, borderRadius: 12, padding: 13, alignItems: "center" }}
         >

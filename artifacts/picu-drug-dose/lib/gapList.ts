@@ -7,7 +7,7 @@
  * only. The list is the work queue for the verify-and-add pipeline:
  * topics get checked against Harriet Lane 24e / Nelson and added to
  * the app data in later batches, so the same question is answered
- * from verified data next time.
+ * from app data next time.
  *
  * Nothing leaves the device; the list is viewable and clearable from
  * the Assistant screen.

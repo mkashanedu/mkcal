@@ -173,7 +173,7 @@ export function PcicuHub({ isDark }: { isDark: boolean }) {
         <PcicuTileCard key={tile.key} isDark={isDark} tile={tile} />
       ))}
       <CRef isDark={isDark}>
-        References: ICU Cardiac Information Folder · Harriet Lane 24e · Nelson 22e · AHA PALS 2025
+        References: ICU Cardiac Information Folder (undated — labelled per card) · Harriet Lane 24e · AHA PALS 2025
       </CRef>
     </View>
   );

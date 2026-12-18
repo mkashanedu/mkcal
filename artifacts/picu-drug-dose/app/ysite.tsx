@@ -1,8 +1,10 @@
 /**
  * Y-Site Compatibility Checker (P12) — pick 2–3 IV drugs and see, pair by
- * pair, whether they may share one line/Y-connector. Only verified pairs
- * from Trissel's-based sources are marked; everything else honestly
- * reports "no verified data".
+ * pair, whether they may share one line/Y-connector. UNVERIFIED DATASET
+ * (audit C-12): pairs are transcribed from Trissel's-based monograph
+ * sources but were not re-verified pair-by-pair; the UI must say so
+ * prominently, especially for COMPATIBLE verdicts. Unlisted pairs report
+ * "no verified data" — the checker never guesses.
  */
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -69,7 +71,7 @@ export default function YSiteScreen() {
             Y-Site Compatibility
           </Text>
           <Text style={{ color: muted, fontFamily: "Inter_400Regular", fontSize: 12 }}>
-            {YSITE_PAIR_COUNT} verified pairs · tap 2–3 drugs
+            {YSITE_PAIR_COUNT} listed pairs — UNVERIFIED dataset · tap 2–3 drugs
           </Text>
         </View>
         {selected.length > 0 && (
@@ -80,6 +82,13 @@ export default function YSiteScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}>
+        {/* Prominent unverified-dataset warning (audit C-12) */}
+        <View style={[styles.drugNote, { backgroundColor: isDark ? "#2A1A07" : "#FEF3C7", borderColor: "#D97706", marginTop: 0, marginBottom: 14 }]}>
+          <Feather name="alert-triangle" size={16} color="#D97706" />
+          <Text style={{ color: isDark ? "#FCD34D" : "#92400E", fontFamily: "Inter_600SemiBold", fontSize: 12.5, flex: 1, lineHeight: 17 }}>
+            UNVERIFIED DATASET — these pairs have not been re-verified pair-by-pair against Trissel&apos;s/CHEO/ANMF. Confirm every verdict, especially COMPATIBLE, with pharmacy / a current compatibility reference before co-infusing. Concentration, diluent and contact time can change compatibility.
+          </Text>
+        </View>
         {/* Drug picker */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {YSITE_DRUGS.map((d) => {
@@ -126,11 +135,11 @@ export default function YSiteScreen() {
             const color = v.status === "C" ? "#16A34A" : v.status === "I" ? "#DC2626" : "#D97706";
             const label =
               v.status === "C"
-                ? "COMPATIBLE — may share a Y-site"
+                ? "COMPATIBLE (unverified) — confirm before sharing a Y-site"
                 : v.status === "I"
                   ? "INCOMPATIBLE — do NOT run together"
                   : v.status === "COND"
-                    ? "CONDITIONAL — depends on concentration"
+                    ? "CONDITIONAL (unverified) — depends on concentration; confirm first"
                     : "NO VERIFIED DATA";
             return (
               <View key={`${a}|${b}`} style={[styles.verdict, { backgroundColor: card, borderLeftColor: color }]}>

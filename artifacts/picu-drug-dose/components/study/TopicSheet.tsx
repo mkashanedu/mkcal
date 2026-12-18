@@ -1,6 +1,7 @@
 /**
- * One-page study sheet view (expansion batch) — shows the topic's
+ * Study sheet view (expansion batch) — shows the topic's
  * diagram + key points on one clean screen with Print / Share.
+ * Printed sheets may paginate beyond one page for long topics.
  * Print uses the Lab Scan approach (lib/labPrint printLabSheet);
  * inside the WebView wrapper, where print windows are blocked, it
  * falls back to the system share sheet with the text version.

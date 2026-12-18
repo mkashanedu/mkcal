@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { CBody, CBox, CBullets, CCard, CRef, CRow, CScreenHead, CTitle, palette, useTs } from "@/components/cardiac/CardiacUI";
-import { LESIONS, SPO2_TARGETS } from "@/constants/lesionPathways";
+import { LESIONS, LESION_PATHWAY_SOURCE_NOTE, SPO2_TARGETS } from "@/constants/lesionPathways";
 import type { LesionPathway } from "@/constants/lesionPathways";
 
 /**
@@ -108,6 +108,7 @@ export function LesionPathways({ isDark, initialKey }: { isDark: boolean; initia
       <CScreenHead isDark={isDark} color="#0D9488" kicker="LESION PATHWAYS">
         Post-op care by operation — ICU Cardiac Information Folder. Choose the operation first.
       </CScreenHead>
+      <CBox isDark={isDark} color="#D97706" title="Source & fluid warning" text={LESION_PATHWAY_SOURCE_NOTE} />
 
       <CCard isDark={isDark}>
         <CTitle isDark={isDark}>Quick SpO2 targets</CTitle>
