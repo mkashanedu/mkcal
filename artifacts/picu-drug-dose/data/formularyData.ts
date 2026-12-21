@@ -116,7 +116,7 @@ export const FORMULARY_CATEGORIES: Record<
     label: "Topical, Eye, Ear & Nasal",
     icon: "eye",
     color: "#0369A1",
-    description: "Skin, ophthalmic, otic and intranasal preparations — route on each entry is authoritative",
+    description: "Skin (including transdermal patch), ophthalmic, otic and intranasal preparations — route on each entry is authoritative",
   },
 };
 
@@ -214,8 +214,8 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "max": 50,
   "unit": "mg/kg/day",
   "perKg": true,
-  "route": "Oral, divided BID",
-  "frequency": "Every 12 hours",
+  "route": "Oral, divided Q8-12 hr",
+  "frequency": "Every 8-12 hours",
   "maxDose": "3000 mg/day",
   "maxSingleDose_num": 875,
   "notes": "High-dose (80–90 mg/kg/day) for penicillin non-susceptible S. pneumoniae otitis media. Strep pharyngitis: 50 mg/kg/day once daily × 10 days, max 1 g/day HL child 3 mo and over standard 25-50 mg/kg/day; neonate-3 mo standard is 20-30 mg/kg/day divided Q12 hr (not this row); max 2-3 g/day (p.860).",
@@ -345,19 +345,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Constipation (short-term relief)", "Bowel preparation before procedures/surgery"],
     contraindications: ["Age < 3 years", "Intestinal obstruction or ileus", "Acute abdominal conditions", "Inflammatory bowel disease (acute phase)", "Dehydration or electrolyte imbalance"],
     dosing: [
-      {
- "value": 0.3,
- "unit": "mg/kg/dose",
- "perKg": true,
- "route": "Oral",
- "frequency": "Once daily at bedtime",
- "maxDose": "10 mg/dose",
- "adultMaxDose_num": 10,
- "notes": "Harriet Lane 24e p.887 gives fixed age-banded doses (3-10 yr 5 mg once daily; over 10 yr 5-10 mg once daily), not 0.3 mg/kg. This row is not calculable; select the age band.",
- "label": "UNVERIFIED per-kg figure — HL dose is age-banded fixed dose (see notes); do not calculate by weight",
- "calculable": false,
- "doseBasis": "non-calculable"
-},
+      {"unit": "mg/dose", "perKg": false, "route": "Oral", "frequency": "Once daily", "label": "Child 3 yr and over — HL age-banded fixed dose, not calculated by weight (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e p.887: child 3-10 yr 5 mg PO once daily; over 10 yr and adolescent 5-10 mg PO once daily. Fixed age-banded dose — there is no HL mg/kg figure, so nothing is calculated from weight here."},
     ],
     formulations: ["5 mg enteric-coated tablet"],
     metabolism: "Converted by intestinal bacteria and mucosal esterases to active metabolite (BHPM) which stimulates colonic peristalsis",
@@ -557,7 +545,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "route": "Oral, divided BID",
   "frequency": "Every 12 hours × 7–14 days",
   "maxDose": "1000 mg/day",
-  "notes": "HL Helicobacter pylori: 20 mg/kg/day PO divided Q12 hr x 7-14 days, max 1 g/day, with amoxicillin and proton pump inhibitor with/without metronidazole (p.933).",
+  "notes": "HL Helicobacter pylori: 20 mg/kg/day PO divided Q12 hr x 7-14 days, max 1 g/day, as combination therapy (amoxicillin + a PPI, metronidazole in some regimens) (p.933).",
   "label": "DAILY TOTAL — infant/child 1 mo and over, H. pylori eradication divided Q12 hr (HL 20 mg/kg/day, max 1 g/day; NOT a single dose)",
   "minAgeMonths": 1,
   "maxDailyDose_num": 1000
@@ -788,17 +776,16 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     contraindications: ["Known hypersensitivity", "QT prolongation or concurrent QT-prolonging medications", "Prolactin-secreting pituitary tumour", "GI bleeding, mechanical obstruction or perforation", "Not licensed in several countries — use with caution and where licensed"],
     dosing: [
  {
-  "min": 0.1,
-  "max": 0.25,
-  "unit": "mg/kg/dose",
-  "perKg": true,
-  "route": "Oral",
-  "frequency": "Three times daily before meals",
-  "maxDose": "10 mg/dose",
-  "adultMaxDose_num": 10, "maxSingleDose_num": 10, "maxDailyDosePerKg_num": 0.75, "doseBasis": "per-dose",
-  "notes": "0.1-0.25 mg/kg/dose PO TID before meals, max 10 mg/dose and 0.75 mg/kg/day (unit dose sheet / BNF for Children; no Harriet Lane monograph). Shortest effective course; QT/cardiac risk. Not for neonates/infants.",
-  "label": "PER DOSE — child (non-HL source, see reference; age restriction in notes) (age: at least 1 yr)",
-  "minAgeMonths": 12
+  "value": 10,
+  "unit": "mg/dose",
+  "perKg": false,
+  "route": "Oral tablet, before meals",
+  "frequency": "Up to three times daily (maximum 30 mg/day; shortest effective course, usually no longer than 1 week)",
+  "maxDose": "30 mg/day",
+  "maxSingleDose_num": 10, "maxDailyDose_num": 30, "doseBasis": "fixed",
+  "notes": "EMA: tablets only for adolescents 12 yr and over weighing 35 kg or more — one 10 mg tablet up to three times daily, maximum 30 mg/day. Tablets are unsuitable under 35 kg because accurate dosing is not possible; use the suspension entry where licensed. QT/cardiac risk; no Harriet Lane monograph. EMA domperidone Article 31 referral, Annex III.",
+  "label": "PER DOSE — adolescent 12 yr and over and at least 35 kg, tablet (EMA; tablets unsuitable under 35 kg)",
+  "minAgeMonths": 144, "minWeightKg": 35
  }
 ],
     formulations: ["10 mg tablet"],
@@ -1154,7 +1141,8 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
  "label": "PER DOSE — infant/child 6 mo and over analgesic/antipyretic (HL)",
  "minAgeMonths": 6,
  "maxDailyDose_num": 2400,
- "notes": "Age 6 mo and over: 5-10 mg/kg/dose Q6-8 hr, max lesser of 40 mg/kg/day or 2400 mg/day (Harriet Lane 24e p.1032)."
+ "maxDailyDosePerKg_num": 40,
+ "notes": "Age 6 mo and over: 5-10 mg/kg/dose Q6-8 hr, max lesser of 40 mg/kg/day or 2400 mg/day (Harriet Lane 24e p.1032); the 40 mg/kg/day ceiling is structured on this row. The 400 mg single-dose ceiling is an app safety ceiling, not an HL analgesic maximum."
 },
     ],
     formulations: ["200 mg tablet", "400 mg tablet"],
@@ -1180,7 +1168,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "route": "Oral, on empty stomach",
   "frequency": "Single dose (may repeat at 2 weeks for scabies)",
     "notes": "HL: scabies/strongyloidiasis 0.2 mg/kg/dose PO once (repeat scabies dose in 7-14 days); onchocerciasis 0.15 mg/kg/dose. Weight-banded tablets; generally at least 15 kg (Harriet Lane 24e p.1057).",
-  "label": "PER DOSE — child 15 kg and over, single dose (HL mg/kg equivalents in notes) (age: at least 2 yr)",
+  "label": "PER DOSE — child 15 kg and over: 200 mcg/kg scabies/strongyloidiasis, 150 mcg/kg onchocerciasis — NOT a free range (age: at least 2 yr)",
   "minAgeMonths": 24,
   "minWeightKg": 15
  }
@@ -1307,7 +1295,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Type 2 diabetes mellitus (≥10 years)", "Pre-diabetes (lifestyle failure)", "Polycystic ovarian syndrome (PCOS — off-label)", "Obesity (adjunct — off-label)"],
     contraindications: ["Type 1 diabetes", "Diabetic ketoacidosis", "Renal impairment (eGFR < 30 mL/min/1.73m²)", "Hepatic impairment", "IV contrast procedures (hold 48h before/after)", "Alcohol abuse", "Acute/severe illness at risk of dehydration/hypoperfusion"],
     dosing: [
-      { value: 500, unit: "mg/dose", route: "Oral", frequency: "BID with meals, titrate by 500 mg/week", maxDose: "2000 mg/day", minAgeMonths: 120, label: "Type 2 diabetes — starting dose, child 10 yr and over (HL; max 2000 mg/day structured)", maxDailyDose_num: 2000, notes: "HL child 10-16 yr immediate-release: start 500 mg BID with meals, increase every 1-2 weeks by 500 mg/day in 2 divided doses to max 2000 mg/day (p.1098) — that paediatric maximum is structured here. Extended-release: start 500-1000 mg once daily, max 2000 mg/day. Age 17 yr and over/adult maxima are higher (2500-2550 mg/day) and are not this row. Take with food; check eGFR." },
+      { value: 500, unit: "mg/dose", route: "Oral", frequency: "BID with meals; increase by 500 mg/day every 1-2 weeks (child 10-16 yr)", maxDose: "2000 mg/day", minAgeMonths: 120, label: "Type 2 diabetes — starting dose, child 10 yr and over (HL; max 2000 mg/day structured)", maxDailyDose_num: 2000, notes: "HL child 10-16 yr immediate-release: start 500 mg BID with meals, increase every 1-2 weeks by 500 mg/day in 2 divided doses to max 2000 mg/day (p.1098) — that paediatric maximum is structured here. Extended-release: start 500-1000 mg once daily, max 2000 mg/day. Age 17 yr and over/adult maxima are higher (2500-2550 mg/day) and are not this row. Take with food; check eGFR." },
     ],
     formulations: ["500 mg tablet", "850 mg tablet", "1000 mg tablet", "Extended-release formulations"],
     metabolism: "Not metabolised — excreted unchanged",
@@ -1335,9 +1323,9 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "label": "DAILY TOTAL — child 12 mo and over, anti-inflammatory/immunosuppressive divided Q6-12 hr (HL; HL states no mg maximum for this row — no structured cap; NOT a single dose)",
   "minAgeMonths": 12
  },
- {"min": 1, "max": 2, "unit": "mg/kg/day", "perKg": true, "route": "Oral", "frequency": "Divided every 12-24 hr", "doseBasis": "per-day", "maxDose": "60 mg/day", "maxDailyDose_num": 60,
+ {"min": 1, "max": 2, "unit": "mg/kg/day", "perKg": true, "route": "Oral", "frequency": "Divided every 12 hr", "doseBasis": "per-day", "maxDose": "60 mg/day", "maxDailyDose_num": 60,
   "label": "DAILY TOTAL — child 12 mo to 12 yr, asthma exacerbation (HL 12 yr and under band; NOT a single dose)", "minAgeMonths": 12, "maxAgeMonths": 156, "maxAgeExclusive": true,
-  "notes": "HL child 12 yr and under asthma exacerbation: 1-2 mg/kg/day PO divided Q12-24 hr, max 60 mg/day (p.1104). Over 12 yr fixed 40-60 mg/day — next row."},
+  "notes": "HL child 12 yr and under asthma exacerbation: 1-2 mg/kg/day divided Q12 hr, max 60 mg/day (p.1104). Q12-24 hr is the outpatient burst regimen — separate row. Over 12 yr fixed 40-60 mg/day — next row."},
  {"min": 40, "max": 60, "unit": "mg/day", "perKg": false, "route": "Oral", "frequency": "Divided every 12-24 hr", "doseBasis": "per-day", "maxDose": "60 mg/day", "maxDailyDose_num": 60,
   "label": "DAILY TOTAL — over 12 yr, asthma exacerbation fixed dose (HL over-12-yr/adult band, not per-kg; NOT a single dose)", "minAgeMonths": 156,
   "notes": "HL child over 12 yr and adult asthma exacerbation: fixed 40-60 mg/day PO divided Q12-24 hr (p.1104)."},
@@ -1489,11 +1477,11 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "perKg": true,
   "route": "Oral (30 min before food)",
   "frequency": "Once daily (or BID for severe disease)",
-  "maxDose": "40 mg/day",
-  "notes": "HL infant/child esophagitis/GERD/ulcers: start 1 mg/kg/day PO once daily-BID (max initial 20 mg/day); reported effective GERD range 0.7-4 mg/kg/day. The 40 mg/day cap on this row is the adult ceiling applied to the reported range, not an HL paediatric maximum - starting dose must not exceed 20 mg/day. Give before meals; capsule granules may be sprinkled on applesauce/acidic juice, do not chew. Safety under 1 mo not established (Harriet Lane 24e p.1140-1141).",
+  "maxDose": "20 mg/day",
+  "notes": "HL infant/child esophagitis/GERD/ulcers: start 1 mg/kg/day PO once daily-BID (max initial 20 mg/day); reported effective GERD range 0.7-4 mg/kg/day. HL maximum is 20 mg/day (starting dose) and that cap is structured here; HL states no 40 mg child maximum for the reported range — doses above 20 mg/day are specialist-only and are not calculated here. Give before meals; capsule granules may be sprinkled on applesauce/acidic juice, do not chew. Safety under 1 mo not established (Harriet Lane 24e p.1140-1141).",
   "label": "DAILY TOTAL — infant/child 1 mo and over, GERD/esophagitis divided once daily-BID (HL; NOT a single dose)",
   "minAgeMonths": 1,
-  "maxDailyDose_num": 40
+  "maxDailyDose_num": 20
  }
 ],
     formulations: ["10 mg capsule", "20 mg capsule", "40 mg capsule"],
@@ -1647,17 +1635,12 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Partial (focal) seizures with/without secondary generalisation", "Tonic-clonic seizures", "Post-traumatic seizure prophylaxis", "Trigeminal neuralgia (alternative)"],
     contraindications: ["Absence seizures (worsens)", "Concurrent delavirdine (HIV)", "Sinus bradycardia/SA block/2nd-3rd degree AV block (IV form)", "Known hypersensitivity to hydantoins", "Porphyria"],
     dosing: [
- {
-  "min": 4,
-  "max": 8,
-  "unit": "mg/kg/day",
-  "perKg": true,
-  "route": "Oral, divided BID–TID",
-  "frequency": "Every 8–12 hours",
-  "notes": "Children: HL infant/child maintenance start 5 mg/kg/day divided BID-TID, usual age bands 6 mo-3 yr 8-10 down to 10-16 yr 6-7 mg/kg/day; HL states NO child maximum (adult 300-600 mg/day is not a child cap and is not structured here). Therapeutic range (total): 10–20 mg/L; free: 1–2 mg/L. Highly protein-bound — free levels critical in hypoalbuminaemia. Saturable (Michaelis-Menten) kinetics — small dose changes may cause large level changes. Potent CYP inducer HL infant/child start 5 mg/kg/day, usual 4-8 with age bands (6 mo-3 yr 8-10 down to 10-16 yr 6-7); neonatal start differs; levels required (p.1165).",
-  "label": "DAILY TOTAL — infant/child 1 mo and over, maintenance divided BID-TID (HL; age bands in notes)",
-  "minAgeMonths": 1
- }
+{"value": 5, "unit": "mg/kg/day", "perKg": true, "route": "Oral, divided BID-TID", "frequency": "Every 8-12 hours", "doseBasis": "per-day", "label": "DAILY TOTAL — infant/child 1 mo and over, STARTING maintenance divided BID-TID (HL; NOT a single dose)", "minAgeMonths": 1, "notes": "HL infant/child maintenance: start 5 mg/kg/day PO/IV divided BID-TID, initiated 12 hr after loading; usual age bands are the rows below. HL states no child mg maximum — levels required, saturable kinetics. Extended-release capsules may be once daily or BID per HL — this row is the non-extended-release division."},
+{"min": 8, "max": 10, "unit": "mg/kg/day", "perKg": true, "route": "Oral, divided BID-TID", "frequency": "Every 8-12 hours", "doseBasis": "per-day", "label": "DAILY TOTAL — usual maintenance 6 mo-3 yr, divided BID-TID (HL age band; NOT a single dose)", "minAgeMonths": 6, "maxAgeMonths": 48, "maxAgeExclusive": true, "notes": "HL usual maintenance 6 mo-3 yr: 8-10 mg/kg/day divided BID-TID (non-extended-release); start 5 mg/kg/day (row above). HL states no child mg maximum; serum levels required, saturable kinetics — small changes can cause large level changes. Extended-release capsules may be once daily or BID per HL — this row is the non-extended-release division."},
+{"min": 7.5, "max": 9, "unit": "mg/kg/day", "perKg": true, "route": "Oral, divided BID-TID", "frequency": "Every 8-12 hours", "doseBasis": "per-day", "label": "DAILY TOTAL — usual maintenance 4-6 yr, divided BID-TID (HL age band; NOT a single dose)", "minAgeMonths": 48, "maxAgeMonths": 84, "maxAgeExclusive": true, "notes": "HL usual maintenance 4-6 yr: 7.5-9 mg/kg/day divided BID-TID (non-extended-release); start 5 mg/kg/day (row above). HL states no child mg maximum; serum levels required, saturable kinetics — small changes can cause large level changes. Extended-release capsules may be once daily or BID per HL — this row is the non-extended-release division."},
+{"min": 7, "max": 8, "unit": "mg/kg/day", "perKg": true, "route": "Oral, divided BID-TID", "frequency": "Every 8-12 hours", "doseBasis": "per-day", "label": "DAILY TOTAL — usual maintenance 7-9 yr, divided BID-TID (HL age band; NOT a single dose)", "minAgeMonths": 84, "maxAgeMonths": 120, "maxAgeExclusive": true, "notes": "HL usual maintenance 7-9 yr: 7-8 mg/kg/day divided BID-TID (non-extended-release); start 5 mg/kg/day (row above). HL states no child mg maximum; serum levels required, saturable kinetics — small changes can cause large level changes. Extended-release capsules may be once daily or BID per HL — this row is the non-extended-release division."},
+{"min": 6, "max": 7, "unit": "mg/kg/day", "perKg": true, "route": "Oral, divided BID-TID", "frequency": "Every 8-12 hours", "doseBasis": "per-day", "label": "DAILY TOTAL — usual maintenance 10-16 yr, divided BID-TID (HL age band; NOT a single dose)", "minAgeMonths": 120, "maxAgeMonths": 204, "maxAgeExclusive": true, "notes": "HL usual maintenance 10-16 yr: 6-7 mg/kg/day divided BID-TID (non-extended-release); start 5 mg/kg/day (row above). HL states no child mg maximum; serum levels required, saturable kinetics — small changes can cause large level changes. Extended-release capsules may be once daily or BID per HL — this row is the non-extended-release division."}
+
 ],
     formulations: ["25 mg tablet", "50 mg tablet (Infatabs — chewable)", "100 mg capsule"],
     metabolism: "Hepatic — CYP2C9 (and CYP2C19) aromatic hydroxylation to inactive para-hydroxyphenytoin (HPPH); saturable kinetics at therapeutic doses; potent CYP inducer",
@@ -1674,19 +1657,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Acute asthma exacerbation", "Croup", "Nephrotic syndrome", "Anti-inflammatory/immunosuppressive"],
     contraindications: ["Systemic fungal infection", "Live vaccine administration during high-dose therapy"],
     dosing: [
-      {
- "value": 1,
- "unit": "mg/kg",
- "perKg": true,
- "route": "Oral",
- "frequency": "Once daily",
- "maxDose": "40 mg/dose",
- "adultMaxDose_num": 40,
- "notes": "A generic 1 mg/kg once-daily prednisolone row cannot be verified as a universal dose; Harriet Lane dosing varies by indication. Not calculable as a generic row.",
- "label": "UNVERIFIED generic figure — prednisolone dose is indication-specific; confirm indication before any calculation",
- "calculable": false,
- "doseBasis": "non-calculable"
-},
+      {"unit": "mg/kg/day", "perKg": true, "route": "Oral", "frequency": "By indication — see notes", "label": "Child — indication-specific corticosteroid, no generic dose calculated (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e p.1179 refers systemic prednisolone to prednisone equivalent dosing, which is indication-specific (asthma exacerbation, anti-inflammatory and other regimens differ, with their own maxima). There is no universal once-daily mg/kg row. Use the indication rows in the calculator or the local protocol."},
     ],
     formulations: ["5 mg tablet", "25 mg tablet"],
     metabolism: "Hepatic — reversible interconversion with prednisone via 11-beta-hydroxysteroid dehydrogenase",
@@ -1905,20 +1876,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Urinary tract infections (uncomplicated)", "UTI prophylaxis (recurrent infections)", "Pneumocystis jirovecii prophylaxis (alternative — without sulfonamide component)"],
     contraindications: ["Known hypersensitivity to trimethoprim", "Megaloblastic anaemia due to folate deficiency", "Severe renal impairment (dose adjust or avoid)", "Pregnancy (folate antagonism — avoid 1st trimester)"],
     dosing: [
- {
-  "min": 4,
-  "max": 6,
-  "unit": "mg/kg/day",
-  "perKg": true,
-  "route": "Oral, divided BID",
-  "frequency": "Every 12 hours × 7–14 days",
-  "maxDose": "200 mg/day",
-  "adultMaxDose_num": 200,
-  "notes": "Harriet Lane has no trimethoprim-alone monograph dose here; combination dosing is by TMP component (see co-trimoxazole, p.1230). This row is not calculable.",
-  "label": "UNVERIFIED as trimethoprim alone — HL monograph is the combination product; see co-trimoxazole",
-  "calculable": false,
-  "doseBasis": "non-calculable"
- }
+ {"unit": "mg/dose", "perKg": false, "route": "Oral", "frequency": "See co-trimoxazole", "label": "Child — no HL trimethoprim-alone dose, not calculated (see co-trimoxazole)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e has no trimethoprim-alone monograph dose; the monograph is sulfamethoxazole-trimethoprim (p.1230-1231), dosed by the trimethoprim component by indication (for example child minor/moderate infections 8-12 mg/kg/day of TMP divided BID, max 160 mg/dose; severe and PCP regimens differ). Use the co-trimoxazole entry — do not prescribe trimethoprim alone from this row."}
 ],
     formulations: ["100 mg tablet", "200 mg tablet"],
     metabolism: "Hepatic — CYP2C8 oxidation (minor); ~80% excreted unchanged",
@@ -2011,8 +1969,8 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "max": 50,
   "unit": "mg/kg/day",
   "perKg": true,
-  "route": "Oral, divided BID",
-  "frequency": "Every 12 hr",
+  "route": "Oral, divided Q8-12 hr",
+  "frequency": "Every 8-12 hours",
   "maxDose": "3000 mg/day",
   "maxSingleDose_num": 875,
   "notes": "High-dose (80–90 mg/kg/day) for resistant otitis media HL child 3 mo and over standard 25-50 mg/kg/day; neonate-3 mo standard is 20-30 mg/kg/day divided Q12 hr (not this row); max 2-3 g/day (p.860).",
@@ -2324,7 +2282,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "route": "Oral, divided BID",
   "frequency": "Every 12 hours × 7–14 days",
   "maxDose": "1000 mg/day",
-  "notes": "HL Helicobacter pylori: 20 mg/kg/day PO divided Q12 hr x 7-14 days, max 1 g/day, with amoxicillin and proton pump inhibitor with/without metronidazole (p.933). Shake well before use. Can be taken with food.",
+  "notes": "HL Helicobacter pylori: 20 mg/kg/day PO divided Q12 hr x 7-14 days, max 1 g/day, as combination therapy (amoxicillin + a PPI, metronidazole in some regimens) (p.933). Shake well before use. Can be taken with food.",
   "label": "DAILY TOTAL — infant/child 1 mo and over, H. pylori eradication divided Q12 hr (HL 20 mg/kg/day, max 1 g/day; NOT a single dose)",
   "minAgeMonths": 1,
   "maxDailyDose_num": 1000
@@ -2857,10 +2815,11 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
  "frequency": "Every 6–8 hours, max 4 doses/day",
  "maxDose": "400 mg/dose",
  "maxSingleDose_num": 400,
- "notes": "Age 6 mo and over: 5-10 mg/kg/dose Q6-8 hr, max lesser of 40 mg/kg/day or 2400 mg/day (Harriet Lane 24e p.1032).",
+ "notes": "Age 6 mo and over: 5-10 mg/kg/dose Q6-8 hr, max lesser of 40 mg/kg/day or 2400 mg/day (Harriet Lane 24e p.1032); the 40 mg/kg/day ceiling is structured on this row. The 400 mg single-dose ceiling is an app safety ceiling, not an HL analgesic maximum.",
  "label": "PER DOSE — infant/child 6 mo and over analgesic/antipyretic (HL)",
  "minAgeMonths": 6,
- "maxDailyDose_num": 2400
+ "maxDailyDose_num": 2400,
+ "maxDailyDosePerKg_num": 40
 },
     ],
     concentrationMgPerMl: 20,
@@ -3071,11 +3030,11 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "perKg": true,
   "route": "Oral (30 min before food)",
   "frequency": "Once daily or BID for severe disease",
-  "maxDose": "40 mg/day",
-  "notes": "HL infant/child esophagitis/GERD/ulcers: start 1 mg/kg/day PO once daily-BID (max initial 20 mg/day); reported effective GERD range 0.7-4 mg/kg/day. The 40 mg/day cap on this row is the adult ceiling applied to the reported range, not an HL paediatric maximum - starting dose must not exceed 20 mg/day. Give before meals; compounded suspension is 2 mg/mL. Safety under 1 mo not established (Harriet Lane 24e p.1140-1141).",
+  "maxDose": "20 mg/day",
+  "notes": "HL infant/child esophagitis/GERD/ulcers: start 1 mg/kg/day PO once daily-BID (max initial 20 mg/day); reported effective GERD range 0.7-4 mg/kg/day. HL maximum is 20 mg/day (starting dose) and that cap is structured here; HL states no 40 mg child maximum for the reported range — doses above 20 mg/day are specialist-only and are not calculated here. Give before meals; compounded suspension is 2 mg/mL. Safety under 1 mo not established (Harriet Lane 24e p.1140-1141).",
   "label": "DAILY TOTAL — infant/child 1 mo and over, GERD/esophagitis divided once daily-BID (HL; NOT a single dose)",
   "minAgeMonths": 1,
-  "maxDailyDose_num": 40
+  "maxDailyDose_num": 20
  }
 ],
     concentrationMgPerMl: 2,
@@ -3225,17 +3184,12 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Partial seizures with/without secondary generalisation", "Tonic-clonic seizures", "Post-traumatic seizure prophylaxis"],
     contraindications: ["Absence seizures (worsens)", "Sinus bradycardia/AV block", "Porphyria", "Hypersensitivity to hydantoins"],
     dosing: [
- {
-  "min": 4,
-  "max": 8,
-  "unit": "mg/kg/day",
-  "perKg": true,
-  "route": "Oral, divided BID–TID",
-  "frequency": "Every 8–12 hours",
-  "notes": "Children: HL infant/child maintenance start 5 mg/kg/day divided BID-TID, usual age bands 6 mo-3 yr 8-10 down to 10-16 yr 6-7 mg/kg/day; HL states NO child maximum (adult 300-600 mg/day is not a child cap and is not structured here). Suspension 125 mg/5 mL (25 mg/mL). Shake WELL before use (12+ vigorous shakes — settling causes inaccurate dosing). Therapeutic range: 10–20 mg/L total. Do NOT mix with enteral feeds (chelation — reduce absorption). Saturable kinetics HL infant/child start 5 mg/kg/day, usual 4-8 with age bands (6 mo-3 yr 8-10 down to 10-16 yr 6-7); neonatal start differs; levels required (p.1165).",
-  "label": "DAILY TOTAL — infant/child 1 mo and over, maintenance divided BID-TID (HL; age bands in notes)",
-  "minAgeMonths": 1
- }
+{"value": 5, "unit": "mg/kg/day", "perKg": true, "route": "Oral, divided BID-TID", "frequency": "Every 8-12 hours", "doseBasis": "per-day", "label": "DAILY TOTAL — infant/child 1 mo and over, STARTING maintenance divided BID-TID (HL; NOT a single dose)", "minAgeMonths": 1, "notes": "HL infant/child maintenance: start 5 mg/kg/day PO/IV divided BID-TID, initiated 12 hr after loading; usual age bands are the rows below. HL states no child mg maximum — levels required, saturable kinetics. Shake suspension well before use; do not mix with enteral feeds."},
+{"min": 8, "max": 10, "unit": "mg/kg/day", "perKg": true, "route": "Oral, divided BID-TID", "frequency": "Every 8-12 hours", "doseBasis": "per-day", "label": "DAILY TOTAL — usual maintenance 6 mo-3 yr, divided BID-TID (HL age band; NOT a single dose)", "minAgeMonths": 6, "maxAgeMonths": 48, "maxAgeExclusive": true, "notes": "HL usual maintenance 6 mo-3 yr: 8-10 mg/kg/day divided BID-TID (non-extended-release); start 5 mg/kg/day (row above). HL states no child mg maximum; serum levels required, saturable kinetics — small changes can cause large level changes. Shake suspension well before use; do not mix with enteral feeds."},
+{"min": 7.5, "max": 9, "unit": "mg/kg/day", "perKg": true, "route": "Oral, divided BID-TID", "frequency": "Every 8-12 hours", "doseBasis": "per-day", "label": "DAILY TOTAL — usual maintenance 4-6 yr, divided BID-TID (HL age band; NOT a single dose)", "minAgeMonths": 48, "maxAgeMonths": 84, "maxAgeExclusive": true, "notes": "HL usual maintenance 4-6 yr: 7.5-9 mg/kg/day divided BID-TID (non-extended-release); start 5 mg/kg/day (row above). HL states no child mg maximum; serum levels required, saturable kinetics — small changes can cause large level changes. Shake suspension well before use; do not mix with enteral feeds."},
+{"min": 7, "max": 8, "unit": "mg/kg/day", "perKg": true, "route": "Oral, divided BID-TID", "frequency": "Every 8-12 hours", "doseBasis": "per-day", "label": "DAILY TOTAL — usual maintenance 7-9 yr, divided BID-TID (HL age band; NOT a single dose)", "minAgeMonths": 84, "maxAgeMonths": 120, "maxAgeExclusive": true, "notes": "HL usual maintenance 7-9 yr: 7-8 mg/kg/day divided BID-TID (non-extended-release); start 5 mg/kg/day (row above). HL states no child mg maximum; serum levels required, saturable kinetics — small changes can cause large level changes. Shake suspension well before use; do not mix with enteral feeds."},
+{"min": 6, "max": 7, "unit": "mg/kg/day", "perKg": true, "route": "Oral, divided BID-TID", "frequency": "Every 8-12 hours", "doseBasis": "per-day", "label": "DAILY TOTAL — usual maintenance 10-16 yr, divided BID-TID (HL age band; NOT a single dose)", "minAgeMonths": 120, "maxAgeMonths": 204, "maxAgeExclusive": true, "notes": "HL usual maintenance 10-16 yr: 6-7 mg/kg/day divided BID-TID (non-extended-release); start 5 mg/kg/day (row above). HL states no child mg maximum; serum levels required, saturable kinetics — small changes can cause large level changes. Shake suspension well before use; do not mix with enteral feeds."}
+
 ],
     concentrationMgPerMl: 25,
     formulations: ["125 mg/5 mL oral suspension (25 mg/mL)"],
@@ -3368,19 +3322,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Mild wheeze/bronchospasm (adjunct, oral form)"],
     contraindications: ["Tachyarrhythmia", "Hypersensitivity to sympathomimetics"],
     dosing: [
-      {
- "value": 0.1,
- "unit": "mg/kg",
- "perKg": true,
- "route": "Oral",
- "frequency": "Every 6–8 hr",
- "maxDose": "4 mg/dose",
- "adultMaxDose_num": 4,
- "label": "UNVERIFIED oral figure — HL albuterol oral dosing is fixed age-banded doses; do not calculate by weight",
- "calculable": false,
- "doseBasis": "non-calculable",
- "notes": "Harriet Lane albuterol (p.847) lists fixed age-banded oral/neb doses, not 0.1 mg/kg oral. This row is not calculable."
-},
+      {"unit": "mg/dose", "perKg": false, "route": "Oral", "frequency": "Oral form discouraged — see notes", "label": "Child — HL gives no oral albuterol dose, not calculated (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e p.847-848 lists inhaled/nebulised albuterol (salbutamol) age bands and advises against the oral form: it works less well than inhaled treatment and causes more adverse effects. No oral mg/kg or fixed oral dose is given, so none is shown or calculated here — use the inhaled/nebulised rows."},
     ],
     concentrationMgPerMl: 0.4,
     formulations: ["2 mg/5 mL syrup"],
@@ -3557,20 +3499,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Urinary tract infections (uncomplicated)", "UTI prophylaxis in young children", "PCP prophylaxis (alternative without sulfonamide)"],
     contraindications: ["Trimethoprim hypersensitivity", "Megaloblastic anaemia (folate deficiency)", "Severe renal impairment", "Pregnancy (1st trimester — folate antagonism)"],
     dosing: [
- {
-  "min": 4,
-  "max": 6,
-  "unit": "mg/kg/day",
-  "perKg": true,
-  "route": "Oral, divided BID",
-  "frequency": "Every 12 hours × 7–14 days (treatment)",
-  "maxDose": "200 mg/day",
-  "adultMaxDose_num": 200,
-  "notes": "Harriet Lane has no trimethoprim-alone monograph dose here; combination dosing is by TMP component (see co-trimoxazole, p.1230). This row is not calculable.",
-  "label": "UNVERIFIED as trimethoprim alone — HL monograph is the combination product; see co-trimoxazole",
-  "calculable": false,
-  "doseBasis": "non-calculable"
- }
+ {"unit": "mg/dose", "perKg": false, "route": "Oral", "frequency": "See co-trimoxazole", "label": "Child — no HL trimethoprim-alone dose, not calculated (see co-trimoxazole)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e has no trimethoprim-alone monograph dose; the monograph is sulfamethoxazole-trimethoprim (p.1230-1231), dosed by the trimethoprim component by indication (for example child minor/moderate infections 8-12 mg/kg/day of TMP divided BID, max 160 mg/dose; severe and PCP regimens differ). Use the co-trimoxazole entry — do not prescribe trimethoprim alone from this row."}
 ],
     concentrationMgPerMl: 10,
     formulations: ["50 mg/5 mL oral suspension (10 mg/mL)"],
@@ -3652,7 +3581,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Persistent asthma (maintenance — step 2/3)", "Eosinophilic airway inflammation"],
     contraindications: ["Acute severe asthma (not for acute relief)", "Known hypersensitivity to beclomethasone"],
     dosing: [
-      { min: 100, max: 200, unit: "mcg/dose", route: "Nebulized", frequency: "Twice daily", calculable: false, doseBasis: "non-calculable", notes: "UNVERIFIED nebulised figure — Harriet Lane 24e p.883 gives QVAR Redihaler (4-11 yr start 40 mcg BID, max 80 mcg BID; 12 yr and over max 320 mcg BID) and Qnasl nasal only, with NO nebulised beclomethasone dose; Nelson 22e likewise has no nebulised beclomethasone figure. Do not use this row as an HL dose — use the QVAR rows in the calculator or a named nebuliser product label/specialist protocol.", label: "UNVERIFIED nebulised figure — child/adolescent 4 yr and over, NOT a Harriet Lane dose (HL is QVAR/Qnasl only)", minAgeMonths: 48 },
+      {"unit": "mcg/dose", "perKg": false, "route": "Nebulized", "frequency": "No HL nebulised regimen — see notes", "label": "Child 4 yr and over — no HL nebulised dose, not calculated (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e p.883 gives QVAR Redihaler (4-11 yr start 40 mcg BID, max 80 mcg BID; 12 yr and over max 320 mcg BID) and Qnasl nasal only, with no nebulised beclomethasone dose. No nebulised figure is shown here — use the inhaler rows, or a named nebuliser product label/specialist protocol where one is genuinely prescribed."},
     ],
     formulations: ["Nebulising solution 50 mcg/mL, 100 mcg/mL"],
     metabolism: "Hepatic — rapid ester hydrolysis to active beclomethasone-17-monopropionate (17-BMP); CYP3A4 involved",
@@ -3728,13 +3657,14 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
  "unit": "mL/kg",
  "perKg": true,
  "route": "Nebulized",
- "frequency": "Single dose; may repeat every 20 min × 3 (monitor for rebound)",
- "maxDose": "5 mL/dose",
- "adultMaxDose_num": 5,
- "notes": "0.5 mL/kg of 1 mg/mL adrenaline nebulised, max 5 mL, diluted to 4-6 mL; observe at least 2-4 hr for rebound. Protocol dose, not a Harriet Lane monograph figure.",
- "label": "PER DOSE — infant/child croup, nebulised adrenaline 1 mg/mL (named-source protocol)",
- "minAgeMonths": 1
+ "frequency": "Single nebulised dose (observe for rebound; HL states no fixed repeat interval)",
+ "maxDose": "2.5 mL/dose",
+ "maxSingleDose_num": 2.5,
+ "notes": "HL nebulisation (alternative to racemic epinephrine): 0.5 mL/kg of 1:1000 (1 mg/mL) solution diluted in 3 mL NS; maximum 2.5 mL/dose at 4 yr and under, 5 mL/dose over 4 yr (Harriet Lane 24e p.980). Observe for rebound stridor.",
+ "label": "PER DOSE — infant/child 1 mo to under 5 yr, croup nebulised adrenaline 1 mg/mL (HL 4 yr and under cap, completed years; max 2.5 mL/dose)",
+ "minAgeMonths": 1, "maxAgeMonths": 60, "maxAgeExclusive": true
 },
+      {"value": 0.5, "unit": "mL/kg", "perKg": true, "route": "Nebulized", "frequency": "Single nebulised dose (observe for rebound; HL states no fixed repeat interval)", "maxDose": "5 mL/dose", "maxSingleDose_num": 5, "doseBasis": "per-dose", "label": "PER DOSE — child 5 yr and over, croup nebulised adrenaline 1 mg/mL (HL over-4-yr cap, completed years; max 5 mL/dose)", "minAgeMonths": 60, "notes": "HL nebulisation: 0.5 mL/kg of 1:1000 (1 mg/mL) solution diluted in 3 mL NS; maximum 5 mL/dose over 4 yr (2.5 mL/dose at 4 yr and under — row above) (Harriet Lane 24e p.980). Observe for rebound stridor."},
     ],
     formulations: ["Adrenaline 1 mg/mL (1:1000) ampoules — dilute in NS to desired volume"],
     metabolism: "Catecholamine — rapidly metabolised by MAO and COMT in liver, gut, and sympathetic nerve endings to metanephrines and VMA",
@@ -3751,7 +3681,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Persistent asthma (maintenance — moderate step therapy)", "Eosinophilic airway disease"],
     contraindications: ["Acute bronchospasm/status asthmaticus (not for rescue)", "Known hypersensitivity to fluticasone"],
     dosing: [
-      { min: 100, max: 250, unit: "mcg/dose", route: "Nebulized", frequency: "Twice daily", calculable: false, doseBasis: "non-calculable", notes: "UNVERIFIED nebulised figure — Harriet Lane 24e p.1006 gives fluticasone propionate MDI/DPI asthma bands (4-11 yr max 176 mcg/day MDI / 200 mcg/day DPI; 12 yr and over by previous therapy), nasal and topical forms, with NO nebulised fluticasone dose. Do not use this row as an HL dose — use the MDI/DPI rows in the calculator or a named nebuliser product label/specialist protocol.", label: "UNVERIFIED nebulised figure — child/adolescent 4 yr and over, NOT a Harriet Lane dose (HL is MDI/DPI/nasal/topical)", minAgeMonths: 48 },
+      {"unit": "mcg/dose", "perKg": false, "route": "Nebulized", "frequency": "No HL nebulised regimen — see notes", "label": "Child 4 yr and over — no HL nebulised dose, not calculated (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e p.1006-1008 gives fluticasone propionate MDI/DPI asthma bands (4-11 yr max 176 mcg/day MDI / 200 mcg/day DPI; 12 yr and over by previous therapy), nasal and topical forms, with no nebulised fluticasone dose. No nebulised figure is shown here — use the MDI/DPI rows, or a named nebuliser product label/specialist protocol where one is genuinely prescribed."},
     ],
     formulations: ["Nebules 0.5 mg/2 mL (250 mcg/mL)", "Nebules 2 mg/2 mL (1 mg/mL)"],
     metabolism: "Hepatic — extensive CYP3A4-mediated first-pass metabolism to inactive 17β-carboxylic acid metabolite; very low oral bioavailability (<1%)",
@@ -3768,7 +3698,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Add-on maintenance therapy for persistent asthma (with ICS — never monotherapy)", "Chronic obstructive pulmonary disease (≥18 yr)"],
     contraindications: ["Monotherapy without ICS (black box warning — increased asthma mortality)", "Acute asthma/status asthmaticus (not a rescue agent)", "Age <5 years (safety not established)", "Hypersensitivity to formoterol"],
     dosing: [
-      { value: 20, unit: "mcg/dose", route: "Nebulized", frequency: "Twice daily (always with ICS)", calculable: false, doseBasis: "non-calculable", label: "Adult nebulizer formulation — paediatric use specialist-only", notes: "20 mcg twice daily is the adult nebulizer-solution dose; paediatric formoterol is normally dry-powder inhaler dosing with an ICS. Specialist decision only. LABA must always be co-administered with an ICS." },
+      {"unit": "mcg/dose", "perKg": false, "route": "Nebulized", "frequency": "Not for children — specialist decision only", "label": "Adult COPD nebuliser formulation — not a paediatric dose, not calculated", "calculable": false, "doseBasis": "non-calculable", "notes": "FDA Perforomist (formoterol inhalation solution) is indicated only for maintenance treatment of COPD in adults and is explicitly not indicated to treat asthma; paediatric safety/effectiveness are not established. No paediatric nebulised dose is shown in this app. Paediatric formoterol, where a specialist chooses it, is inhaler dosing always with an inhaled corticosteroid."},
     ],
     formulations: ["Unit-dose vial 20 mcg/2 mL"],
     metabolism: "Hepatic — O-demethylation (CYP2D6, CYP2C19) and direct glucuronidation",
@@ -3840,7 +3770,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "route": "Nebulized",
   "frequency": "Every 20 min x 3 then every 1-4 hr PRN",
   "doseBasis": "per-dose",
-  "label": "PER DOSE — child acute asthma, nebulised (UNVERIFIED per-kg figure — source not named in app; HL fixed age doses are the rows below) (age: at least 1 yr)",
+  "label": "PER DOSE — child acute asthma, nebulised (NAEPP EPR-3 acute exacerbation; HL fixed nonacute age doses are the rows below) (age: at least 1 yr)",
   "minAgeMonths": 12,
   "maxAgeMonths": 216,
   "maxAgeExclusive": true,
@@ -3848,7 +3778,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "adultMaxDose_num": 5,
   "minSingleDose_num": 1.25,
   "maxDose": "5 mg/dose",
-  "notes": "0.075 mg/kg nebulised (minimum 1.25 mg, maximum 5 mg - both structured, so a 10 kg child calculates 1.25 mg, not 0.75 mg) per an acute-asthma protocol whose source is not named in this app (UNVERIFIED — confirm the protocol before use). HL levalbuterol monograph (p.1072) lists fixed age-banded neb doses instead (4 yr and under start 0.31 mg Q4-6 hr PRN up to 1.25 mg; 5-11 yr start 0.31 mg Q8 hr PRN up to 0.63 mg; 12 yr and over start 0.63 mg Q6-8 hr PRN up to 1.25 mg) - confirm which protocol applies before use."
+  "notes": "0.075 mg/kg nebulised (minimum 1.25 mg, maximum 5 mg - both structured, so a 10 kg child calculates 1.25 mg, not 0.75 mg) per NAEPP Expert Panel Report 3 (NHLBI) asthma exacerbation dosing for children: 0.075 mg/kg (minimum 1.25 mg) every 20 min for 3 doses, then 0.075-0.15 mg/kg up to 5 mg every 1-4 hr PRN. This row calculates the initial 0.075 mg/kg figure only. HL levalbuterol monograph (p.1072) lists fixed age-banded neb doses instead (4 yr and under start 0.31 mg Q4-6 hr PRN up to 1.25 mg; 5-11 yr start 0.31 mg Q8 hr PRN up to 0.63 mg; 12 yr and over start 0.63 mg Q6-8 hr PRN up to 1.25 mg) - confirm which protocol applies before use."
  }
 ,
 {"min": 0.31, "max": 1.25, "unit": "mg/dose", "perKg": false, "route": "Nebulized", "frequency": "Every 4-6 hours PRN (nonacute symptom relief)", "doseBasis": "fixed", "label": "PER DOSE \u2014 age 12 mo to 4 yr, nonacute nebulised start-to-max range (HL 4 yr and under, limited data; conservative 12 mo gate)", "minAgeMonths": 12, "maxAgeMonths": 60, "maxAgeExclusive": true, "maxSingleDose_num": 1.25, "maxDose": "1.25 mg/dose", "notes": "HL nonacute nebuliser, 4 yr and under (limited data): start 0.31 mg inhaled Q4-6 hr PRN, may increase up to 1.25 mg Q4-6 hr PRN (p.1072). Range is start-to-maximum, not a starting range. Acute exacerbations may use more aggressive dosing per HL remarks."},
@@ -3907,14 +3837,15 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     contraindications: ["Tachyarrhythmia", "Severe hypertension", "Where L-epinephrine (Adrenaline 1:1000) is available and preferred"],
     dosing: [
  {
-  "value": 0.05,
+  "min": 0.05,
+  "max": 0.1,
   "unit": "mL/kg",
   "perKg": true,
   "route": "Nebulized",
-  "frequency": "Single dose; may repeat every 20 min × 2 (observe 2–4 hr for rebound)",
+  "frequency": "Nebulised over 15 min PRN, not more frequently than every 1-2 hours (observe for rebound)",
   "maxDose": "0.5 mL",
   "adultMaxDose_num": 0.5,
-  "notes": "0.05-0.1 mL/kg/dose (this row uses 0.05) up to max 0.5 mL/dose diluted to 3 mL NS, nebulised PRN (Harriet Lane 24e p.981).",
+  "notes": "HL under 4 yr croup: 0.05-0.1 mL/kg/dose of 2.25% solution, max 0.5 mL/dose, diluted to 3 mL NS, nebulised over 15 min PRN but not more frequently than Q1-2 hr (Harriet Lane 24e p.981).",
   "label": "PER DOSE — child 12 mo to under 4 yr croup, racemic epinephrine 2.25% nebulised (HL under-4 figure, conservative 12 mo gate; max 0.5 mL/dose) (age: at least 12 mo)", "maxSingleDose_num": 0.5,
   "maxAgeMonths": 48,
   "maxAgeExclusive": true,
@@ -3985,20 +3916,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Acute asthma (when salbutamol unavailable/ineffective)", "Bronchospasm", "COPD exacerbation"],
     contraindications: ["Hypersensitivity to terbutaline", "Tachyarrhythmia (relative)", "Hypertrophic obstructive cardiomyopathy (relative)"],
     dosing: [
-      {
- "min": 0.1,
- "max": 0.3,
- "unit": "mg/kg",
- "perKg": true,
- "route": "Nebulized",
- "frequency": "Every 4–6 hr",
- "maxDose": "5 mg/dose",
- "adultMaxDose_num": 5,
- "notes": "Harriet Lane terbutaline (p.1241): SC 0.01 mg/kg/dose (max 0.25 mg) and IV infusion regimens. A 0.1-0.3 mg/kg nebulised row cannot be verified against HL; not calculable.",
- "label": "UNVERIFIED nebulised figure — HL terbutaline dosing is SC/IV, not 0.1-0.3 mg/kg nebulised",
- "calculable": false,
- "doseBasis": "non-calculable"
-},
+      {"unit": "mg/dose", "perKg": false, "route": "Nebulized", "frequency": "Every 4-6 hr PRN — age bands in notes", "label": "Child — HL age-banded nebulised fixed dose, not calculated by weight (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e p.1241, nebulisation (IV dosage form, limited data): under 2 yr 0.5 mg in 2.5 mL normal saline Q4-6 hr PRN; 2-9 yr 1 mg in 2.5 mL Q4-6 hr PRN; over 9 yr 1.5-2.5 mg in 2.5 mL Q4-6 hr PRN. Fixed age bands — no HL mg/kg nebulised figure. SC (0.01 mg/kg/dose, max 0.25 mg, 12 yr and under) and IV infusion regimens are separate in the monograph."},
     ],
     formulations: ["Solution 1% (10 mg/mL) for nebulisation — dilute before use", "Respirator solution 10 mg/mL"],
     metabolism: "Hepatic — sulfation (primary); small fraction excreted unchanged",
@@ -4351,11 +4269,12 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     contraindications: ["Haemodynamic instability / severe hypotension without vasopressor support (loading dose contraindicated)", "Advanced heart block (2nd/3rd degree — without pacemaker)", "Known hypersensitivity to dexmedetomidine", "Acute hepatic failure (impaired metabolism)"],
     dosing: [
  {
-  "value": 1,
+  "min": 0.5,
+  "max": 1,
   "unit": "mcg/kg",
   "perKg": true,
   "route": "IV loading over 10 min (may omit in haemodynamic instability)",
-  "notes": "Child loading 0.5-1 mcg/kg/dose IV over 10 min, then 0.2-1 mcg/kg/hr infusion; HL states no mcg cap (Harriet Lane 24e p.954). This row uses 1 mcg/kg.",
+  "notes": "Child loading 0.5-1 mcg/kg/dose IV over 10 min, then 0.2-1 mcg/kg/hr infusion; HL states no mcg cap (Harriet Lane 24e p.954).",
   "frequency": "Single IV loading dose x 1 over 10 min, then continuous infusion (HL)", "label": "PER DOSE — infant/child ICU sedation loading dose IV over 10 min (HL child figure, limited data; deliberate infant gate; HL states no mcg maximum — no structured cap) (age: at least 1 mo)",
   "minAgeMonths": 1
  }
@@ -4445,8 +4364,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Invasive candidiasis (non-critically ill, azole-susceptible Candida)", "Candida sepsis / candidaemia (step-down after echinocandin)", "Cryptococcal meningitis (step-down consolidation therapy)", "Oropharyngeal/oesophageal candidiasis (when PO not possible)", "Antifungal prophylaxis (high-risk transplant/haematology patients)"],
     contraindications: ["Fluconazole-resistant Candida species (C. krusei — intrinsically resistant; C. glabrata — often resistant)", "Concurrent pimozide, terfenadine, cisapride (severe QTc prolongation)", "Concurrent hepatotoxic drugs (relative)", "Known hypersensitivity to azole antifungals"],
     dosing: [
-      { value: 12, unit: "mg/kg", perKg: true, route: "IV infusion over 60 min (max 200 mg/hr)", frequency: "Loading dose × 1, then 12 mg/kg/day invasive maintenance", maxDose: "800 mg/dose", maxSingleDose_num: 800, notes: "LOADING: 12 mg/kg (max 800 mg). MAINTENANCE (invasive): 12 mg/kg/day (max 800 mg/day) q24h. Candidaemia: 12 mg/kg/day × 14 days (minimum, after blood culture clearance). Infuse at max 200 mg/hr" , label: "Loading dose — child 1 mo and over, invasive candidiasis (then daily-total row below; neonatal interval PMA-banded)", minAgeMonths: 1 },
-      { value: 12, unit: "mg/kg/day", perKg: true, route: "IV infusion over 60 min", frequency: "Once daily", maxDose: "800 mg/day", maxDailyDose_num: 800, label: "Maintenance — child 1 mo and over, invasive candidiasis Q24 hr (daily total, NOT a single dose; neonatal interval PMA-banded)", minAgeMonths: 1, notes: "HL invasive systemic candidiasis/cryptococcal meningitis: 12 mg/kg Q24 hr after the loading dose, maximum 800 mg/day (p.1000). Oropharyngeal/esophageal rows carry 6-12 mg/kg/day with 400/600 mg maxima." },
+      { value: 12, unit: "mg/kg/day", perKg: true, route: "IV infusion over 60 min", frequency: "Once daily", maxDose: "800 mg/day", maxDailyDose_num: 800, label: "Maintenance — child 1 mo and over, invasive candidiasis Q24 hr (daily total, NOT a single dose; neonatal interval PMA-banded)", minAgeMonths: 1, notes: "HL invasive systemic candidiasis/cryptococcal meningitis: 12 mg/kg Q24 hr, maximum 800 mg/dose (p.1000). HL gives no child loading dose for this indication — 12 mg/kg is the maintenance figure, not a loading dose; any loading regimen is specialist/guideline-only and is not calculated here. Oropharyngeal/esophageal rows carry 6-12 mg/kg/day with 400/600 mg maxima." },
       { min: 6, max: 12, unit: "mg/kg/dose", perKg: true, route: "IV/PO", frequency: "Interval by PMA/postnatal table — see notes", label: "Neonate 1 mo and under — PMA-banded maintenance interval table (see notes; not calculable from one row)", maxAgeMonths: 1, calculable: false, doseBasis: "non-calculable", notes: "HL neonatal fluconazole: loading 12-25 mg/kg; maintenance 6-12 mg/kg/dose with PMA/postnatal interval table — postconceptional age 26-29 wk: postnatal 0-14 days Q72 hr, over 14 days Q24 hr; 30 wk and over: Q24 hr (thrush 3-6 mg/kg/dose same intervals). Do NOT default to once daily in a preterm neonate (Harriet Lane 24e p.1000)." },
     ],
     concentrationMgPerMl: 2,
@@ -4495,7 +4413,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Gram-negative sepsis (empirical and targeted)", "Synergistic cover with beta-lactam (Enterococcal/Listeria infections)", "Urinary tract infections (severe, systemic)", "Febrile neutropenia (with broad-spectrum beta-lactam)", "Neonatal sepsis (with ampicillin)"],
     contraindications: ["Known hypersensitivity to aminoglycosides", "Myasthenia gravis (neuromuscular blockade risk)", "Pre-existing significant hearing loss (relative)"],
     dosing: [
-      { value: 7.5, unit: "mg/kg/day", perKg: true, route: "IV infusion over 30–60 min", frequency: "Divided every 8 hr, OR once daily (extended-interval 5–7 mg/kg q24h)", maxDose: "500 mg/day", adultMaxDose_num: 500, label: "Daily total — divided q8h or once-daily extended-interval (over 1 month)", doseBasis: "per-day", minAgeMonths: 1, minAgeExclusive: true, notes: "Daily total, not a single dose. Extended-interval preferred: 5–7 mg/kg q24h (>1 mo). Neonates: 4–5 mg/kg q24–48h (gestational age–adjusted). Traditional TID dosing: 2.5 mg/kg q8h. Target peak 5–10 mg/L (TID dosing), trough <2 mg/L" },
+      { value: 7.5, unit: "mg/kg/day", perKg: true, route: "IV infusion over 30–60 min", frequency: "Divided every 8 hr", maxDose: "500 mg/day", adultMaxDose_num: 500, label: "DAILY TOTAL — child over 1 month, conventional divided Q8 hr (HL; NOT a single dose, NOT once-daily)", doseBasis: "per-day", minAgeMonths: 1, minAgeExclusive: true, notes: "HL child (eGFR over 75): 7.5 mg/kg/day divided Q8 hr (2.5 mg/kg/dose) — daily total, NEVER give 7.5 mg/kg as one dose. Once-daily extended-interval dosing is a different regimen with centre-specific dose/cap and is not calculated from this row. Neonatal dosing is PMA-banded. TDM and renal monitoring required; the 500 mg/day structured ceiling is an app safety ceiling, not an HL maximum." },
     ],
     concentrationMgPerMl: 40,
     formulations: ["Injection 40 mg/mL (1 mL and 2 mL vials)", "Premixed infusion bags various concentrations"],
@@ -4541,20 +4459,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Adrenal crisis (Addisonian crisis) — emergency treatment", "Septic shock (refractory to vasopressors — relative adrenal insufficiency)", "Status asthmaticus (severe, when PO or IV methylprednisolone not available)", "Anaphylaxis (tertiary agent — after adrenaline and antihistamine)", "Acute adrenal insufficiency in CAH (congenital adrenal hyperplasia)"],
     contraindications: ["Active systemic fungal infection (without antifungal)", "Live vaccines during treatment (relative)", "Septic shock without relative adrenal insufficiency (no benefit from routine supplementation)"],
     dosing: [
-      {
- "min": 1,
- "max": 2,
- "unit": "mg/kg/dose",
- "perKg": true,
- "route": "IV bolus over 5 min, or infusion",
- "frequency": "Every 6–8 hr",
- "maxDose": "100 mg/dose",
- "adultMaxDose_num": 100,
- "notes": "Harriet Lane hydrocortisone (p.1029) dosing varies by indication (adrenal insufficiency load/maintenance vs other uses). A generic 1-2 mg/kg Q6-8 hr row cannot be verified as universal; not calculable. Use indication-specific protocol.",
- "label": "UNVERIFIED generic figure — hydrocortisone stress dosing is indication-specific (adrenal crisis vs shock)",
- "calculable": false,
- "doseBasis": "non-calculable"
-},
+      {"unit": "mg/kg/day", "perKg": true, "route": "IV", "frequency": "By indication — see notes", "label": "Child — indication-specific hydrocortisone, no generic IV dose calculated (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e p.1029-1030: status asthmaticus child optional load 4-8 mg/kg/dose IV (max 250 mg), maintenance 8 mg/kg/day IV divided Q6 hr; anti-inflammatory/immunosuppressive child IM/IV 1-5 mg/kg/day divided Q12-24 hr; physiologic replacement and acute adrenal insufficiency are in Chapter 10 and are not encoded here. Shock stress dosing is a unit/consultant protocol. No generic Q6-8 hr figure is calculated."},
     ],
     formulations: ["Hydrocortisone sodium succinate 100 mg powder for reconstitution (+ 2 mL diluent)", "Hydrocortisone 50 mg/mL solution"],
     metabolism: "Hepatic — 11β-hydroxysteroid dehydrogenase and CYP3A4; inactive cortisone as primary metabolite",
@@ -4609,7 +4514,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
  "max": 60,
  "unit": "mg/kg",
  "perKg": true,
- "route": "IV loading over 15 min (status epilepticus)",
+ "route": "IV/IO loading over 10 min (refractory status epilepticus)",
  "maxDose": "4500 mg",
  "adultMaxDose_num": 4500,
  "notes": "Refractory status epilepticus: 60 mg/kg IV/IO over 10 min once, max 4500 mg (Harriet Lane 24e p.1073). Lower loading doses invite under-treatment in refractory SE.",
@@ -4640,10 +4545,10 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "max": 75,
   "unit": "mg/kg",
   "perKg": true,
-  "route": "IV infusion over 20–30 min (asthma) or 2–4 hr (hypomagnesaemia)",
+  "route": "IV infusion over 20 min (acute asthma only)",
   "maxDose": "2000 mg/dose",
   "adultMaxDose_num": 2000,
-  "notes": "Child acute asthma 25-75 mg/kg/dose IV over 20 min once, max 2 g/dose (Harriet Lane 24e p.1090). Hypomagnesaemia regimens differ.",
+  "notes": "Child acute asthma 25-75 mg/kg/dose IV over 20 min once, max 2 g/dose (Harriet Lane 24e p.1090). Hypomagnesaemia is a different HL regimen (25-50 mg/kg/dose IV/IM Q4-6 hr, max 2 g/dose) and is not this asthma row.",
   "frequency": "Single IV dose over 20 min (asthma)",
   "label": "PER DOSE — child 12 mo and over, acute asthma IV single dose (HL child 25-75 mg/kg, max 2 g)",
   "minAgeMonths": 12,
@@ -4708,7 +4613,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   "minAgeMonths": 1
  }
 ,
-{"value": 400, "unit": "mg/dose", "perKg": false, "route": "Inhaled powder (10 capsules of 40 mg)", "frequency": "Twice daily (morning and 2-3 hr before bedtime)", "doseBasis": "fixed", "label": "PER DOSE \u2014 age 6 yr and over, cystic fibrosis maintenance inhaled mannitol (HL; NOT the IV ICP dose)", "minAgeMonths": 72, "maxSingleDose_num": 400, "maxDailyDose_num": 800, "maxDose": "400 mg/dose", "notes": "HL inhalational use, cystic fibrosis maintenance (Bronchitol, after passing tolerance test), child 6 yr and over/adult (limited data under 18 yr): inhale contents of 10 capsules (400 mg) BID, morning and 2-3 hr before bedtime; use inhaled short-acting bronchodilator 5-15 min prior to each dose (p.1092). Do not swallow capsules."}
+{"value": 400, "unit": "mg/dose", "perKg": false, "route": "Inhaled powder (10 capsules of 40 mg)", "frequency": "Twice daily (morning and 2-3 hr before bedtime)", "doseBasis": "fixed", "label": "PER DOSE \u2014 age 6 yr and over, cystic fibrosis maintenance inhaled mannitol (HL; NOT the IV ICP dose)", "minAgeMonths": 72, "maxSingleDose_num": 400, "maxDailyDose_num": 800, "maxDose": "400 mg/dose", "notes": "HL: inhaled maintenance treatment in cystic fibrosis for a child 6 yr and over, only after a tolerance test is passed (Bronchitol)/adult (limited data under 18 yr): inhale contents of 10 capsules (400 mg) BID, morning and 2-3 hr before bedtime; use inhaled short-acting bronchodilator 5-15 min prior to each dose (p.1092). Do not swallow capsules."}
 ],
     concentrationMgPerMl: 200,
     formulations: ["Mannitol 20% solution (200 mg/mL — 100 mL, 250 mL, 500 mL bottles)", "Mannitol 15% solution (150 mg/mL)", "Administer via IV filter — mannitol can crystallise"],
@@ -4959,8 +4864,8 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     dosing: [
       { min: 7.5, max: 12.5, unit: "mg/kg/dose", perKg: true, route: "IV infusion over 15 min", frequency: "Every 6 hr — gestation/age band, see notes", label: "IV — neonate, 1 mo and under (gestation-banded daily cap, see notes)", maxAgeMonths: 1, calculable: false, doseBasis: "non-calculable", notes: "Harriet Lane IV neonatal maxima are gestation-banded: under 32 wk gestation 7.5-10 mg/kg/dose q6h, max 40 mg/kg/day; 32 wk or over and 28 days or under 12.5 mg/kg/dose q6h, max 50 mg/kg/day. Select the gestation band; daily maximum counts all routes. Infuse over minimum 15 min." },
       { value: 15, unit: "mg/kg/dose", perKg: true, route: "IV infusion over 15 min", frequency: "Every 6 hr", maxDailyDosePerKg_num: 60, label: "IV — infant over 1 mo to under 2 yr (max 60 mg/kg/day)", minAgeMonths: 1, minAgeExclusive: true, maxAgeMonths: 24, maxAgeExclusive: true, notes: "15 mg/kg/dose q6h, maximum 60 mg/kg/day counting all routes (Harriet Lane 24e)." },
-      { min: 12.5, max: 15, unit: "mg/kg/dose", perKg: true, route: "IV infusion over 15 min", frequency: "Every 4-6 hr", maxDose: "750 mg/dose", maxSingleDose_num: 750, maxDailyDose_num: 3750, maxDailyDosePerKg_num: 75, label: "IV — child 2 yr and over, under 50 kg (max 75 mg/kg/day, 750 mg/dose)", minAgeMonths: 24, maxWeightKg: 50, maxWeightExclusive: true, notes: "15 mg/kg q6h or 12.5 mg/kg q4h; maximum 75 mg/kg/day up to 3750 mg/day, single dose up to 750 mg under 50 kg (Harriet Lane 24e)." },
-      { min: 12.5, max: 15, unit: "mg/kg/dose", perKg: true, route: "IV infusion over 15 min", frequency: "Every 4-6 hr", maxDose: "1000 mg/dose", maxSingleDose_num: 1000, maxDailyDose_num: 4000, maxDailyDosePerKg_num: 75, label: "IV — child 2 yr and over, 50 kg and over (max 75 mg/kg/day, 1000 mg/dose)", minAgeMonths: 24, minWeightKg: 50, notes: "Maximum 75 mg/kg/day up to 4000 mg/day, single dose up to 1000 mg at 50 kg and over (Harriet Lane 24e)." },
+      { min: 12.5, max: 15, unit: "mg/kg/dose", perKg: true, route: "IV infusion over 15 min", frequency: "15 mg/kg Q6 hr OR 12.5 mg/kg Q4 hr — never 15 mg/kg Q4 hr", maxDose: "750 mg/dose", maxSingleDose_num: 750, maxDailyDose_num: 3750, maxDailyDosePerKg_num: 75, label: "IV — child 2 yr and over, under 50 kg (max 75 mg/kg/day, 750 mg/dose)", minAgeMonths: 24, maxWeightKg: 50, maxWeightExclusive: true, notes: "15 mg/kg q6h or 12.5 mg/kg q4h; maximum 75 mg/kg/day up to 3750 mg/day, single dose up to 750 mg under 50 kg (Harriet Lane 24e)." },
+      { min: 12.5, max: 15, unit: "mg/kg/dose", perKg: true, route: "IV infusion over 15 min", frequency: "15 mg/kg Q6 hr OR 12.5 mg/kg Q4 hr — never 15 mg/kg Q4 hr", maxDose: "1000 mg/dose", maxSingleDose_num: 1000, maxDailyDose_num: 4000, maxDailyDosePerKg_num: 75, label: "IV — child 2 yr and over, 50 kg and over (max 75 mg/kg/day, 1000 mg/dose)", minAgeMonths: 24, minWeightKg: 50, notes: "Maximum 75 mg/kg/day up to 4000 mg/day, single dose up to 1000 mg at 50 kg and over (Harriet Lane 24e). HL adolescent 13 yr and over at 50 kg and over is FIXED 1000 mg Q6 hr OR 650 mg Q4 hr, max 4000 mg/day — do not apply 12.5 mg/kg Q4 hr to a heavy adolescent." },
     ],
     concentrationMgPerMl: 10,
     formulations: ["IV solution 10 mg/mL (50 mL = 500 mg; 100 mL = 1000 mg ready-to-use glass bottle)"],
@@ -5112,19 +5017,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     indications: ["Status epilepticus (second/third-line — after benzodiazepines ± levetiracetam/phenytoin)", "Acute seizure management (when PO valproate not possible)", "Maintenance antiepileptic therapy IV (1:1 PO conversion)", "Generalised epilepsies (absences, myoclonic, tonic-clonic)", "Lennox-Gastaut syndrome"],
     contraindications: ["Age <2 years with suspected mitochondrial disease (risk of fatal hepatotoxicity)", "Urea cycle disorders (hyperammonaemia)", "Personal/family history of valproate-associated hepatotoxicity", "Pancreatitis history", "Concurrent carbapenem antibiotics (reduce valproate levels 60–80% — avoid combination)"],
     dosing: [
- {
-  "min": 20,
-  "max": 40,
-  "unit": "mg/kg",
-  "perKg": true,
-  "route": "IV loading over 15 min (status epilepticus)",
-  "maxDose": "3000 mg/dose",
-  "adultMaxDose_num": 3000,
-  "notes": "Harriet Lane valproate (p.1263): load 20 mg/kg/dose, maintenance 10-15 mg/kg/dose Q8 hr. A 20-40 mg/kg status loading row exceeds the monograph figure at its top; not calculable as written. Maximum: 3000 mg/loading dose.",
-  "label": "UNVERIFIED loading range — HL valproate load is 20 mg/kg/dose; 40 mg/kg not verified in monograph",
-  "calculable": false,
-  "doseBasis": "non-calculable"
- }
+ {"unit": "mg/kg/day", "perKg": true, "route": "IV", "frequency": "Same daily dose divided Q6 hr — see notes", "label": "Child — HL IV dose equals the oral daily dose, no IV loading row calculated (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e p.1263: intravenous valproate (only when PO is not possible) uses the same oral daily dose divided Q6 hr, converting back to PO as soon as possible; oral seizures initial 10-15 mg/kg/day, maintenance 30-60 mg/kg/day. The monograph loading figure is for the rectal route (limited data), not IV status epilepticus, and IV infusion rate limits apply. Status epilepticus loading must come from the local status protocol/consultant — no IV loading range is shown or calculated here."}
 ],
     concentrationMgPerMl: 100,
     formulations: ["Sodium valproate concentrate 100 mg/mL for infusion (10 mL vial = 400 mg)"],
@@ -5144,8 +5037,8 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
     dosing: [
       { value: 10, unit: "mg/kg/dose", perKg: true, route: "IV infusion over minimum 60 min", frequency: "Interval by PMA/PNA table — see notes", label: "Neonate, 1 mo and under — bacteraemia (interval table, not calculated)", maxAgeMonths: 1, calculable: false, doseBasis: "non-calculable", notes: "Harriet Lane neonatal vancomycin: bacteraemia 10 mg/kg/dose, meningitis/pneumonia 15 mg/kg/dose, interval by postmenstrual age (PMA) and postnatal age (PNA): PMA 29 wk or under — 0-14 days q18h, over 14 days q12h; PMA 30-36 wk — 0-14 days q12h, over 14 days q8h; PMA 37-44 wk — 0-7 days q12h, over 7 days q8h; PMA 45 wk or over — q6h. The q6h child interval must never be applied to a neonate. AUC/TDM-guided." },
       { value: 15, unit: "mg/kg/dose", perKg: true, route: "IV infusion over minimum 60 min", frequency: "Interval by PMA/PNA table — see notes", label: "Neonate, 1 mo and under — meningitis/pneumonia (interval table, not calculated)", maxAgeMonths: 1, calculable: false, doseBasis: "non-calculable", notes: "15 mg/kg/dose with the PMA/PNA interval table in the bacteraemia row above (q6h only at PMA 45 wk or over). AUC/TDM-guided." },
-      { value: 15, unit: "mg/kg/dose", perKg: true, route: "IV infusion over minimum 60 min", frequency: "Every 6 hr", maxDose: "2500 mg/dose", maxSingleDose_num: 2500, label: "Standard dosing — infant over 1 mo and child", minAgeMonths: 1, minAgeExclusive: true, notes: "15 mg/kg/dose every 6 hours from 1 month (adolescents q6-8h), AUC-guided. Maximum 2.5 g/dose. Infuse at 10 mg/min or slower (60 min minimum)." },
-      { value: 20, unit: "mg/kg/dose", perKg: true, route: "IV infusion over minimum 60 min", frequency: "Every 6 hr", maxDose: "2500 mg/dose", maxSingleDose_num: 2500, label: "Meningitis / pneumonia (escalation) — infant over 1 mo and child", minAgeMonths: 1, minAgeExclusive: true, notes: "20 mg/kg/dose every 6 hours for meningitis/pneumonia from 1 month, AUC-guided." },
+      { value: 15, unit: "mg/kg/dose", perKg: true, route: "IV infusion over minimum 60 min", frequency: "Q6 hr (1 mo-12 yr); adolescent over 12 yr Q6-8 hr, older adolescent Q8 hr", maxDose: "2500 mg/dose", maxSingleDose_num: 2500, label: "Standard dosing — infant over 1 mo and child", minAgeMonths: 1, minAgeExclusive: true, notes: "15 mg/kg/dose every 6 hours from 1 month (adolescents q6-8h), AUC-guided. Maximum 2.5 g/dose. Infuse at 10 mg/min or slower (60 min minimum)." },
+      { value: 20, unit: "mg/kg/dose", perKg: true, route: "IV infusion over minimum 60 min", frequency: "Q6 hr (1 mo-12 yr); adolescent over 12 yr Q6-8 hr, older adolescent Q8 hr", maxDose: "2500 mg/dose", maxSingleDose_num: 2500, label: "Meningitis / pneumonia (escalation) — infant over 1 mo and child", minAgeMonths: 1, minAgeExclusive: true, notes: "20 mg/kg/dose every 6 hours for meningitis/pneumonia from 1 month, AUC-guided." },
     ],
     concentrationMgPerMl: 5,
     formulations: ["Vial 500 mg and 1 g powder (reconstitute → dilute in NS or D5W to 5 mg/mL for standard infusion)"],
