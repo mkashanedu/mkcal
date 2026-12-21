@@ -113,7 +113,8 @@ export function aaGradient(fio2: number, paco2MmHg: number, pao2MmHg: number): n
 
 /**
  * Expected (normal) A–a gradient on room air ≈ age/4 + 4 mmHg
- * (standard bedside rule). Worked example: age 20 → 9 mmHg; age 60 → 19.
+ * (ADULT bedside rule — no paediatric validation; callers must gate
+ * age >= 18). Worked example: age 20 → 9 mmHg; age 60 → 19.
  */
 export function expectedAaGradient(ageYears: number): number {
   return fin(ageYears) ? finOrNaN(ageYears / 4 + 4) : NaN;

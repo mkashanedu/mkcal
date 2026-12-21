@@ -170,15 +170,15 @@ export default function CalculatorScreen() {
               ]}
               numberOfLines={1}
             >
-              PeadsCal
+              Drug Calculator
             </Text>
             <Text
               style={[
                 styles.headerSubtitle,
-                { color: isDark ? "#83ACA1" : "#8A9BB0", fontFamily: "Inter_400Regular" },
+                { color: isDark ? "#83ACA1" : "#5B6B7C", fontFamily: "Inter_400Regular" },
               ]}
             >
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson • {DRUGS.length} drugs
+              Pediatric Clinical Guide • References shown per drug • {DRUGS.length} drug entries
             </Text>
           </View>
           <TouchableOpacity
@@ -346,19 +346,19 @@ export default function CalculatorScreen() {
         </View>
 
         {/* Search bar */}
-        <View style={[styles.searchBar, { backgroundColor: isDark ? "#041B16" : "#EBF5FB" }]}>
-          <Feather name="search" size={16} color={isDark ? "#4D6E88" : Colors.light.tint} />
+        <View style={[styles.searchBar, { backgroundColor: isDark ? "#0B352B" : "#FFFFFF", borderWidth: 1.5, borderColor: isDark ? "#1D5243" : "#DCE7EF" }]}>
+          <Feather name="search" size={18} color={isDark ? "#2DD4BF" : Colors.light.tint} />
           <TextInput
             style={[styles.searchInput, { color: isDark ? "#FFFFFF" : "#0D1B2A", fontFamily: "Inter_400Regular" }]}
             placeholder="Search drugs, indications..."
-            placeholderTextColor={isDark ? "#83ACA1" : "#8A9BB0"}
+            placeholderTextColor={isDark ? "#83ACA1" : "#5B6B7C"}
             value={search}
             onChangeText={setSearch}
             returnKeyType="search"
           />
           {search.length > 0 && (
-            <Pressable onPress={() => setSearch("")}>
-              <Feather name="x" size={16} color={isDark ? "#83ACA1" : "#8A9BB0"} />
+            <Pressable onPress={() => setSearch("")} accessibilityRole="button" accessibilityLabel="Clear search" style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", marginRight: -8 }}>
+              <Feather name="x" size={16} color={isDark ? "#83ACA1" : "#5B6B7C"} />
             </Pressable>
           )}
         </View>
@@ -502,7 +502,7 @@ export default function CalculatorScreen() {
                       <Text
                         style={[
                           styles.drugBlockGeneric,
-                          { color: isDark ? "#83ACA1" : "#8A9BB0", fontFamily: "Inter_400Regular", fontSize: Math.round(12 * textScale) },
+                          { color: isDark ? "#83ACA1" : "#5B6B7C", fontFamily: "Inter_400Regular", fontSize: Math.round(12 * textScale) },
                         ]}
                       >
                         {drug.genericName}
@@ -553,8 +553,7 @@ export default function CalculatorScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   hamburgerBtn: {
-    width: 38,
-    height: 38,
+    width: 48, height: 48,
     borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
@@ -583,9 +582,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingHorizontal: 14,
+    minHeight: 48,
+    borderRadius: 24,
     marginTop: 4,
     flexShrink: 0,
   },
@@ -608,8 +607,8 @@ const styles = StyleSheet.create({
     width: 44,
   },
   compactInput: {
-    width: 70,
-    height: 32,
+    width: 78,
+    height: 52,
     borderRadius: 8,
     paddingHorizontal: 6,
     fontSize: 17,
@@ -621,30 +620,35 @@ const styles = StyleSheet.create({
     padding: 2,
     gap: 2,
   },
+  // O2: kg/lbs and yrs/mths are safety-critical taps — they were
+  // ~20 px tall. 48 px, readable text.
   pill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: 14,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 8,
   },
-  pillText: { fontSize: 11 },
+  pillText: { fontSize: 13 },
   convText: { fontSize: 11 },
   resetMiniSpacer: { flex: 1 },
   resetMini: {
-    width: 28,
-    height: 28,
+    width: 48,
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
   },
   weightWarning: {
-    fontSize: 10,
+    fontSize: 12,
+    lineHeight: 17,
     color: "#E53E3E",
     fontWeight: "700",
     marginLeft: 4,
   },
   quickWeightList: { gap: 5, paddingTop: 2 },
   quickWeightBtn: {
-    width: 40,
-    height: 28,
+    minWidth: 52,
+    height: 48,
     borderRadius: 7,
     alignItems: "center",
     justifyContent: "center",
@@ -652,7 +656,7 @@ const styles = StyleSheet.create({
   },
   quickWeightText: { fontSize: 12 },
   catList: { gap: 6, paddingBottom: 10 },
-  catChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
+  catChip: { paddingHorizontal: 14, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 24 },
   catChipText: { fontSize: 12 },
   searchBar: {
     flexDirection: "row",
@@ -660,10 +664,10 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 8,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 56,
     borderRadius: 12,
   },
-  searchInput: { flex: 1, fontSize: 14, padding: 0 },
+  searchInput: { flex: 1, fontSize: 16, padding: 0 },
   scrollContent: { padding: 12, gap: 10 },
 
   // Drug blocks

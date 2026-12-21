@@ -250,7 +250,7 @@ const MONOVALENT_MMOL = new Set(["na", "k", "cl", "hco3", "be", "lactate", "bhb"
 const SAME_VALUE_ALIASES: Record<string, string[]> = {
   "ug/dl": ["mcg/dl"], // iron/TIBC/cortisol primary µg/dL (m1)
   "mmhg": ["torr"], // 1 torr = 1 mmHg for clinical pressures (m1)
-  "u/ml": ["ku/l", "iu/ml"], // CA-125/19-9: 1 kU/L = 1 U/mL = 1 IU/mL (m1)
+  "u/ml": ["ku/l", "iu/ml"], // 1 kU/L = 1 U/mL = 1 IU/mL (m1; generic unit identity)
   "mg/l": ["ug/ml", "mcg/ml"], // vancomycin/aminoglycosides: 1 mg/L = 1 µg/mL
   "ng/ml": ["ug/l", "mcg/l"], // digoxin/tacrolimus: 1 ng/mL = 1 µg/L
   "pg/ml": ["ng/l"], // BNP/NT-proBNP/PTH: 1 pg/mL = 1 ng/L
@@ -358,8 +358,6 @@ const EXTRA_CONVERSIONS: Record<string, { unit: string; factor: number }[]> = {
   lipase: [{ unit: "µkat/L", factor: 1 / 60 }],
   "fluid-ada": [{ unit: "µkat/L", factor: 1 / 60 }],
   // Tumour markers printed per litre: 1 U/mL = 1000 U/L exactly.
-  ca125: [{ unit: "U/L", factor: 1000 }],
-  ca199: [{ unit: "U/L", factor: 1000 }],
   // loop6 M7 exact alternates (denominator-exact, no assay factor):
   // fraction 0–1 vs %; cystatin C mg/dL (10x mg/L); pg/mL vs ng/mL
   // class (1000x). Missing unit on these refuses via hasUnitRisk.
@@ -372,8 +370,6 @@ const EXTRA_CONVERSIONS: Record<string, { unit: string; factor: number }[]> = {
   ntprobnp: [{ unit: "ng/mL", factor: 0.001 }],
   ferritin: [{ unit: "ng/L", factor: 1000 }],
   tacrolimus: [{ unit: "pg/mL", factor: 1000 }],
-  cea: [{ unit: "pg/mL", factor: 1000 }],
-  psa: [{ unit: "pg/mL", factor: 1000 }],
   il6: [{ unit: "ng/mL", factor: 0.001 }],
   // loop7 M6: BDG primary pg/mL; ng/mL is 1000x (0.08 ng/mL = 80 pg/mL,
   // the Fungitell positive category) — exact conversion + unit-risk
@@ -399,7 +395,7 @@ const UNIT_RISK_ONLY = new Set([
   // barrier enough for a 1000x slip.
   "spo2", "scvo2", "tsat", // fraction 0–1 vs %
   "cystatin-c", // mg/L primary, mg/dL is 10x
-  "pct", "bnp", "ntprobnp", "ferritin", "tacrolimus", "cea", "psa",
+  "pct", "bnp", "ntprobnp", "ferritin", "tacrolimus",
   "il6", "pth", // pg/mL vs ng/mL class
   "bdg", // pg/mL primary vs ng/mL 1000x (loop7 M6)
 ]);

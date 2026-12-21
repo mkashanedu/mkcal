@@ -32,6 +32,7 @@ import {
   calculateInfusionRate,
   convertDoseUnit,
   evaluateGuardrails,
+  resolveInfusionRange,
   formatConcentration,
   formatDoseValue,
   formatRate,
@@ -134,6 +135,7 @@ export default function InfusionDetailScreen() {
     weight: weightKg,
     weightConfirmed,
     weightUnit,
+    ageMonths,
   } = useWeight();
   const { isDark } = useTheme();
   const { isFav, toggleFav } = useFavorites();
@@ -152,6 +154,12 @@ export default function InfusionDetailScreen() {
   const [vialConcInput, setVialConcInput] = useState("");
   const [guardConfirmed, setGuardConfirmed] = useState(false);
   const [unitSwitchError, setUnitSwitchError] = useState("");
+  const [bandLabel, setBandLabel] = useState<string | undefined>(undefined);
+  const resolvedRange = selectedDrug ? resolveInfusionRange(selectedDrug, ageMonths ?? null, bandLabel) : null;
+  useEffect(() => { // age/indication band change: dose resets to that band, never carries a wider-band dose
+    if (selectedDrug && resolvedRange) { setDoseInput(String(resolvedRange.typicalDose ?? resolvedRange.minDose)); setDoseUnit(selectedDrug.primaryUnit); setGuardConfirmed(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDrug?.id, ageMonths, bandLabel]);
   usePatientChangeReset(() => { // census: infusion dose/dilution/confirmations never carry (M1)
     setDoseInput(selectedDrug ? String(selectedDrug.typicalDose ?? selectedDrug.minDose) : "");
     setDoseUnit(selectedDrug?.primaryUnit ?? "mcg/kg/min");
@@ -240,9 +248,9 @@ export default function InfusionDetailScreen() {
     if (!selectedDrug) return null;
     return evaluateGuardrails({
       drug: selectedDrug, dose: doseNum, doseUnit, weightKg: weightNum,
-      rateMLhr, containerML,
+      rateMLhr, containerML, ageMonths: ageMonths ?? null, bandLabel,
     });
-  }, [selectedDrug, doseNum, doseUnit, weightNum, rateMLhr, containerML]);
+  }, [selectedDrug, doseNum, doseUnit, weightNum, rateMLhr, containerML, ageMonths, bandLabel]);
   const guardBlocked = !!guardrails && guardrails.level === "danger" && !guardConfirmed;
 
   const rateStr   = formatRate(rateMLhr);
@@ -277,10 +285,10 @@ export default function InfusionDetailScreen() {
   const rangeInCurrentUnit = (() => {
     if (!selectedDrug) return null;
     if (doseUnit === selectedDrug.primaryUnit) {
-      return { min: selectedDrug.minDose, max: selectedDrug.maxDose };
+      return { min: resolvedRange?.minDose ?? selectedDrug.minDose, max: resolvedRange?.maxDose ?? selectedDrug.maxDose };
     }
-    const min = convertDoseUnit(selectedDrug.minDose, selectedDrug.primaryUnit, doseUnit, weightNum, { mmolPerMg: selectedDrug.mmolPerMg });
-    const max = convertDoseUnit(selectedDrug.maxDose, selectedDrug.primaryUnit, doseUnit, weightNum, { mmolPerMg: selectedDrug.mmolPerMg });
+    const min = convertDoseUnit(resolvedRange?.minDose ?? selectedDrug.minDose, selectedDrug.primaryUnit, doseUnit, weightNum, { mmolPerMg: selectedDrug.mmolPerMg });
+    const max = convertDoseUnit(resolvedRange?.maxDose ?? selectedDrug.maxDose, selectedDrug.primaryUnit, doseUnit, weightNum, { mmolPerMg: selectedDrug.mmolPerMg });
     return isFinite(min) && isFinite(max) ? { min, max } : null;
   })();
 
@@ -387,21 +395,25 @@ export default function InfusionDetailScreen() {
                   <Feather name="plus" size={16} color={SEC} />
                 </TouchableOpacity>
                 <View style={styles.doseRangeBox}>
-                  <Text style={[styles.doseRangeLabel, { color: MUTED }]}>Normal Range</Text>
+                  <Text style={[styles.doseRangeLabel, { color: MUTED }]}>{selectedDrug.minDose === selectedDrug.maxDose ? "Single HL rate" : "Normal Range"}</Text>
                   <Text style={[styles.doseRange, { color: selectedDrug.color }]}>
                     {rangeInCurrentUnit
-                      ? `${formatDoseValue(rangeInCurrentUnit.min)} – ${formatDoseValue(rangeInCurrentUnit.max)}`
-                      : `${selectedDrug.minDose} – ${selectedDrug.maxDose}`}
+                      ? (rangeInCurrentUnit.min === rangeInCurrentUnit.max
+                          ? formatDoseValue(rangeInCurrentUnit.min)
+                          : `${formatDoseValue(rangeInCurrentUnit.min)} – ${formatDoseValue(rangeInCurrentUnit.max)}`)
+                      : (selectedDrug.minDose === selectedDrug.maxDose
+                          ? `${selectedDrug.minDose}`
+                          : `${selectedDrug.minDose} – ${selectedDrug.maxDose}`)}
                   </Text>
                   <Text style={[styles.doseRangeUnit, { color: MUTED }]}>{rangeInCurrentUnit ? doseUnit : selectedDrug.primaryUnit}</Text>
                 </View>
               </View>
 
-              {selectedDrug.typicalDose !== undefined && (
-                <TouchableOpacity style={styles.typicalBtn} onPress={() => { setDoseInput(String(selectedDrug.typicalDose)); setDoseUnit(selectedDrug.primaryUnit); setUnitSwitchError(""); }}>
+              {resolvedRange?.typicalDose !== undefined && (
+                <TouchableOpacity style={styles.typicalBtn} onPress={() => { setDoseInput(String(resolvedRange?.typicalDose)); setDoseUnit(selectedDrug.primaryUnit); setUnitSwitchError(""); }}>
                   <Feather name="zap" size={12} color={selectedDrug.color} />
                   <Text style={[styles.typicalBtnText, { color: selectedDrug.color }]}>
-                    Typical: {selectedDrug.typicalDose} {selectedDrug.primaryUnit}
+                    Typical: {resolvedRange?.typicalDose} {selectedDrug.primaryUnit}
                   </Text>
                 </TouchableOpacity>
               )}
@@ -420,6 +432,17 @@ export default function InfusionDetailScreen() {
               {!!unitSwitchError && (
                 <Text style={styles.unitSwitchError}>{unitSwitchError}</Text>
               )}
+              {!!selectedDrug.selectableBands?.length && (
+                <View style={styles.unitRow}>
+                  {selectedDrug.selectableBands.map((b) => (
+                    <TouchableOpacity key={b.label} style={[styles.unitChip, { borderColor: BORDER, backgroundColor: BG }, (bandLabel ?? selectedDrug.selectableBands![0].label) === b.label && { backgroundColor: selectedDrug.color, borderColor: selectedDrug.color }]} onPress={() => setBandLabel(b.label)}>
+                      <Text style={[styles.unitChipText, { color: SEC }, (bandLabel ?? selectedDrug.selectableBands![0].label) === b.label && { color: "#fff", fontWeight: "700" }]}>{b.label}: {b.minDose}–{b.maxDose}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+              {!!resolvedRange?.label && <Text style={[styles.rangeNote, { color: TEXT, fontWeight: "700" }]}>Band applied: {resolvedRange.label} ({resolvedRange.minDose}–{resolvedRange.maxDose} {selectedDrug.primaryUnit}){resolvedRange.note ? " — " + resolvedRange.note : ""}</Text>}
+              {!!resolvedRange?.warning && <Text style={[styles.rangeNote, { color: "#B91C1C", fontWeight: "700" }]} accessibilityRole="alert">{resolvedRange.warning}</Text>}
               {!!selectedDrug.rangeNote && (
                 <Text style={[styles.rangeNote, { color: MUTED }]}>{selectedDrug.rangeNote}</Text>
               )}
@@ -748,8 +771,8 @@ const styles = StyleSheet.create({
 
   doseRow: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 10 },
   stepBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  doseInput: { fontSize: 36, fontWeight: "900", borderBottomWidth: 3, paddingBottom: 4, minWidth: 120, letterSpacing: -1 },
-  doseRangeBox: { alignItems: "flex-end", flex: 1 },
+  doseInput: { fontSize: 36, fontWeight: "900", borderBottomWidth: 3, paddingBottom: 4, flex: 1, minWidth: 50, letterSpacing: -1 }, // K3: web input intrinsic width crushed Normal Range
+  doseRangeBox: { alignItems: "flex-end", flexShrink: 0, minWidth: 88 },
   doseRangeLabel: { fontSize: 10, fontWeight: "700", letterSpacing: 0.5, textTransform: "uppercase" },
   doseRange: { fontSize: 15, fontWeight: "800", marginTop: 2 },
   doseRangeUnit: { fontSize: 10, marginTop: 1 },

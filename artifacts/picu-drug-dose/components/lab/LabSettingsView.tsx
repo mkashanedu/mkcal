@@ -14,6 +14,7 @@ import { Feather } from "@expo/vector-icons";
 import { AGE_BANDS, AgeBand, LAB_PANELS, LabPanel, LabSex, formatLabRange, getRange, isSexSpecific, isSubAgeComposite } from "@/constants/labRanges";
 import { CCard, CChip, CRef, CTitle, palette, useTs } from "@/components/cardiac/CardiacUI";
 import { ByokSettings } from "@/components/ai/ByokSettings";
+import { AI_PHOTO_FEATURES_ENABLED } from "@/constants/features";
 import { lt } from "@/lib/labI18n";
 import { CustomRanges, LabLang, MAX_PANEL_NOTE_CHARS, PanelNotes, customKey, getCustomRange } from "@/lib/labStore";
 import { mergeCustomCandidate, parseRangeBound, validateCustomRange } from "@/lib/labParse";
@@ -269,7 +270,7 @@ export function LabSettingsView({ isDark, lang, customs, onChange, panelNotes, o
         </Text>
       </CCard>
 
-      <ByokSettings isDark={isDark} initialDraft={byokDraft} onDraftChange={onByokDraftChange} currentDraft={currentByokDraft} />
+      {AI_PHOTO_FEATURES_ENABLED ? <ByokSettings isDark={isDark} initialDraft={byokDraft} onDraftChange={onByokDraftChange} currentDraft={currentByokDraft} /> : null}
 
       <CCard isDark={isDark}>
         <CTitle isDark={isDark}>1 · Panel</CTitle>

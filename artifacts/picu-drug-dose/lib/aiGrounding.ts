@@ -182,7 +182,7 @@ export function lesionToEntry(l: LesionPathway): GroundingEntry {
     indications: [l.short, `Post-op SpO2 target: ${l.spo2}`],
     notes: `${l.intro}\n${sectionText}`,
     warnings: l.watchFor.length ? l.watchFor : undefined,
-    reference: "PeadsCal Cardiac Surgery pathways (ICU Cardiac Information Folder)",
+    reference: `PeadsCal lesion pathway, own words — ${l.source}`,
   };
 }
 

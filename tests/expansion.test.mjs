@@ -424,7 +424,7 @@ test("tox: NAC 3-bag regimen at 10 kg = 1500/500/1000 mg, vols 30/70/140 mL, tot
 test("tox: naloxone headline bolus is FULL reversal 0.1 mg/kg capped 2 mg; titration kept separate; infusion is a TOTAL mg/hr range", () => {
   assert.equal(TC.naloxoneDose(10).bolus, 1); // 0.1 mg/kg × 10 kg
   assert.equal(TC.naloxoneDose(100).bolus, 2); // 2 mg cap binds
-  assert.equal(TC.naloxoneDose(10).titrationBolus, 0.1); // 0.01 mg/kg titration only
+  assert.deepEqual([TC.naloxoneDose(10).titrationLow, TC.naloxoneDose(10).titrationHigh], [0.01, 0.05]); // G3 HL 0.001-0.005 mg/kg
   const inf = TC.naloxoneDose(10);
   assert.equal(inf.infusionLowMgHr, 0.05); assert.equal(inf.infusionHighMgHr, 0.2);
 });
@@ -468,8 +468,8 @@ test("tox: glucagon HL child load 0.05 mg/kg, caps applied (audit T-5); bicarbon
 });
 
 test("tox: EDTA banded by blood lead level; BAL 4/3 mg/kg", () => {
-  const e = TC.edtaDose(10);
-  assert.equal(e.lowDay, 250); assert.equal(e.highDay, 500);
+  const e = TC.edtaDoseBsa(0.5); // G3 BSA-based, not mg/kg
+  assert.equal(e.standardDay, 500); assert.equal(e.symptomaticDay, 750);
   const b = TC.balDose(10);
   assert.equal(b.full, 40); assert.equal(b.reduced, 30);
 });

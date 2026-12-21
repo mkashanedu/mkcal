@@ -175,7 +175,7 @@ export function LabCalcPanel({ isDark, lang, seed, onBack, draft, onDraftChange 
   const pao2Calc = fio2N !== undefined && paco2N !== undefined ? alveolarPO2(fio2N / 100, paco2N) : undefined;
   const aa = fio2N !== undefined && paco2N !== undefined && pao2N !== undefined ? aaGradient(fio2N / 100, paco2N, pao2N) : undefined;
   // Expected A–a (age/4+4) is a ROOM-AIR rule only.
-  const expAa = ageN !== undefined && fio2N === 21 ? expectedAaGradient(ageN) : undefined;
+  const expAa = ageN !== undefined && ageN >= 18 && fio2N === 21 ? expectedAaGradient(ageN) : undefined; // age/4+4 is an ADULT rule — never shown for a child
   // Bedside Schwartz: children (not neonates, not adults).
   // Schwartz requires a stated age 1–<18 (L2) — never shown age-blind.
   const schwartz =
@@ -259,7 +259,9 @@ export function LabCalcPanel({ isDark, lang, seed, onBack, draft, onDraftChange 
   const withheldExpAa =
     aa !== undefined && expAa === undefined
       ? fio2N !== 21
-        ? "Expected A–a (age/4 + 4) NOT shown: that rule is valid on room air only (FiO₂ 21%), not on supplemental oxygen."
+        ? "Expected A–a (age/4 + 4) NOT shown: that adult rule is valid on room air only (FiO₂ 21%), not on supplemental oxygen."
+        : ageN !== undefined && ageN < 18
+          ? "Expected A–a NOT shown: age/4 + 4 is an adult bedside rule with no paediatric validation — interpret the child gradient clinically, not against that figure."
         : invalid(ageYears, ageF)
           ? fixMsg("Expected A–a (age/4 + 4)", "age")
           : "Expected A–a (age/4 + 4) NOT shown: enter age in years."
@@ -382,7 +384,7 @@ export function LabCalcPanel({ isDark, lang, seed, onBack, draft, onDraftChange 
         ) : null}
         {withheldAa ? <Formula isDark={isDark} text={`⚠ ${withheldAa}`} /> : null}
         {withheldExpAa ? <Formula isDark={isDark} text={`⚠ ${withheldExpAa}`} /> : null}
-        <Formula isDark={isDark} text="Alveolar gas equation (sea level): PAO₂ = FiO₂ × (760 − 47) − PaCO₂/0.8. Expected A–a ≈ age/4 + 4 mmHg is shown ONLY at FiO₂ 21% (room air) — it is not valid on supplemental oxygen. FiO₂ must be 21–100%." />
+        <Formula isDark={isDark} text="Alveolar gas equation (sea level): PAO₂ = FiO₂ × (760 − 47) − PaCO₂/0.8. Expected A–a ≈ age/4 + 4 mmHg is an ADULT rule, shown only at age ≥18 yr and FiO₂ 21% (room air) — not validated in children or on supplemental oxygen. FiO₂ must be 21–100%." />
       </CCard>
 
       <CCard isDark={isDark}>

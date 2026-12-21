@@ -21,6 +21,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { firebaseAuth, firestore } from "@/lib/firebase";
+import { deleteAccount, isAccountDeleting, type DeletionOutcome } from "@/lib/accountDeletion";
 import { createAuthGenerationGuard, shouldApplyAuthResult } from "@/lib/authSession";
 
 export type ClinicalRole =
@@ -70,6 +71,7 @@ interface AuthContextValue {
     role: ClinicalRole
   ) => Promise<AuthResult>;
   logout: () => Promise<void>;
+  deleteMyAccount: (password: string) => Promise<DeletionOutcome>;
   updateRole: (role: ClinicalRole) => Promise<void>;
 }
 
@@ -80,6 +82,7 @@ const AuthContext = createContext<AuthContextValue>({
   register: async () => ({ success: false }),
   loginSocial: async () => ({ success: false }),
   logout: async () => {},
+  deleteMyAccount: async () => ({ success: false, cloudDataDeleted: false, error: "Not signed in." }),
   updateRole: async () => {},
 });
 
@@ -378,11 +381,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const deleteMyAccount = useCallback(async (password: string): Promise<DeletionOutcome> => {
+    const current = firebaseAuth.currentUser;
+    if (!current) return { success: false, cloudDataDeleted: false, error: "You are not signed in." };
+    const res = await deleteAccount(current, password);
+    if (res.success && !firebaseAuth.currentUser) {
+      authGuardRef.current.begin(null);
+      setUser(null);
+      setIsLoading(false);
+    }
+    return res;
+  }, []);
+
   const updateRole = useCallback(
     async (role: ClinicalRole) => {
       if (!user) return;
       try {
-        if (shouldApplyAuthResult(user.id, firebaseAuth.currentUser?.uid))
+        if (shouldApplyAuthResult(user.id, firebaseAuth.currentUser?.uid) && !isAccountDeleting(user.id))
           await setDoc(doc(firestore, "users", user.id), { role }, { merge: true });
       } catch (error) {
         console.warn("[Auth] Role update could not be synced.", error);
@@ -529,7 +544,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, login, register, loginSocial, logout, updateRole }}
+      value={{ user, isLoading, login, register, loginSocial, logout, deleteMyAccount, updateRole }}
     >
       {children}
     </AuthContext.Provider>

@@ -25,7 +25,7 @@
  *     (or a throwing probe) means the length lied -> unreadable:
  *     session invalid counted / removalAtRisk, merge-preserve
  *     keeps persisted holds.
- * No lab range/flag changed; the 15 unverified entries stay labelled.
+ * No lab range/flag changed; the unverified entries stay labelled (11 since 2026-12-20 adult tumour-marker removal).
  * Run: TMPDIR=~/workspace/.tmp-fix34-c node tests/loop34c-labs.test.mjs
  */
 import { createRequire } from "node:module";
@@ -73,7 +73,7 @@ const throwing = (obj, field) => {
 let seed = 0x34c34c;
 const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
 
-// --- A: census + unverified 15 (unchanged, no invented ranges)
+// --- A: census + unverified 11 (2026-12-20: adult CEA/CA-125/CA 19-9/PSA removed) (unchanged, no invented ranges)
 {
   const all = R.LAB_PANELS.flatMap(p => p.analytes.map(a => ({ panel: p, a })));
   const kinds = { numeric: 0, qualitative: 0, note: 0 };
@@ -93,16 +93,16 @@ const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return s
   }
   assert.equal(R.LAB_PANELS.length, 22);
   assert.equal(panelIds.size, 22);
-  assert.equal(all.length, 184);
-  assert.deepEqual(kinds, { numeric: 127, qualitative: 41, note: 16 });
+  assert.equal(all.length, 180);
+  assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 200);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", "ca125", "ca199", "cea",
-    "csf-rbc", "fluid-ada", "globulin", "il6", "psa", "pth", "spo2", "tsat", "vldl"]);
+  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", 
+     "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
   for (const { a } of all) if (a.unverified)
     check(/UNVERIFIED/.test(a.source ?? ""), `A unverified label ${a.id}`);
   cases += 7;
-  console.log(viol ? "FAIL 34C-A" : "PASS 34C-A census 22/184, 15 unverified labelled, 200 composites");
+  console.log(viol ? "FAIL 34C-A" : "PASS 34C-A census 22/180, 10 unverified labelled, 303 composites");
 }
 
 // --- B: §4.1 empty-payload junk add-hold refuses; valid preserved

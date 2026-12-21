@@ -608,8 +608,9 @@ export const FIGURE_BANDS = {
   "calc:fx-magnesium-hydroxide[2]": [144, null], "form:f-magnesium-hydroxide-tablet[2]": [144, null],
   "calc:fx-magnesium-hydroxide[3]": [24, 216], "form:f-magnesium-hydroxide-tablet[3]": [24, 216],
   "calc:fx-propylthiouracil[0]": [0, 1], "form:f-propylthiouracil-syrup[0]": [0, 1],
-  "calc:fx-propylthiouracil[1]": [12, 216], "form:f-propylthiouracil-syrup[1]": [12, 216],
-  "calc:fx-propylthiouracil[2]": [132, 216], "form:f-propylthiouracil-syrup[2]": [132, 216],
+  "calc:fx-propylthiouracil[1]": [12, 72], "form:f-propylthiouracil-syrup[1]": [12, 72], // J7: per-kg only under 6 yr
+  "calc:fx-propylthiouracil[2]": [72, 132], "form:f-propylthiouracil-syrup[2]": [72, 132], // J7: HL 6-10 yr fixed band
+  "calc:fx-propylthiouracil[3]": [132, 216], "form:f-propylthiouracil-syrup[3]": [132, 216],
   "calc:fx-tiagabine[0]": [144, null], "form:f-tiagabine-syrup[0]": [144, null],
   "calc:fx-tiagabine[1]": [24, 216], "form:f-tiagabine-syrup[1]": [24, 216],
 };

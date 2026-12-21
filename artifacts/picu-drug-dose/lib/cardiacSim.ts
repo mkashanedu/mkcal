@@ -3,7 +3,7 @@
  * rule-based engine. ORIGINAL implementation; SIMPLIFIED MODEL for
  * training only. Not for patient care.
  *
- * Everything clinical is traced to this app's own verified data:
+ * Everything clinical is traced to this app's own data:
  *  - VIS formula & bands: the app's VIS calculator (Wernovsky /
  *    Gaies et al. Crit Care Med 2010, as cited in the app).
  *  - Infusion dose ranges: constants/infusions.ts (the app's infusion

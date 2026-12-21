@@ -18,6 +18,7 @@ import React, {
 } from "react";
 
 import { useAuth } from "@/context/AuthContext";
+import { isAccountDeleting } from "@/lib/accountDeletion";
 import { firestore } from "@/lib/firebase";
 import {
   applyFavDelta, favAbortCleanup, favClaimDelta, favItemsEqual,
@@ -177,6 +178,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
 
   const writeFavorite = useCallback(
     async (item: FavItem, uid: string) => {
+      if (isAccountDeleting(uid)) return; // deletion in progress
       await setDoc(
         doc(firestore, "users", uid, "favorites", favoriteDocId(item.id)),
         { ...item, updatedAt: serverTimestamp() },

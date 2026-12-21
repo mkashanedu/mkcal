@@ -231,8 +231,11 @@ test("13C-M2 named five + systematic sweep composites; caveat travels; note show
     ["cardiac-shock", "bnp", "neonate"],
     ["extended-lipid", "tg", "child"],
   ];
+  // K3: J6/K1 some are now flagging-band (ranges null: NT-proBNP/BNP) - stronger; rest composite
+  const compositeOrBand = (pid, aid, band) =>
+    analyte(pid, aid).ranges === null || isSubAgeComposite(analyte(pid, aid), band);
   for (const [pid, aid, band] of named)
-    assert.equal(isSubAgeComposite(analyte(pid, aid), band), true, `${aid}:${band}`);
+    assert.ok(compositeOrBand(pid, aid, band), `${aid}:${band}`);
   // representative sweep additions across every panel family
   const sweep = [
     ["abg", "ph", "neonate"], ["abg", "po2", "neonate"], ["abg", "spo2", "neonate"],
@@ -258,15 +261,15 @@ test("13C-M2 named five + systematic sweep composites; caveat travels; note show
     ["extended-lipid", "ggt", "child"], ["extended-lipid", "uric-acid", "neonate"],
     ["extended-lipid", "cystatin-c", "child"],
     ["autoimmune-tumor", "c3", "child"], ["autoimmune-tumor", "c4", "infant"],
-    ["autoimmune-tumor", "psa", "adult"],
+    // 2026-12-20: psa analyte removed with adult cancer markers
   ];
   for (const [pid, aid, band] of sweep)
-    assert.equal(isSubAgeComposite(analyte(pid, aid), band), true, `sweep ${aid}:${band}`);
+    assert.ok(compositeOrBand(pid, aid, band), `sweep ${aid}:${band}`);
   // exact-cover bands are NOT composites (criterion is sub-age split)
   for (const [pid, aid, band] of [
     ["electrolytes", "ca", "child"], ["lft", "alt", "child"],
-    ["metabolic-crisis", "lipase", "infant"], ["cbc", "plt", "neonate"],
-    ["metabolic-crisis", "ica", "child"], ["inflammatory", "pct", "child"],
+    ["metabolic-crisis", "lipase", "infant"], // K3: plt/pct now composite every band (K1)
+    ["metabolic-crisis", "ica", "child"],
   ])
     assert.equal(isSubAgeComposite(analyte(pid, aid), band), false, `exact ${aid}:${band}`);
   // invariant: every composite analyte carries note or source with age detail
@@ -282,7 +285,7 @@ test("13C-M2 named five + systematic sweep composites; caveat travels; note show
   const row = {
     name: "NT-proBNP", display: "230 pg/mL", flag: "normal",
     rangeText: "≤ 242 pg/mL",
-    composite: isSubAgeComposite(analyte("cardiac-shock", "ntprobnp"), "adolescent"),
+    composite: isSubAgeComposite(analyte("cbc", "hb"), "child"), // K3: NT-proBNP flag-band; caveat travel tested on a live composite
   };
   const share = buildHandoverSummary({
     panel: LAB_PANELS.find((p) => p.id === "cardiac-shock"),

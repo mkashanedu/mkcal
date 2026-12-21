@@ -26,7 +26,7 @@ const outDir = mkdtempSync(join(tmpdir(), "peadscal-features-"));
 execFileSync(join(appDir, "node_modules", ".bin", "tsc"), [
   "lib/pews.ts", "lib/ventStarter.ts", "lib/syringeTimer.ts", "lib/quiz.ts",
   "lib/doseChart.ts", "lib/backup.ts", "lib/wardSummary.ts", "lib/vialCompare.ts",
-  "constants/pearls.ts",
+  "constants/pearls.ts", "lib/plausibility.ts",
   "--outDir", outDir, "--module", "commonjs", "--target", "es2021",
   "--moduleResolution", "node", "--skipLibCheck", "--esModuleInterop",
 ], { cwd: appDir, stdio: "pipe" });
@@ -44,6 +44,7 @@ const { ventStarter, ventBandForAge } = R("lib/ventStarter.js");
 const { concentrationTokens, knownInfoForDrug, compareVial } = R("lib/vialCompare.js");
 const { ageBandLabel, buildWardSummary } = R("lib/wardSummary.js");
 const { PEARLS, pearlForDate } = R("constants/pearls.js");
+const { cappedDextroseMl } = R("lib/plausibility.js");
 
 const results = [];
 function test(name, fn) {
@@ -336,20 +337,43 @@ test("emergency P3: naloxone headline dose is full reversal 0.1 mg/kg, cap 2 mg"
   assert.equal(calculateDose(n.doses[1], 10).dose, "0.01 – 0.05 mg");
 });
 
-test("emergency P2: dextrose bands are 0.5–1 g/kg with no universal 25 mL cap", () => {
+test("dextrose HL 25 GRAM single-dose cap (2026-12-20; was uncapped, old test locked a 25 mL misreading)", () => {
   const dex = drugById("dextrose");
-  assert.ok(!/max 25 mL/i.test(dex.doses.map((d) => d.notes ?? "").join(" ")));
-  // dataset D25 range at 20 kg runs to 80 mL — no cap truncates it
-  const d25 = calculateDose(dex.doses[1], 20, 60); // 4A: D25 row gated over 1 mo
-  assert.equal(d25.doseCap, undefined);
+  // 25 g, never 25 mL: D10 250 mL, D25 100 mL (HL 24e front card)
+  assert.ok(!/max 25 mL/i.test(dex.doses.map((d) => `${d.label} ${d.notes ?? ""}`).join(" ")));
+  assert.match(dex.doses[0].label, /max single dose 25 g = 250 mL of D10/);
+  assert.match(dex.doses[1].label, /max single dose 25 g = 100 mL of D25/);
+  assert.equal(dex.doses[0].maxSingleDose_num, 250);
+  assert.equal(dex.doses[1].maxSingleDose_num, 100);
+  // below the ceiling the weight-based range is untouched
+  const d25 = calculateDose(dex.doses[1], 20, 60);
+  assert.equal(d25.doseCap, 100);
   assert.equal(d25.dose, "40 – 80 mL of D25");
-  // band maths the Emergency cards now display (grams = mL/kg × concentration)
+  assert.equal(d25.exceedsAdultMax, false);
+  // 25 kg = exactly 25 g at the high end, not over
+  assert.equal(calculateDose(dex.doses[1], 25, 60).dose, "50 – 100 mL of D25");
+  // above 25 kg the high end stops; 50 kg collapses to the cap
+  const big = calculateDose(dex.doses[1], 30, 60);
+  assert.equal(big.dose, "60 – 100 mL of D25");
+  assert.equal(big.exceedsAdultMax, true);
+  assert.match(big.adultMaxLabel, /capped at 100 mL of D25/);
+  assert.equal(calculateDose(dex.doses[1], 50, 60).dose, "100 mL of D25");
+  assert.equal(calculateDose(dex.doses[1], 150, 60).dose, "100 mL of D25");
+  assert.equal(calculateDose(dex.doses[0], 4, 0).dose, "8 – 16 mL of D10");
+  // emergency tab / sheet helper — same ceiling, capped flag for UI
+  assert.deepEqual(cappedDextroseMl(5, 10, 10, 250), { text: "50–100", capped: false, lo: 50, hi: 100 });
+  assert.deepEqual(cappedDextroseMl(5, 10, 30, 250), { text: "150–250", capped: true, lo: 150, hi: 250 });
+  assert.deepEqual(cappedDextroseMl(2, 4, 30, 100), { text: "60–100", capped: true, lo: 60, hi: 100 });
+  assert.deepEqual(cappedDextroseMl(5, 10, 50, 250), { text: "250", capped: true, lo: 250, hi: 250 });
+  assert.deepEqual(cappedDextroseMl(2, 4, 150, 100), { text: "100", capped: true, lo: 100, hi: 100 });
+  assert.deepEqual(cappedDextroseMl(2, 2, 4, 250), { text: "8", capped: false, lo: 8, hi: 8 });
+  // band maths (grams = mL/kg x concentration)
   const gPerKg = (mlPerKg, gPerMl) => +(mlPerKg * gPerMl).toFixed(2);
-  assert.equal(gPerKg(5, 0.1), 0.5);   // D10 low end
-  assert.equal(gPerKg(10, 0.1), 1);    // D10 high end
-  assert.equal(gPerKg(2, 0.25), 0.5);  // D25 low end
-  assert.equal(gPerKg(4, 0.25), 1);    // D25 high end
-  assert.equal(gPerKg(2, 0.1), 0.2);   // neonate D10 (NRP)
+  assert.equal(gPerKg(5, 0.1), 0.5);
+  assert.equal(gPerKg(10, 0.1), 1);
+  assert.equal(gPerKg(2, 0.25), 0.5);
+  assert.equal(gPerKg(4, 0.25), 1);
+  assert.equal(gPerKg(2, 0.1), 0.2);
 });
 
 test("emergency P6: amiodarone subsequent-dose max 150 mg (PALS 2025, audit F2) + no D5W-only wording", () => {

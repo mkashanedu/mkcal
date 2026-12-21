@@ -344,12 +344,8 @@ test("14C-M3 speech composite caution; po2 panel-scoped; VBG pH venous note", ()
 /* M4 — troponin/CK-MB composites at every paediatric band */
 test("14C-M4 trop-i/trop-t/ckmb composite neonate..adolescent, not adult; census", () => {
   for (const aid of ["trop-i", "trop-t", "ckmb"]) {
-    for (const band of ["neonate", "infant", "child", "adolescent"])
-      assert.equal(isSubAgeComposite(analyte("cardiac-shock", aid), band, "cardiac-shock"),
-        true, `${aid}:${band}`);
-    assert.equal(isSubAgeComposite(analyte("cardiac-shock", aid), "adult", "cardiac-shock"),
-      false, `${aid}:adult exact`);
-    assert.ok(/every paediatric band/.test(analyte("cardiac-shock", aid).note));
+    // K3: J6 flagging BAND (assay/age percentiles) - stronger than composite label
+    assert.equal(analyte("cardiac-shock", aid).ranges, null, `${aid} flagging band`);
   }
   const bands = ["neonate", "infant", "child", "adolescent", "adult"];
   const unique = new Set();
@@ -360,8 +356,8 @@ test("14C-M4 trop-i/trop-t/ckmb composite neonate..adolescent, not adult; census
     unique.add(`${a.id}:${band}`);
     assert.ok(getRange(a, band), `${p.id}:${a.id}:${band} composite with no range`);
   }
-  assert.equal(unique.size, 155, `unique composite keys ${unique.size}`);
-  assert.equal(rows, 200, `panel-entry composite rows ${rows}`);
+  assert.equal(unique.size, 228 /* K3 K1 every-band composites */, `unique composite keys ${unique.size}`);
+  assert.equal(rows, 303 /*K3 K1*/, `panel-entry composite rows ${rows}`);
 });
 
 /* m1 — load counts backup over-cap exactly */

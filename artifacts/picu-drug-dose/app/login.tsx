@@ -28,6 +28,7 @@ import {
   CLINICAL_ROLE_LABELS,
 } from "@/context/AuthContext";
 import { PEADSCAL_URL } from "@/components/ShareAppCard";
+import { DeleteAccountCard } from "@/components/DeleteAccountCard";
 import { APP_VERSION } from "@/lib/appInfo";
 import { useTheme } from "@/context/ThemeContext";
 
@@ -384,9 +385,9 @@ export default function LoginScreen() {
 
           {/* Info card */}
           <View style={[styles.infoCard, { backgroundColor: card, borderColor: border }]}>
-            <Text style={[styles.infoCardTitle, { color: tp }]}>Offline Storage</Text>
+            <Text style={[styles.infoCardTitle, { color: tp }]}>Your account and sync</Text>
             <Text style={[styles.infoCardBody, { color: tm }]}>
-              Your account is stored securely on this device. Favourites, preferences, and settings are available fully offline without a network connection.
+              Your account is held by Google Firebase, not only on this device. While you are signed in, the last weight and age you entered, your favourites, display preferences and your 30 most recent calculations sync to Google Firestore under your account. The app adds no encryption layer of its own — keep your device locked, and do not enter patient names or MR numbers. Core calculators work offline after the first online load; sync and the photo features need internet. See the Privacy Policy and Terms of Use in the menu.
             </Text>
           </View>
 
@@ -396,6 +397,8 @@ export default function LoginScreen() {
             <Feather name="log-out" size={16} color="#DC2626" />
             <Text style={styles.logoutText}>Sign Out</Text>
           </TouchableOpacity>
+
+          <DeleteAccountCard />
 
           <Text style={[styles.disclaimer, { color: isDark ? "#3A5070" : "#CBD5E1" }]}>
             {`PeadsCal v${APP_VERSION} · For clinical professionals only`}{"\n"}
@@ -471,7 +474,7 @@ export default function LoginScreen() {
             </View>
             <Text style={[styles.heroTitle, { color: tp }]}>PeadsCal Account</Text>
             <Text style={[styles.heroSub, { color: tm }]}>
-              Sync favourites &amp; preferences · Works fully offline
+              Optional sync to Google Firebase · Core tools work offline after the first online load
             </Text>
           </View>
 
@@ -520,20 +523,6 @@ export default function LoginScreen() {
                   </View>
                 )}
 
-                {/* Apple — shown only on iOS/macOS for policy compliance; on web show grayed out */}
-                {(Platform.OS === "ios" || Platform.OS === "web") && (
-                  <SocialButton
-                    provider="apple"
-                    onPress={() => handleSocial("apple")}
-                    isDark={isDark} border={border} card={card} tp={tp}
-                  />
-                )}
-                {socialLoading === "apple" && (
-                  <View style={styles.socialLoader}>
-                    <ActivityIndicator size="small" color={teal} />
-                    <Text style={{ fontSize: 12, color: tm, fontFamily: "Inter_500Medium" }}>Connecting to Apple…</Text>
-                  </View>
-                )}
               </View>
 
               {/* Divider */}
@@ -723,9 +712,9 @@ export default function LoginScreen() {
 
           {/* Disclaimer */}
           <Text style={[styles.disclaimer, { color: isDark ? "#3A5070" : "#CBD5E1" }]}>
-            Login is optional — the app works fully without an account.{"\n"}
-            Sign in with Google or email to back up your favorites, settings and history to your account.{"\n"}
-            For qualified clinical professionals only.
+            Login is optional — the clinical tools work without an account.{"\n"}
+            If you sign in, the last weight and age you entered, your favourites, display preferences and your 30 most recent calculations sync to Google Firebase under your account. Core calculators work offline after the first online load; sync and photo features need internet.{"\n"}
+            By creating an account or signing in you agree to the Terms of Use and Privacy Policy (in the menu). For healthcare professionals aged 18 or over only.
           </Text>
         </ScrollView>
       </View>

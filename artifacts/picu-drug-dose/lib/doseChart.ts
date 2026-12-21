@@ -10,6 +10,7 @@
  * the formulary.
  */
 import { calculateDose, type Drug } from "../constants/drugs";
+import { NO_MATCHING_DOSE_ROW, otherBandsLabel, partitionDoseRows } from "./doseOrdering";
 import {
   calculateInfusionRate,
   computeRecipe,
@@ -58,7 +59,22 @@ export function buildDoseChart(
   const emergency: DoseChartLine[] = [];
   for (const drug of drugs.filter((d) => d.category === "emergency").slice(0, MAX_EMERGENCY_DRUGS)) {
     const parts: string[] = [];
-    for (const dose of drug.doses) {
+    // M1: this patient's bands first on the printed sheet; outside
+    // bands keep their engine "—" but only after an explicit
+    // not-this-patient heading. Order only — no figure changes.
+    const ordered = partitionDoseRows(drug.doses, weightKg, ageMonths);
+    if (ordered.primary.length === 0) parts.push(`⚠ ${NO_MATCHING_DOSE_ROW}`);
+    const chartRows = [
+      ...ordered.primary.map((r) => r.row),
+      ...(ordered.otherBands.length
+        ? [null, ...ordered.otherBands.map((r) => r.row)]
+        : []),
+    ];
+    for (const dose of chartRows) {
+      if (dose === null) {
+        parts.push(`${otherBandsLabel(ordered.otherBands.length)} — NOT for this patient:`);
+        continue;
+      }
       const calc = calculateDose(dose, weightKg, ageMonths);
       // Indication label FIRST — route alone cannot distinguish naloxone
       // reversal vs titration, epi arrest vs anaphylaxis, amiodarone

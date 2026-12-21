@@ -36,7 +36,7 @@ const DEXTROSE: RelatedLink = { label: "Drug: Dextrose", route: { kind: "drug", 
 const BICARB: RelatedLink = { label: "Drug: Sodium Bicarbonate", route: { kind: "drug", id: "sodium-bicarbonate" } };
 const FLUIDS: RelatedLink = { label: "IV Fluids tool", route: { kind: "tool", id: "fluids" } };
 const GIR: RelatedLink = { label: "GIR Calculator — glucose infusion rate", route: { kind: "tool", id: "gir" } };
-const VENT: RelatedLink = { label: "Ventilator & ABG Management", route: { kind: "tool", id: "ventilator" } };
+const VENT: RelatedLink = { label: "Ventilator & ABG Reference", route: { kind: "tool", id: "ventilator" } };
 const CALCS_ELEC: RelatedLink = { label: "Electrolyte Correction — Calcs tab (K⁺ / Na⁺)", route: { kind: "calcs" } };
 
 /** Electrolyte Correction link pre-filled with the critical value, when known.

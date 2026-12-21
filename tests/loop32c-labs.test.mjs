@@ -8,7 +8,7 @@
  *     unvalidated one. Immediate deref-before-sanitise callers
  *     (queuedScansSamePayload, restore) are likewise safe.
  *  2. Sparse spoken bound: exactly 10,000 sparse rows built a
- *     1,170,075-char summary. Fix: rows bound 200 (> 184 total
+ *     1,170,075-char summary. Fix: rows bound 200 (> 180 total
  *     analytes, >13x the largest panel of 15), at most 30
  *     abnormal/unflagged rows enumerated with an honest remainder
  *     count, caution name lists capped, absurdly long
@@ -24,7 +24,7 @@
  * photo payload under its 9,000,000-char hard cap — same V8
  * irregexp class closed labs-side in loop31; flagged in
  * fix32-C-labs.md for the guard team.
- * No lab range/flag changed; the 15 unverified entries stay labelled.
+ * No lab range/flag changed; the unverified entries stay labelled (11 since 2026-12-20 adult tumour-marker removal).
  * Run: TMPDIR=~/workspace/.tmp-fix32-c node tests/loop32c-labs.test.mjs
  */
 import { createRequire } from "node:module";
@@ -65,7 +65,7 @@ const noThrow = (fn, m) => { try { return fn(); } catch (e) { check(false, `${m}
 let seed = 0x32c32c;
 const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
 
-// --- A: census + unverified 15 (unchanged, no invented ranges)
+// --- A: census + unverified 11 (2026-12-20: adult CEA/CA-125/CA 19-9/PSA removed) (unchanged, no invented ranges)
 {
   const all = R.LAB_PANELS.flatMap(p => p.analytes.map(a => ({ panel: p, a })));
   const kinds = { numeric: 0, qualitative: 0, note: 0 };
@@ -80,16 +80,16 @@ const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return s
     }
   }
   assert.equal(R.LAB_PANELS.length, 22);
-  assert.equal(all.length, 184);
-  assert.deepEqual(kinds, { numeric: 127, qualitative: 41, note: 16 });
+  assert.equal(all.length, 180);
+  assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 200);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", "ca125", "ca199", "cea",
-    "csf-rbc", "fluid-ada", "globulin", "il6", "psa", "pth", "spo2", "tsat", "vldl"]);
+  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", 
+     "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
   for (const { a } of all) if (a.unverified)
     check(/UNVERIFIED/.test(a.source ?? ""), `A unverified label ${a.id}`);
   cases += 6;
-  console.log(viol ? "FAIL 32C-A" : "PASS 32C-A census 22/184, 15 unverified labelled, 200 composites");
+  console.log(viol ? "FAIL 32C-A" : "PASS 32C-A census 22/180, 10 unverified labelled, 303 composites");
 }
 
 // --- B: hostile queue entry — invalid (null), never throw, snapshot-once

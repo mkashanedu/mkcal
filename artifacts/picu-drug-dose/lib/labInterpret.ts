@@ -650,10 +650,10 @@ export function interpretGas(g: GasValues, sample: GasSample = "arterial", band:
         // saturates with its exact sign instead of printing Infinity.
         let dr = (ag - 12) / (24 - hco3);
         if (!Number.isFinite(dr)) dr = dr > 0 ? Number.MAX_VALUE : -Number.MAX_VALUE;
-        if (dr < 0.4) out.push(`Delta ratio ${n1(dr)} (<0.4) — predominantly normal-AG acidosis.`);
-        else if (dr < 0.8) out.push(`Delta ratio ${n1(dr)} (0.4–0.8) — combined high-AG and normal-AG acidosis.`);
-        else if (dr <= 2) out.push(`Delta ratio ${n1(dr)} (0.8–2) — fairly pure high-AG metabolic acidosis.`);
-        else out.push(`Delta ratio ${n1(dr)} (>2) — high-AG acidosis plus concurrent metabolic alkalosis (or chronic respiratory acidosis).`);
+        if (dr < 0.4) out.push(`Delta ratio ${n1(dr)} [adult-derived adjunct, not paediatric-validated] (<0.4) — predominantly normal-AG acidosis.`);
+        else if (dr < 0.8) out.push(`Delta ratio ${n1(dr)} [adult-derived adjunct, not paediatric-validated] (0.4–0.8) — combined high-AG and normal-AG acidosis.`);
+        else if (dr <= 2) out.push(`Delta ratio ${n1(dr)} [adult-derived adjunct, not paediatric-validated] (0.8–2) — fairly pure high-AG metabolic acidosis.`);
+        else out.push(`Delta ratio ${n1(dr)} [adult-derived adjunct, not paediatric-validated] (>2) — high-AG acidosis plus concurrent metabolic alkalosis (or chronic respiratory acidosis).`);
       }
     } else if (ag >= 10 && ag <= 14 && hco3 < T.hco3Lo) {
       out.push("Normal anion gap with a low HCO₃⁻ — normal-AG (hyperchloraemic) metabolic acidosis pattern.");

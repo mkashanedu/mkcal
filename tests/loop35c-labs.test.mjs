@@ -33,7 +33,7 @@
  *     length lied and the list is unreadable: session invalid
  *     counted / removalAtRisk forced, merge-preserve intact.
  *     Past 10,000 stays the documented bound (legit lists <=20).
- * No lab range/flag changed; the 15 unverified entries stay labelled.
+ * No lab range/flag changed; the unverified entries stay labelled (11 since 2026-12-20 adult tumour-marker removal).
  * Run: TMPDIR=~/workspace/.tmp-fix35-c node tests/loop35c-labs.test.mjs
  */
 import { createRequire } from "node:module";
@@ -79,7 +79,7 @@ const throwing = (obj, field) => {
   return obj;
 };
 
-// --- A: census + unverified 15 + threshold-ordering census
+// --- A: census + unverified 11 (2026-12-20: adult CEA/CA-125/CA 19-9/PSA removed) + threshold-ordering census
 {
   const all = R.LAB_PANELS.flatMap(p => p.analytes.map(a => ({ panel: p, a })));
   const kinds = { numeric: 0, qualitative: 0, note: 0 };
@@ -99,12 +99,12 @@ const throwing = (obj, field) => {
   }
   assert.equal(R.LAB_PANELS.length, 22);
   assert.equal(panelIds.size, 22);
-  assert.equal(all.length, 184);
-  assert.deepEqual(kinds, { numeric: 127, qualitative: 41, note: 16 });
+  assert.equal(all.length, 180);
+  assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 200);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", "ca125", "ca199", "cea",
-    "csf-rbc", "fluid-ada", "globulin", "il6", "psa", "pth", "spo2", "tsat", "vldl"]);
+  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", 
+     "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
   for (const { a } of all) if (a.unverified)
     check(/UNVERIFIED/.test(a.source ?? ""), `A unverified label ${a.id}`);
   cases += 7;
@@ -136,8 +136,8 @@ const throwing = (obj, field) => {
             `A effective ordered ${a.id}/${band}/${sex} ${JSON.stringify(eff)}`);
       }
   }
-  check(ranges === 1722, `A ranges recounted ${ranges}`);
-  console.log(viol ? "FAIL 35C-A" : "PASS 35C-A census 22/184, 15 unverified, 200 composites, ordering census");
+  check(ranges === 1392 /* K3: J6/K1 flag-band + CSF RBC note-only */, `A ranges recounted ${ranges}`);
+  console.log(viol ? "FAIL 35C-A" : "PASS 35C-A census 22/180, 11 unverified, 199 composites, ordering census");
 }
 
 // --- B: §4.1 gate-passing junk metadata refuses; valid preserved

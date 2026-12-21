@@ -630,7 +630,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
             ))}
           </View>
           <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginBottom: 4 }}>
-            Machine face modelled on Hamilton C3 conventions (Pinsp above PEEP, (S)CMV / SIMV / PCV+ naming, set-vs-measured layout) — functional conventions only; no Hamilton graphics or logos.
+            Machine face modelled on Hamilton C3 conventions (Pinsp above PEEP, (S)CMV / SIMV / PCV+ naming, set-vs-measured layout) — functional conventions only; no Hamilton graphics or logos. Hamilton is a trademark of Hamilton Medical; this simulator is not affiliated with or endorsed by them.
           </Text>
           {state.settings.mode === "simv" ? (
             <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginBottom: 4 }}>

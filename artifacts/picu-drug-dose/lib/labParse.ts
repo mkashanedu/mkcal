@@ -253,10 +253,6 @@ export const PLAUSIBILITY: Record<string, { min: number; max: number }> = {
   c3: { min: 0, max: 1000 },
   c4: { min: 0, max: 1000 },
   afp: { min: 0, max: 1000000 },
-  cea: { min: 0, max: 100000 },
-  ca125: { min: 0, max: 100000 },
-  ca199: { min: 0, max: 1000000 },
-  psa: { min: 0, max: 100000 },
 };
 
 /**

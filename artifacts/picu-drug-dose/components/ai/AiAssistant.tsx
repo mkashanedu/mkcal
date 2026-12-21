@@ -3,13 +3,13 @@
  *
  * AI-generated answers are DISABLED (user decision 2026-12-13):
  * no general AI answers and no grounded AI prose. Every question
- * is matched against the app's own verified data
+ * is matched against the app's own data
  * (lib/aiGrounding.ts `gatherGrounding`) and the matched entries
  * are shown exactly as stored (localEntrySummary). Questions
  * with no app-data match get a clear refusal/redirect and are
  * recorded in the on-device gap list — no network call is made.
  * Dose Verify is computed locally (formulary range x weight).
- * Works fully offline.
+ * Runs on the device (core tools work offline after the first online load).
  */
 import React, { useEffect, useRef, useState } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
@@ -148,7 +148,7 @@ export function isAdministrationQuestion(question: string): boolean {
  * above still apply first). Everything else — procedure
  * ("How do I store rice?"), permission ("Is it safe to swim
  * after eating?"), what-if, expiry, sharing, timing — is
- * refused and redirected to the app's verified data. False
+ * refused and redirected to the app's own data. False
  * refusals are the accepted cost of closure.
  */
 const GENERAL_DENY_RE =
@@ -267,7 +267,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
         recordGap(question, false);
         addExchange(
           question,
-          `${REFUSAL}\n\nThe Assistant now answers only from the app's own verified data, so it cannot answer this yet — the question has been noted for verify & add. Search the drug by name in the Formulary tab for the full verified entry.`,
+          `${REFUSAL}\n\nThe Assistant answers only from the app's own data, so it cannot answer this yet — the question has been saved in your on-device gap list (it has not been sent to the developer; share it from the gap list if you want us to see it). Search the drug by name in the Formulary tab for the full entry, with its reference.`,
           undefined, undefined, generation,
         );
         return;
@@ -346,7 +346,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
           ⚠ Verify before administration
         </Text>
         <Text style={{ fontSize: Math.round(12 * ts), color: p.tp, lineHeight: Math.round(17 * ts) }}>
-          Answers come only from the app's own verified data, shown exactly as stored — the Assistant does not generate AI answers and nothing you type here leaves this device. If the app data does not cover a question, the Assistant says so. Always confirm on the drug page before giving anything. <Text style={{ fontWeight: "800" }}>Never type a patient's name or MR number.</Text>
+          Answers come only from the app's own data, shown exactly as stored, with its reference — the Assistant does not generate AI answers and nothing you type here leaves this device. If the app data does not cover a question, the Assistant says so. Always confirm on the drug page before giving anything. <Text style={{ fontWeight: "800" }}>Never type a patient's name or MR number.</Text>
         </Text>
       </View>
 
@@ -533,7 +533,7 @@ export function AiAssistant({ isDark }: { isDark: boolean }) {
       </View>
 
       <CRef isDark={isDark}>
-        Answers are the app's own verified entries, shown exactly as stored. The Assistant does not
+        Answers are the app's own entries, shown exactly as stored, with their references. The Assistant does not
         generate AI answers. Always confirm on the drug page before giving anything.
       </CRef>
     </View>

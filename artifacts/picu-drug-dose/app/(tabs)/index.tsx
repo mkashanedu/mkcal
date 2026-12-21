@@ -31,27 +31,28 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useWeight } from "@/context/WeightContext";
 import { useHistory } from "@/context/HistoryContext";
 import { OfflineBanner } from "@/components/OfflineBanner";
-import { UpdateChecker } from "@/components/UpdateChecker";
 import { WhatsNewCard } from "@/components/WhatsNewCard";
 import { PearlCard } from "@/components/PearlCard";
+import { usePatientSummary } from "@/components/PatientStrip";
 import { matchesDrugQuery } from "@/lib/search";
 import { isHighAlertDrug } from "@/lib/highAlert";
 import { CONDITION_GROUPS, conditionForQuery } from "@/lib/indications";
 import { LESIONS } from "@/constants/lesionPathways";
+import { AI_PHOTO_FEATURES_ENABLED, LAB_TOOL_TITLE } from "@/constants/features";
 import { ANTIDOTE_OPTIONS } from "./toxicology";
 
 // ── Search index for Tools ────────────────────────────────────────────────────
 const SEARCH_TOOLS = [
-  { key: "ventilator",            title: "Ventilator & ABG Management",     subtitle: "Vt · PEEP · Pplat · Driving Pressure · PARDS & Asthma",   icon: "wind",       color: "#14B8A6", kw: "vent ventilator respiratory abg blood gas hfov peep airway machine settings" },
-  { key: "lab-scan",              title: "Lab Scan — Report Reader",       subtitle: "Report photo scan · values confirm · flags · X-Ray check", icon: "file-text",  color: "#0D9488", kw: "lab scan report photo abg vbg cbc lft rft electrolytes coagulation dic troponin culture csf tdm xray x-ray interpretation values" },
+  { key: "ventilator",            title: "Ventilator & ABG Reference",     subtitle: "Vt · PEEP · Pplat · Driving Pressure · PARDS & Asthma",   icon: "wind",       color: "#14B8A6", kw: "vent ventilator respiratory abg blood gas hfov peep airway machine settings" },
+  { key: "lab-scan",              title: LAB_TOOL_TITLE,       subtitle: AI_PHOTO_FEATURES_ENABLED ? "Report photo scan · values confirm · flags · X-Ray check" : "Typed values · ranges by age · flags · X-Ray check", icon: "file-text",  color: "#0D9488", kw: "lab ranges report abg vbg cbc lft rft electrolytes coagulation dic troponin culture csf tdm xray x-ray interpretation values" },
   { key: "gir",                   title: "GIR Calculator",                  subtitle: "Glucose Infusion Rate · mg/kg/min · Neonates",          icon: "droplet",    color: "#14B8A6", kw: "glucose infusion rate dextrose tpn sugar neonatal gir" },
   { key: "fluids",                title: "IV Fluids & Dehydration",         subtitle: "Holliday-Segar · Maintenance · Deficit · DKA",          icon: "droplet",    color: "#14B8A6", kw: "maintenance holliday segar dehydration bolus dka fluid fluids" },
   { key: "electrolytes",          title: "Electrolyte Correction — K⁺",     subtitle: "K⁺ & Na⁺ correction — protocol section",     icon: "zap",        color: "#0D9488", kw: "potassium sodium correction electrolyte k+ na+" },
-  { key: "growth",                title: "Growth Charts — WHO Standards",   subtitle: "Weight-for-age · Z-score · Nutritional status",         icon: "bar-chart-2",color: "#0D9488", kw: "who zscore z-score weight age nutrition ftt growth chart" },
+  { key: "growth",                title: "Growth Charts — Weight-for-Age",   subtitle: "Approximate weight-for-age guide · not WHO LMS z-scores",         icon: "bar-chart-2",color: "#0D9488", kw: "who zscore z-score weight age nutrition ftt growth chart" },
   { key: "dose-check",            title: "Dose Double-Check",               subtitle: "Verify a prepared dose · range check",       icon: "check-circle",color: "#059669", kw: "double check verify dose check galti cross check confirm" },
   { key: "phoenix-sepsis",        title: "Phoenix Sepsis Score 2024",       subtitle: "Respiratory · Cardiovascular · Coagulation · Neuro",    icon: "activity",   color: "#7C3AED", kw: "sepsis septic shock phoenix sofa infection score" },
   { key: "big-score",             title: "BIG Score — Pediatric Trauma",    subtitle: "Base Deficit · INR · GCS · Mortality prediction",       icon: "trending-up",color: "#DC2626", kw: "trauma big mortality base deficit inr score" },
-  { key: "streptokinase-empyema", title: "Streptokinase — Empyema Protocol",subtitle: "Intrapleural fibrinolysis · ICU Protocol · 3-day",      icon: "shield",     color: "#0D9488", kw: "empyema fibrinolysis chest drain pleural streptokinase" },
+  { key: "streptokinase-empyema", title: "Streptokinase — Empyema (Local Protocol)",subtitle: "Intrapleural fibrinolysis · Local/unit protocol, not published reference · 3-day",      icon: "shield",     color: "#0D9488", kw: "empyema fibrinolysis chest drain pleural streptokinase" },
   { key: "bundles",               title: "PICU Care Bundles",               subtitle: "FASTHUG · VAP · CLABSI · CAUTI daily checklists",       icon: "check-square",color: "#7C3AED", kw: "fasthug vap clabsi cauti bundle checklist care bundles" },
   { key: "pews",                  title: "PEWS Score",                      subtitle: "Pediatric Early Warning Score · Rapid Response trigger", icon: "activity",  color: "#FF4C60", kw: "early warning pews rapid response deterioration score" },
   { key: "gcs",                   title: "Pediatric GCS (pGCS)",            subtitle: "Modified GCS for children & infants",                   icon: "activity",   color: "#16A34A", kw: "glasgow coma gcs neuro consciousness score" },
@@ -60,8 +61,6 @@ const SEARCH_TOOLS = [
   { key: "pain-sedation",         title: "Pain & Sedation Scores",          subtitle: "FLACC · COMFORT-B · SAS (Riker) — bedside nursing scores", icon: "smile",   color: "#D97706", kw: "sas riker flacc comfort pain sedation dard agitation wong baker faces nursing" },
   { key: "vis",                   title: "VIS / Cardiac & Haemodynamic",    subtitle: "Vasoactive-Inotropic Score · BP Percentile",            icon: "heart",      color: "#E53E3E", kw: "vasoactive inotropic vis bp blood pressure vitals haemodynamic" },
   { key: "renal",                 title: "Renal & Hepatic Adjustments",     subtitle: "Schwartz eGFR · Drug dose adjustments by organ fn",     icon: "shield",     color: "#DC2626", kw: "renal hepatic kidney liver egfr schwartz gfr dose adjustment" },
-  { key: "braden-q",              title: "Braden Q — Pressure Injury Risk", subtitle: "7 subscales · Total 7–28 · ≤16 at risk",                 icon: "layers",     color: "#7C3AED", kw: "braden pressure sore ulcer bedsore skin injury risk q" },
-  { key: "humpty-dumpty",         title: "Humpty Dumpty — Falls Risk",      subtitle: "Score 7–23 · ≥12 high risk · falls prevention (AOP.02.00)",          icon: "alert-triangle", color: "#D97706", kw: "humpty dumpty fall falls girna risk safety" },
   { key: "fluid-balance",         title: "Fluid Balance — I/O Chart",       subtitle: "Intake & output chart · Urine mL/kg/hr · Saved on device", icon: "clipboard", color: "#0D9488", kw: "fluid balance intake output io chart urine charting" },
   { key: "pcicu",                 title: "PCICU · Cardiac Surgery Hub",     subtitle: "Post-op cardiac surgery — all cardiac tools in one place",  icon: "heart",      color: "#E53E3E", kw: "pcicu cardiac surgery postop post-op hub heart operation" },
   { key: "lesion-pathways",       title: "Lesion Post-Op Pathways",        subtitle: `${LESIONS.length} operations · SpO2 targets · post-op care by lesion`,   icon: "heart",      color: "#E53E3E", kw: "lesion pathway pda bt shunt mbts tof glenn fontan tcpc arterial switch vsd asd cavsd coarctation tapvc truncus ross arch spo2 target" },
@@ -168,9 +167,13 @@ function SectionHeader({ icon, label, isDark, color = SemanticColors.drugs }: { 
 // ── Stat tile — reference-dashboard style: colour icon, big number, label ──
 // Rendered in a 2×2 grid (flexBasis ~48%) so labels keep room to wrap at
 // the large / extra-large font scales instead of truncating.
-function StatTile({ icon, value, label, color, isDark, textScale }: { icon: string; value: number; label: string; color: string; isDark: boolean; textScale: number }) {
+function StatTile({ icon, value, label, color, isDark, textScale, onPress }: { icon: string; value: number; label: string; color: string; isDark: boolean; textScale: number; onPress?: () => void }) {
   return (
-    <View
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
       style={{
         flexGrow: 1, flexBasis: "46%", minWidth: 0, alignItems: "center", gap: 4,
         backgroundColor: isDark ? "#0B352B" : "#FFFFFF",
@@ -187,7 +190,7 @@ function StatTile({ icon, value, label, color, isDark, textScale }: { icon: stri
       <Text style={{ fontSize: Math.round(10.5 * textScale), lineHeight: Math.round(13 * textScale), fontFamily: "Inter_600SemiBold", color: isDark ? "#83ACA1" : "#64748B", textAlign: "center" }} numberOfLines={2}>
         {label}
       </Text>
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -198,17 +201,17 @@ function QuickAction({ icon, label, sub, color, isDark, textScale, onPress }: { 
       activeOpacity={0.85}
       onPress={onPress}
       style={{
-        flex: 1, minWidth: 0, minHeight: 84, flexDirection: "row", alignItems: "center", gap: 10,
+        flex: 1, minWidth: 0, minHeight: 84, flexDirection: "row", alignItems: "center", gap: 8,
         backgroundColor: isDark ? "#0B352B" : "#FFFFFF",
         borderWidth: 1.5, borderColor: color + "55",
-        borderRadius: Radius.lg, paddingVertical: 12, paddingHorizontal: 12,
+        borderRadius: Radius.lg, paddingVertical: 12, paddingHorizontal: 10,
       }}
     >
-      <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: color + "1E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+      <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: color + "1E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
         <Feather name={icon as any} size={21} color={color} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: Math.round(14.5 * textScale), lineHeight: Math.round(18 * textScale), fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#0D1B2A" }} numberOfLines={2}>
+        <Text style={{ fontSize: Math.round(13.5 * textScale), lineHeight: Math.round(17 * textScale), fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#0D1B2A" }} numberOfLines={2}>
           {label}
         </Text>
         <Text style={{ fontSize: Math.round(10.5 * textScale), lineHeight: Math.round(14 * textScale), color: isDark ? "#83ACA1" : "#64748B", marginTop: 1 }} numberOfLines={2}>
@@ -249,6 +252,7 @@ export default function HomeScreen() {
   const { openDrawer } = useDrawer();
   const { entries: historyEntries } = useHistory();
   const { profiles, activeProfileId, switchProfile, weight: currentWeightKg } = useWeight();
+  const patient = usePatientSummary();
   const colors = Colors.light;
 
   // ── Recently used drugs (extra batch): from calculation history,
@@ -552,8 +556,8 @@ export default function HomeScreen() {
           <TextInput
             ref={inputRef}
             style={[styles.searchInput, { color: tp }]}
-            placeholder="Search everything — drugs, tools, pathways…"
-            placeholderTextColor={isDark ? "#3A5070" : "#94A3B8"}
+            placeholder="Search drugs, tools, pathways…"
+            placeholderTextColor={isDark ? "#83ACA1" : "#5B6B7C"}
             value={searchQuery}
             onChangeText={setSearchQuery}
             returnKeyType="search"
@@ -564,7 +568,9 @@ export default function HomeScreen() {
           {searchQuery.length > 0 && (
             <TouchableOpacity
               onPress={clearSearch}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", marginRight: -8 }}
             >
               <View style={[styles.clearBtn, { backgroundColor: isDark ? "#1D5243" : "#CBD5E1" }]}>
                 <Feather name="x" size={11} color={tm} />
@@ -634,7 +640,7 @@ export default function HomeScreen() {
                       style={{
                         marginHorizontal: 12,
                         marginBottom: 8,
-                        paddingVertical: 9,
+                        paddingVertical: 9, minHeight: 48, justifyContent: "center",
                         paddingHorizontal: 12,
                         borderRadius: 10,
                         borderLeftWidth: 4,
@@ -738,7 +744,7 @@ export default function HomeScreen() {
                     activeOpacity={0.8}
                     onPress={() => switchProfile(p.id)}
                     style={{
-                      paddingHorizontal: 13, paddingVertical: 9, borderRadius: 999,
+                      paddingHorizontal: 13, paddingVertical: 9, minHeight: 48, justifyContent: "center", borderRadius: 999,
                       backgroundColor: activeProfileId === p.id ? "#14B8A6" : isDark ? "#0B352B" : "#FFFFFF",
                       borderWidth: 1, borderColor: activeProfileId === p.id ? "#14B8A6" : isDark ? "#1D5243" : "#D6EAF8",
                     }}
@@ -791,31 +797,70 @@ export default function HomeScreen() {
             <Feather name="chevron-right" size={22} color="#FFFFFF" />
           </TouchableOpacity>
 
-          {/* ── QUICK ACTIONS — big glove-friendly targets ── */}
+          {/* ── THIS PATIENT (O2) — display only; tapping opens the
+              calculator, where the editable weight/age fields live.
+              No new input surface. On first launch this is the one
+              clear "start here" step instead of a wall of tiles. ── */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.push("/(tabs)/calculator" as any)}
+            accessibilityRole="button"
+            accessibilityLabel={patient.hasWeight ? `This patient: ${patient.text}. Tap to change.` : "Set patient weight and age"}
+            style={{
+              flexDirection: "row", alignItems: "center", gap: 12,
+              minHeight: 72, borderRadius: Radius.lg,
+              paddingVertical: 12, paddingHorizontal: 14,
+              backgroundColor: card, borderWidth: 1.5,
+              borderColor: patient.hasWeight ? "#14B8A6" : SemanticColors.warning,
+            }}
+          >
+            <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: (patient.hasWeight ? "#14B8A6" : SemanticColors.warning) + "1E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <Feather name={patient.hasWeight ? "user" : "user-plus"} size={22} color={patient.hasWeight ? "#14B8A6" : SemanticColors.warning} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: Math.round(11 * textScale), fontFamily: "Inter_700Bold", letterSpacing: 0.8, color: tm }}>
+                {patient.hasWeight ? "THIS PATIENT" : "START HERE"}
+              </Text>
+              <Text style={{ fontSize: Math.round(18 * textScale), lineHeight: Math.round(23 * textScale), fontFamily: "Inter_700Bold", color: tp, marginTop: 1 }}>
+                {patient.hasWeight ? patient.text : "Set weight & age"}
+              </Text>
+              <Text style={{ fontSize: Math.round(11.5 * textScale), lineHeight: Math.round(15 * textScale), color: tm, marginTop: 1 }}>
+                {patient.hasWeight
+                  ? "Every dose in the app uses this patient — tap to change"
+                  : "One patient for the whole app — doses, infusions, emergency"}
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={tm} />
+          </TouchableOpacity>
+
+          {/* ── QUICK ACTIONS — big glove-friendly targets ──
+              O2: the duplicate Emergency tile (the red hero above is
+              already Emergency) and the buried-at-the-bottom Dose
+              Calculator swapped places. The four daily tools are
+              now the first thing under the patient. ── */}
           <SectionHeader icon="zap" label="Quick actions" isDark={isDark} color={SemanticColors.warning} />
           <View style={{ gap: 10 }}>
             <View style={{ flexDirection: stackRows ? "column" : "row", gap: 10 }}>
-              <QuickAction icon="alert-triangle" label="Emergency" sub="Code Blue · PALS" color={SemanticColors.emergency} isDark={isDark} textScale={textScale} onPress={() => router.push("/(tabs)/emergency" as any)} />
-              <QuickAction icon="message-circle" label="Assistant" sub="Ask · dose verify" color={SemanticColors.assistant} isDark={isDark} textScale={textScale} onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "ai-assistant" } } as any)} />
+              <QuickAction icon="sliders" label="Dose Calculator" sub={`${DRUGS.length} medications`} color={SemanticColors.drugs} isDark={isDark} textScale={textScale} onPress={() => router.push("/(tabs)/calculator" as any)} />
+              <QuickAction icon="droplet" label="Infusions" sub={`${INFUSION_DRUGS.length} IV infusions`} color={SemanticColors.cardiac} isDark={isDark} textScale={textScale} onPress={() => router.push("/(tabs)/infusion" as any)} />
             </View>
             <View style={{ flexDirection: stackRows ? "column" : "row", gap: 10 }}>
-              <QuickAction icon="file-text" label="Lab Scan" sub="Report reader" color={SemanticColors.labs} isDark={isDark} textScale={textScale} onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "lab-scan" } } as any)} />
-              <QuickAction icon="clipboard" label="Dose Chart" sub="One patient's sheet" color={SemanticColors.drugs} isDark={isDark} textScale={textScale} onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "dose-chart" } } as any)} />
+              <QuickAction icon="file-text" label={AI_PHOTO_FEATURES_ENABLED ? "Lab Scan" : "Lab Ranges"} sub={AI_PHOTO_FEATURES_ENABLED ? "Report reader" : "Manual values"} color={SemanticColors.labs} isDark={isDark} textScale={textScale} onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "lab-scan" } } as any)} />
+              <QuickAction icon="message-circle" label="Assistant" sub="App data · dose verify" color={SemanticColors.assistant} isDark={isDark} textScale={textScale} onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "ai-assistant" } } as any)} />
             </View>
           </View>
 
           {/* ── AT A GLANCE — counts read live from the data arrays ── */}
           <SectionHeader icon="grid" label="At a glance" isDark={isDark} color={SemanticColors.labs} />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            <StatTile icon="book-open" value={DRUGS.length} label="Drugs" color={SemanticColors.drugs} isDark={isDark} textScale={textScale} />
-            <StatTile icon="activity" value={INFUSION_DRUGS.length} label="Infusions" color={SemanticColors.drugs} isDark={isDark} textScale={textScale} />
-            <StatTile icon="heart" value={LESIONS.length} label="Cardiac pathways" color={SemanticColors.cardiac} isDark={isDark} textScale={textScale} />
-            <StatTile icon="file-text" value={LAB_PANELS.length} label="Lab panels" color={SemanticColors.labs} isDark={isDark} textScale={textScale} />
+            <StatTile icon="book-open" value={DRUGS.length} label="Drugs" color={SemanticColors.drugs} isDark={isDark} textScale={textScale} onPress={() => router.push("/(tabs)/calculator" as any)} />
+            <StatTile icon="activity" value={INFUSION_DRUGS.length} label="Infusions" color={SemanticColors.drugs} isDark={isDark} textScale={textScale} onPress={() => router.push("/(tabs)/infusion" as any)} />
+            <StatTile icon="heart" value={LESIONS.length} label="Cardiac pathways" color={SemanticColors.cardiac} isDark={isDark} textScale={textScale} onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "lesion-pathways" } } as any)} />
+            <StatTile icon="file-text" value={LAB_PANELS.length} label="Lab panels" color={SemanticColors.labs} isDark={isDark} textScale={textScale} onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "lab-scan" } } as any)} />
           </View>
 
           {/* ── APP UPDATE — only inside the Android wrapper when a newer
               wrapper exists; renders nothing in browsers ── */}
-          <UpdateChecker isDark={isDark} textScale={textScale} />
 
           {/* ── WHAT'S NEW — one-time per release, dismissible ── */}
           <WhatsNewCard isDark={isDark} textScale={textScale} />
@@ -901,10 +946,10 @@ export default function HomeScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: Math.round(16 * textScale), fontWeight: "800", color: tp }}>
-                Lab Scan — Report Reader
+                {LAB_TOOL_TITLE}
               </Text>
               <Text style={{ fontSize: Math.round(11.5 * textScale), color: tm, marginTop: 1 }}>
-                Report photo / PDF scan · values confirm · flags, history &amp; trends
+                {AI_PHOTO_FEATURES_ENABLED ? "Report photo / PDF scan · values confirm · flags, history & trends" : "Typed values · ranges by age band · flags, history & trends"}
               </Text>
             </View>
             <Feather name="chevron-right" size={22} color={SemanticColors.labs} />
@@ -926,7 +971,7 @@ export default function HomeScreen() {
                 }}
                 style={{
                   paddingHorizontal: 13,
-                  paddingVertical: 9,
+                  paddingVertical: 9, minHeight: 48, justifyContent: "center",
                   borderRadius: 999,
                   backgroundColor: isDark ? "#7C3AED22" : "#EDE9FE",
                   borderWidth: 1,
@@ -968,7 +1013,7 @@ export default function HomeScreen() {
                     alignItems: "center",
                     gap: 7,
                     paddingHorizontal: 13,
-                    paddingVertical: 9,
+                    paddingVertical: 9, minHeight: 48, justifyContent: "center",
                     borderRadius: 999,
                     backgroundColor: isDark ? "#0B352B" : "#FFFFFF",
                     borderWidth: 1,
@@ -1012,7 +1057,7 @@ export default function HomeScreen() {
                         alignItems: "center",
                         gap: 7,
                         paddingHorizontal: 13,
-                        paddingVertical: 9,
+                        paddingVertical: 9, minHeight: 48, justifyContent: "center",
                         borderRadius: 999,
                         backgroundColor: isDark ? "#0B352B" : "#FFFFFF",
                         borderWidth: 1,
@@ -1039,9 +1084,10 @@ export default function HomeScreen() {
             </>
           )}
 
-          {/* Dose Calculator */}
+          {/* Dose Chart (O2: this slot duplicated the Dose Calculator
+              tile above; the chart moved here from Quick actions) */}
           <TouchableOpacity
-            onPress={() => router.push("/(tabs)/calculator" as any)}
+            onPress={() => router.push({ pathname: "/tool/[id]", params: { id: "dose-chart" } } as any)}
             activeOpacity={0.85}
             style={[
               styles.mainButton,
@@ -1058,20 +1104,21 @@ export default function HomeScreen() {
               end={{ x: 1, y: 1 }}
               style={styles.mainButtonIcon}
             >
-              <Feather name="sliders" size={32} color="#FFFFFF" />
+              <Feather name="clipboard" size={32} color="#FFFFFF" />
             </LinearGradient>
             <View style={styles.mainButtonText}>
-              <Text style={[styles.mainButtonTitle, { color: tp, fontSize: Math.round(20 * textScale) }]}>Dose Calculator</Text>
+              <Text style={[styles.mainButtonTitle, { color: tp, fontSize: Math.round(20 * textScale) }]}>Patient Dose Chart</Text>
               <Text style={[styles.mainButtonDesc, { color: tm, fontSize: Math.round(13 * textScale), lineHeight: Math.round(18 * textScale) }]}>
-                {`Weight-based drug doses · ${DRUGS.length} medications`}
+                One patient's full sheet · share / print
               </Text>
             </View>
             <Feather name="chevron-right" size={22} color={colors.tint} />
           </TouchableOpacity>
 
-          {/* Tools & Protocols */}
+          {/* Formulary (O2: Tools has its own bottom tab now; the
+              formulary had no visible home entry at all) */}
           <TouchableOpacity
-            onPress={() => router.push("/(tabs)/tools" as any)}
+            onPress={() => router.push("/(tabs)/formulary" as any)}
             activeOpacity={0.85}
             style={[
               styles.mainButton,
@@ -1088,14 +1135,14 @@ export default function HomeScreen() {
               end={{ x: 1, y: 1 }}
               style={styles.mainButtonIcon}
             >
-              <Feather name="tool" size={32} color="#FFFFFF" />
+              <Feather name="book-open" size={32} color="#FFFFFF" />
             </LinearGradient>
             <View style={styles.mainButtonText}>
               <Text style={[styles.mainButtonTitle, { color: tp, fontSize: Math.round(20 * textScale) }]}>
-                Tools &amp; Protocols
+                Formulary
               </Text>
               <Text style={[styles.mainButtonDesc, { color: tm, fontSize: Math.round(13 * textScale), lineHeight: Math.round(18 * textScale) }]}>
-                GIR · BIG Score · Phoenix Sepsis · ICU Protocols
+                Tablets, syrups, nebulisers &amp; IV — by route
               </Text>
             </View>
             <Feather name="chevron-right" size={22} color={SemanticColors.drugs} />
@@ -1114,17 +1161,16 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <Text style={[styles.hint, { color: isDark ? "#3A5070" : "#B0C4D8" }]}>
-            All other modules accessible via the menu ☰
+          <Text style={[styles.hint, { color: tm }]}>
+            Everything else is in Tools, the menu ☰, or search above
+          </Text>
+          {/* O2: the byline used to be a fixed strip under the scroll
+              view — it stole screen height, sat over the last card's
+              shadow and was 1.7:1 contrast. In-flow and readable. */}
+          <Text style={[styles.footerText, { color: tm, textAlign: "center" }]}>
+            {`Developed by M. Kashan, RN · PeadsCal v${APP_VERSION}`}
           </Text>
         </ScrollView>
-      </View>
-
-      {/* ── Footer ── */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
-        <Text style={[styles.footerText, { color: isDark ? "#3A5070" : "#B0C4D8" }]}>
-          {`Developed by M. Kashan, RN · PeadsCal v${APP_VERSION}`}
-        </Text>
       </View>
     </View>
   );
@@ -1151,9 +1197,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   iconBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
@@ -1177,7 +1223,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 13,
-    minHeight: 54,
+    minHeight: 58,
   },
   searchInput: {
     flex: 1,

@@ -138,7 +138,7 @@ test("cap basis: flumazenil, vancomycin, streptomycin, amoxicillin formulary", (
   const strep = get("fx-streptomycin-sulfate").doses[0];
   assert.ok(!/2800/.test(calculateDose(strep, 70).dose));
   const amox = calculateFormularyDose(fget("f-amoxicillin-tab").dosing[0], 70, 120);
-  assert.equal(amox.calculated, "1750 mg/day"); // not inverted 1750–875
+  assert.equal(amox.calculated, "1750 – 2625 mg/day"); // G2 2026-12-20: HL Q8-12, 875 mg single x3 conservative daily ceiling; not inverted
 });
 
 test("floors and age gates enforced", () => {
@@ -316,9 +316,10 @@ test("2A W-6 + cross-screen: cisatracurium/vecuronium aligned, GTN max, alprosta
   const cis = get("cisatracurium");
   assert.ok(!JSON.stringify(cis).includes("37.5 mcg/kg/hr ="));
   assert.ok(!/PALICC/.test(cis.reference));
-  assert.equal(cis.doses[2].min, 0.5); assert.equal(cis.doses[2].max, 5);
+  assert.equal(cis.doses[2].min, 1); assert.equal(cis.doses[2].max, 2); // J7 label range, 2 yr and over
   assert.equal(get("vecuronium").doses[2].min, 1);
-  assert.equal(get("vecuronium").doses[2].max, 2.5);
+  assert.equal(get("vecuronium").doses[2].max, 1.5); // G1: HL infant >7wk-1yr band
+  assert.equal(get("vecuronium").doses[3].min, 1.5); assert.equal(get("vecuronium").doses[3].max, 2.5); // G1: HL >1yr
   assert.ok(get("nitroglycerin").doses.some((r) => r.value === 20 && /maximum/i.test(r.label)));
   const alp = get("fx-alprostadil");
   assert.ok(alp.doses.some((r) => r.value === 0.01 && /10 ng/.test(r.label)));
@@ -496,9 +497,9 @@ test("3A Misleading 1/2/3/5: every row labelled, digoxin split, citations, appli
     assert.ok(!/ACURASYS|manufacturer dosing/i.test(JSON.stringify(d)), `${d.id} citation residue`);
   }
   const dig = get("digoxin");
-  assert.ok(dig.doses.filter((r) => /11 yr and over/.test(r.label) && /Maintenance/ /* loop-18A over-10 band from 11 yr */.test(r.label)).every((r) => r.frequency === "Once daily"));
-  assert.equal(dig.doses.find((r) => /TDD IV — 11 yr/.test(r.label)).maxWeightKg, 100);
-  assert.equal(calculateDose(dig.doses.find((r) => /TDD IV — 11 yr/.test(r.label)), 150, 180).dose, "—");
+  assert.ok(dig.doses.filter((r) => /10 yr and over/.test(r.label) && /Maintenance/ /* loop-18A over-10 band from 11 yr */.test(r.label)).every((r) => r.frequency === "Once daily"));
+  assert.equal(dig.doses.find((r) => /TDD IV — 10 yr/.test(r.label)).maxWeightKg, 100);
+  assert.equal(calculateDose(dig.doses.find((r) => /TDD IV — 10 yr/.test(r.label)), 150, 180).dose, "—");
   const fdig = fget("f-digoxin-syrup");
   assert.ok(fdig.dosing.length >= 5 && fdig.dosing.every((r) => r.minAgeMonths != null || r.maxAgeMonths != null));
   assert.equal(calculateFormularyDose(fdig.dosing[4], 40, 180).calculated, "100 – 200 mcg/day");
@@ -510,8 +511,8 @@ test("3A Misleading 1/2/3/5: every row labelled, digoxin split, citations, appli
 });
 
 test("3A counts: rows after rebuilds", () => {
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A +7 */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */; // loop-13A +4 // 8A neonatal fluconazole table row added
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A +8 */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */ /* loop-14A +6 */; // loop-13A +2 // 8A neonatal fluconazole table row added
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A +7 */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */; // loop-13A +4 // 8A neonatal fluconazole table row added
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A +8 */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */ /* loop-14A +6 */; // loop-13A +2 // 8A neonatal fluconazole table row added
 });
 
 // ---- Fix loop 4A (reaudit3-1) regression tests ----
@@ -656,8 +657,8 @@ test("4A Misleading 1-4 + Minor: both-basis labels, hollow class, compound citat
 test("4A counts: entries/rows after dedupe + band splits", () => {
   assert.equal(DRUGS.length, 541 /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ removed */);
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */ /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ + pip-taz entries removed */);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A +7 */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */; // loop-13A +4 // 8A neonatal fluconazole row
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A +8 */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */ /* loop-14A +6 */; // loop-13A +2 // 8A neonatal fluconazole row
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A +7 */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */; // loop-13A +4 // 8A neonatal fluconazole row
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A +8 */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */ /* loop-14A +6 */; // loop-13A +2 // 8A neonatal fluconazole row
 });
 
 // ── Fix loop 5A (reaudit-loop4 team 1) ──────────────────────────────
@@ -1003,9 +1004,9 @@ test("7A Wrong 4: per-dose figure primacy, max-doses honoured, interval warning"
   // HL per-dose figure stands when an allowed interval keeps the daily
   // total within cap; the engine warns about the shortest interval.
   const iv = get("paracetamol").doses.find((r) => /50 kg and over/.test(r.label));
-  assert.equal(calculateDose(iv, 70, 180).dose, "875 – 1000 mg/dose"); // 12.5-15 mg/kg, 1 g cap; q6h = 4 g/day
+  assert.equal(calculateDose(iv, 70, 144).dose, "875 – 1000 mg/dose"); // 12.5-15 mg/kg, 1 g cap; q6h = 4 g/day
   const fiv = fget("f-paracetamol-iv").dosing.find((r) => /50 kg and over/.test(r.label));
-  assert.match(calculateFormularyDose(fiv, 70, 180).calculated, /1000 mg\/dose$/);
+  assert.match(calculateFormularyDose(fiv, 70, 144).calculated, /1000 mg\/dose$/);
   const tab = fget("f-paracetamol-tab").dosing[0];
   assert.equal(calculateFormularyDose(tab, 10, 60).calculated, "150 mg"); // max 4 doses/day honoured, not 125
   const ket = get("fx-ketorolac").doses.find((r) => /oral analgesia/.test(r.label));

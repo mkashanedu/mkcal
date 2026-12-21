@@ -68,17 +68,17 @@ test("13A census: exact stats, violations 0, non-calc census clean", () => {
     "monographs:", Object.keys(bands).length, "figureBands:", Object.keys(FIGURE_BANDS).length);
   // 1515 = 1501 (loop-13A) + loop-14A split rows (14 net calculable)
   // + acetylcysteine split (2).
-  assert.deepEqual(stats, { rows: 2031 /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1924 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 107 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ } /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A splits +72 */ /* loop-18A splits +61, domperidone duplicate -1 named */ /* loop-17A splits +30 */ /* loop-16A splits +31 */ /* loop-15A splits +37 */ /* loop-14A splits +14 */);
+  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ } /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A splits +72 */ /* loop-18A splits +61, domperidone duplicate -1 named */ /* loop-17A splits +30 */ /* loop-16A splits +31 */ /* loop-15A splits +37 */ /* loop-14A splits +14 */);
   assert.deepEqual(violations, []);
-  assert.equal(Object.keys(FIGURE_BANDS).length, 370 /* loop-19A +16 */ /* loop-18A +130 */ /* loop-17A +48 */) /* loop-16A +24 */ /* loop-15A +41 */; // loop-14A +22 split-band entries
+  assert.equal(Object.keys(FIGURE_BANDS).length, 372 /* loop-19A +16 */ /* loop-18A +130 */ /* loop-17A +48 */) /* loop-16A +24 */ /* loop-15A +41 */; // loop-14A +22 split-band entries
   const nc = censusNonCalcRows(non);
-  assert.deepEqual(nc.stats, { rows: 403 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */ /* loop-22A */, populationStatedInLabel: 132 /* loop-34A +2 */, /* loop-18A */ populationNotEncodedInLabel: 19, unverifiedInLabel: 32 /* loop-34A -1 */, labelledInNotesOnly: 220 /* loop-30A */ /* loop-22A */ } /* loop-17A noncalc rows encoded */ /* loop-15A label-only tiers */); // loop-14A pre-suffix tiers
+  assert.deepEqual(nc.stats, { rows: 409 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */ /* loop-22A */, populationStatedInLabel: 329 /* O 2026-12-21 O1 96-row labels: 409=329+12+2+66, probe-gina */ /* I 2026-12-20 */ /* loop-34A +2 */, /* loop-18A */ populationNotEncodedInLabel: 12, unverifiedInLabel: 2 /* loop-34A -1 */, labelledInNotesOnly: 66 /* loop-30A */ /* loop-22A */ } /* loop-17A noncalc rows encoded */ /* loop-15A label-only tiers */); // loop-14A pre-suffix tiers
   assert.deepEqual(nc.violations, []);
   assert.equal(DRUGS.length, 541 /* loop-20A Senna dup */ /* loop-19A duplicate HCQ removed */);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */;
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */;
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */ /* loop-20A Senna dup */ /* loop-19A duplicate HCQ + pip-taz entries removed */);
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */ /* loop-14A +6 */;
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */ /* loop-14A +6 */;
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
 });
 
 test("13A Wrong 1 + Misleading 6: trazodone QHS, split caps 25/50", () => {
@@ -164,8 +164,8 @@ test("13A Misleading 1: figure bands cover mirrors; seeded relabels fail", () =>
 
 test("13A Misleading 1: atovaquone + acetylcysteine attribution", () => {
   const a = get("fx-atovaquone").doses;
-  const ext = a.find((r) => /specialist extrapolation/.test(r.label));
-  assert.ok(ext, "1-<4 mo treatment row labelled extrapolation");
+  const ext = a.find((r) => /NOT calculated \(no HL treatment band\)/.test(r.label)); // K3: J7 non-calculable, extrapolation named in notes
+  assert.ok(ext && ext.calculable === false && /SPECIALIST EXTRAPOLATION/.test(ext.notes), "1-<4 mo treatment row non-calculable extrapolation");
   assert.match(ext.notes, /not an HL band|NOT.*Harriet Lane/i);
   for (const rows of [a, fget("f-atovaquone-syrup").dosing])
     for (const r of rows.filter((x) => x.minAgeMonths === 25))
@@ -280,7 +280,7 @@ test("13A Misleading 7: vitamin D insufficiency/deficiency split", () => {
 });
 
 test("13A Misleading 3 + Minor 1/3/4: infusion ageNotes + reconciliation", () => {
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
   for (const d of INFUSION_DRUGS) {
     assert.ok(d.ageNote && d.ageNote.length > 40, d.id);
     assert.doesNotMatch(d.ageNote, /verify the monograph population\/age band for this child/, d.id);

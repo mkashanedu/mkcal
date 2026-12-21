@@ -1,6 +1,6 @@
 /**
  * Data Backup — export / import of the on-device data (saved patient
- * profiles + Lab Scan history) as one JSON file (lib/backup.ts).
+ * profiles + lab history) as one JSON file (lib/backup.ts).
  *
  * Export is created on the device and leaves only through the user's
  * own share sheet / file download; import reads a file or pasted text
@@ -258,11 +258,11 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
       const profiles = exportable.profiles;
       const hist = snap.hist;
       if (hist.loadFailed) {
-        setMessage("⚠ Backup NOT created: Lab Scan history could not be read from this device, so a backup would be silently incomplete. Nothing was downloaded — check device storage and try again.");
+        setMessage("⚠ Backup NOT created: lab history could not be read from this device, so a backup would be silently incomplete. Nothing was downloaded — check device storage and try again.");
         return;
       }
       if (hist.dropped > 0) {
-        setMessage(`⚠ Backup NOT created: ${hist.dropped} stored lab record(s) are unreadable and would be missing from the backup. Nothing was downloaded — open Lab Scan history to see the storage warning first.`);
+        setMessage(`⚠ Backup NOT created: ${hist.dropped} stored lab record(s) are unreadable and would be missing from the backup. Nothing was downloaded — open lab history to see the storage warning first.`);
         return;
       }
       const history = hist.items;
@@ -494,7 +494,7 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
         else if (profilesFailed && res.rolledBack)
           setMessage("Patient profiles could NOT be restored (device storage failed) — the lab history restore was rolled back; nothing was changed.");
         else if (profilesFailed && !res.rolledBack)
-          setMessage("⚠ Patient profiles could NOT be restored AND the lab-history rollback also failed (device storage) — lab history may already be the imported one while profiles are unchanged. Check Lab Scan history before relying on either; free up storage and import again.");
+          setMessage("⚠ Patient profiles could NOT be restored AND the lab-history rollback also failed (device storage) — lab history may already be the imported one while profiles are unchanged. Check lab history before relying on either; free up storage and import again.");
         else
           setMessage("Lab history could NOT be restored (device storage failed) — nothing was changed; profiles were not touched.");
         return;
@@ -529,11 +529,11 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
         `${reload.racingSaved > 0 ? ` ${reload.racingSaved} profile(s) saved on this device were kept alongside the backup.` : ""}` +
         `${reload.racingDeleted > 0 ? ` ${reload.racingDeleted} profile(s) deleted on this device stayed deleted.` : ""}`;
       setMessage(reload.landed
-        ? `Backup restored ✓ — ${reload.profileCount !== null ? `the Patients list now has ${reload.profileCount} patient profiles` : "the Patients list was updated by a newer profile restore"} (the backup contained ${pending.profiles.length} patient profiles and ${pending.labHistory.length} lab records).${racingNote}${res.preservedDroppedRaw > 0 ? ` ${res.preservedDroppedRaw} unreadable stored record(s) were preserved (they expire after 30 days, or delete them via Lab Scan's purge).` : ""} ${snapshot ? "Undo is available below until you leave this screen, unless records added afterwards make restoring exceed the 200-record limit." : `Undo is NOT available for this import because ${undoProblem ?? "the previous data could not be snapshotted for restore"} — the previous profiles and readable lab history cannot be restored from this screen.`}`
+        ? `Backup restored ✓ — ${reload.profileCount !== null ? `the Patients list now has ${reload.profileCount} patient profiles` : "the Patients list was updated by a newer profile restore"} (the backup contained ${pending.profiles.length} patient profiles and ${pending.labHistory.length} lab records).${racingNote}${res.preservedDroppedRaw > 0 ? ` ${res.preservedDroppedRaw} unreadable stored record(s) were preserved (they expire after 30 days, or delete them via the lab tool's purge).` : ""} ${snapshot ? "Undo is available below until you leave this screen, unless records added afterwards make restoring exceed the 200-record limit." : `Undo is NOT available for this import because ${undoProblem ?? "the previous data could not be snapshotted for restore"} — the previous profiles and readable lab history cannot be restored from this screen.`}`
         : `⚠ Backup written to storage ✓ — ${pending.profiles.length} patient profiles and ${pending.labHistory.length} lab records replaced the previous data, but the profiles could not be read back yet, so the Patients list may still show the previous profiles. Tap Retry reading stored profiles in the Patients list (drawer) before relying on that list.${reload.racingSaved + reload.racingDeleted > 0 ? " A profile change made on this device is kept in this session and will be applied when that retry lands." : ""}${snapshot ? " Undo is available below until you leave this screen, unless records added afterwards make restoring exceed the 200-record limit." : ` Undo is NOT available for this import because ${undoProblem ?? "the previous data could not be snapshotted for restore"} — the previous profiles and readable lab history cannot be restored from this screen.`}`);
       setPasteText("");
     } catch {
-      setMessage("Something went wrong during restore — check profiles and Lab Scan history before relying on them, then try again.");
+      setMessage("Something went wrong during restore — check profiles and lab history before relying on them, then try again.");
     } finally {
       releaseReplace?.();
       endBusy();
@@ -603,7 +603,7 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
       // loop12 W2: a malformed/corrupt current record (or any other
       // failure while checking) must surface — tapping Undo must
       // never silently do nothing.
-      setMessage(`⚠ ${state.kind === "undo" ? "Undo" : "Redo"} NOT done — nothing was changed: the current data could not be checked safely (a stored record may be malformed). Check profiles and Lab Scan history, then try again.`);
+      setMessage(`⚠ ${state.kind === "undo" ? "Undo" : "Redo"} NOT done — nothing was changed: the current data could not be checked safely (a stored record may be malformed). Check profiles and lab history, then try again.`);
     } finally {
       endBusy();
     }
@@ -651,7 +651,7 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
         } else {
           setMessage(res.rolledBack
             ? `${state.kind === "undo" ? "Undo" : "Redo"} could NOT be completed (device storage failed) — the current data is still in place; nothing was half-restored.`
-            : `⚠ ${state.kind === "undo" ? "Undo" : "Redo"} failed AND its rollback also failed (device storage) — check profiles and Lab Scan history before relying on either.`);
+            : `⚠ ${state.kind === "undo" ? "Undo" : "Redo"} failed AND its rollback also failed (device storage) — check profiles and lab history before relying on either.`);
         }
         return;
       }
@@ -688,7 +688,7 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
           ? `Import undone ✓ — the profiles and lab history from before the import are back.${countNote}${keptNote} Redo is available below, unless records added afterwards make restoring exceed the 200-record limit.`
           : `Import redone ✓ — the backup data is back.${countNote}${keptNote} Undo is available below, unless records added afterwards make restoring exceed the 200-record limit.`);
     } catch {
-      setMessage(`${state.kind === "undo" ? "Undo" : "Redo"} could not be completed — check profiles and Lab Scan history before relying on them.`);
+      setMessage(`${state.kind === "undo" ? "Undo" : "Redo"} could not be completed — check profiles and lab history before relying on them.`);
     } finally {
       releaseReplace?.();
       endBusy();
@@ -709,7 +709,7 @@ export function BackupTool({ isDark }: { isDark: boolean }) {
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={ACCENT}>Export — create a backup</CTitle>
         <Text style={{ fontSize: Math.round(13 * ts), color: p.tm, lineHeight: Math.round(19 * ts), marginBottom: 12 }}>
-          Saved patient profiles and Lab Scan history are collected into one JSON file. The file is created only on this device — it is not uploaded anywhere.
+          Saved patient profiles and lab history are collected into one JSON file. The file is created only on this device — it is not uploaded anywhere.
         </Text>
         <TouchableOpacity
           onPress={doExport}

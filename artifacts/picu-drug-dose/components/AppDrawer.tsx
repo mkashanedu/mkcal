@@ -62,7 +62,7 @@ const NAV_GROUPS: { title: string; icon: string; items: NavItem[] }[] = [
     title: "CALCULATORS",
     icon: "sliders",
     items: [
-      { label: "Drug Calculator", icon: "sliders", route: "/calculator", color: "#0D9488", description: `${DRUGS.length} drugs — Harriet Lane & Nelson` },
+      { label: "Drug Calculator", icon: "sliders", route: "/calculator", color: "#0D9488", description: `${DRUGS.length} drug entries — references shown per drug` },
       { label: "Drug Infusions", icon: "activity", route: "/infusion", color: "#059669", description: "IV drip & infusion calculator" },
       { label: "Study & Learning", icon: "book-open", route: "/tool/study", color: "#7C3AED", description: "Illustrated topics · flashcards · MCQs" },
     ],
@@ -119,14 +119,19 @@ function SettingsRow({
   stackRight?: boolean;
 }) {
   const { textScale } = usePreferences();
+  // O 2026-12-21 screenshot bug: static styles are light-theme navy, so
+  // settings labels were unreadable in dark. Theme the row here.
+  const { isDark } = useTheme();
+  const labelColor = isDark ? "#FFFFFF" : "#0D1B2A";
+  const subColor = isDark ? "#83ACA1" : "#64748B";
   const Inner = stackRight ? (
     <View style={[styles.settingsRow, { flexWrap: "wrap" }]}>
       <View style={[styles.settingsIcon, { backgroundColor: color + "18" }]}>
         <Feather name={icon as any} size={15} color={color} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.settingsRowLabel, { fontSize: Math.round(13 * textScale) }]}>{label}</Text>
-        {sublabel ? <Text style={[styles.settingsRowSub, { fontSize: Math.round(11 * textScale) }]}>{sublabel}</Text> : null}
+        <Text style={[styles.settingsRowLabel, { fontSize: Math.round(13 * textScale), color: labelColor }]}>{label}</Text>
+        {sublabel ? <Text style={[styles.settingsRowSub, { fontSize: Math.round(11 * textScale), color: subColor }]}>{sublabel}</Text> : null}
       </View>
       <View style={{ width: "100%", marginTop: 8, paddingLeft: 42 }}>
         {right}
@@ -138,8 +143,8 @@ function SettingsRow({
         <Feather name={icon as any} size={15} color={color} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.settingsRowLabel, { fontSize: Math.round(13 * textScale) }]}>{label}</Text>
-        {sublabel ? <Text style={[styles.settingsRowSub, { fontSize: Math.round(11 * textScale) }]}>{sublabel}</Text> : null}
+        <Text style={[styles.settingsRowLabel, { fontSize: Math.round(13 * textScale), color: labelColor }]}>{label}</Text>
+        {sublabel ? <Text style={[styles.settingsRowSub, { fontSize: Math.round(11 * textScale), color: subColor }]}>{sublabel}</Text> : null}
       </View>
       {right}
     </View>
@@ -269,6 +274,11 @@ export function AppDrawer() {
   function goPrivacyPolicy() {
     closeDrawer();
     setTimeout(() => { router.push("/privacy-policy" as any); }, 180);
+  }
+
+  function goTerms() {
+    closeDrawer();
+    setTimeout(() => { router.push("/terms" as any); }, 180);
   }
 
   async function handleBackup() {
@@ -791,6 +801,19 @@ export function AppDrawer() {
                   </View>
                   <Text style={[styles.settingsRowLabel, { color: rowLabelColor, flex: 1 }]}>
                     Privacy Policy
+                  </Text>
+                  <Feather name="chevron-right" size={14} color={isDark ? "#52796D" : "#CBD5E0"} />
+                </View>
+              </TouchableOpacity>
+
+              {/* ── Terms of Use ── */}
+              <TouchableOpacity onPress={goTerms} activeOpacity={0.8}>
+                <View style={styles.settingsRow}>
+                  <View style={[styles.settingsIcon, { backgroundColor: "#64748B18" }]}>
+                    <Feather name="file-text" size={15} color="#64748B" />
+                  </View>
+                  <Text style={[styles.settingsRowLabel, { color: rowLabelColor, flex: 1 }]}>
+                    Terms of Use
                   </Text>
                   <Feather name="chevron-right" size={14} color={isDark ? "#52796D" : "#CBD5E0"} />
                 </View>

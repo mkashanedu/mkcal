@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { goBack } from "@/lib/nav";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -25,7 +25,14 @@ import {
 import { useTheme } from "@/context/ThemeContext";
 import { useWeight, usePatientChangeReset } from "@/context/WeightContext";
 import { shareText } from "@/lib/shareText";
+import { PatientStrip } from "@/components/PatientStrip";
 import { isPlausibleWeightKg, strictNumber, weightImplausibleWarning } from "@/lib/plausibility";
+import {
+  DOSE_ORDER_HINT,
+  NO_MATCHING_DOSE_ROW,
+  otherBandsLabel,
+  partitionDoseRows,
+} from "@/lib/doseOrdering";
 
 // ─── Section wrapper ────────────────────────────────────────────────────────
 function Section({
@@ -260,6 +267,11 @@ export default function FormularyDrugDetail() {
   const { isDark } = useTheme();
   const { weight, weightConfirmed, age, ageConfirmed } = useWeight();
   const [shared, setShared] = useState(false);
+  // M1: other age/weight bands start collapsed and re-collapse for
+  // every new drug / new patient (see lib/doseOrdering).
+  const [showOtherBands, setShowOtherBands] = useState(false);
+  useEffect(() => { setShowOtherBands(false); }, [id]);
+  usePatientChangeReset(() => setShowOtherBands(false));
 
   const drug = FORMULARY_DRUGS.find((d) => d.id === id);
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
@@ -291,6 +303,12 @@ export default function FormularyDrugDetail() {
   // Age-gated rows (levothyroxine/enoxaparin/voriconazole/albendazole bands)
   // can only calculate when the confirmed patient age is passed through.
   const ageMonths = ageConfirmed ? age * 12 : undefined; // canonical years
+  // M1 display order only: rows matching the entered age/weight
+  // first, definitively-outside bands collapsed below. Same
+  // DoseCard/engine call for every row; no figure changes.
+  const doseRows = partitionDoseRows(drug.dosing, weightKg, ageMonths);
+  // O2: blank strings are not content — no empty formulations block.
+  const formulations = (drug.formulations ?? []).filter((x) => x && x.trim());
 
   // ── Share dose summary: the app's own doses for this weight, the
   // preparation and the reference line, as plain text.
@@ -300,14 +318,22 @@ export default function FormularyDrugDetail() {
       "Weight: " + (weightKg > 0 ? weightKg + " kg" : "not set") + (ageMonths !== undefined ? " \u00b7 Age: " + ageMonths + " months" : " \u00b7 Age: not set"),
       "",
     ];
-    drug.dosing.forEach((dose) => {
+    // M1: screen order — this patient's rows first, other bands last
+    // under an explicit not-this-patient heading.
+    const pushDoseLine = (dose: (typeof drug.dosing)[number]) => {
       const r = calculateFormularyDose(dose, weightKg, ageMonths);
       const basis = doseBasisLabel(dose);
       let line = `• ${dose.label ? dose.label + " · " : ""}${dose.route}: ${r.calculated}${basis ? " [" + basis + "]" : ""}`;
       if (dose.frequency) line += ` · ${dose.frequency}`;
       if (dose.maxDose) line += ` · max ${dose.maxDose}`;
       lines.push(line);
-    });
+    };
+    if (doseRows.primary.length === 0) lines.push(`⚠ ${NO_MATCHING_DOSE_ROW}`);
+    doseRows.primary.forEach(({ row }) => pushDoseLine(row));
+    if (doseRows.otherBands.length > 0) {
+      lines.push("", `${otherBandsLabel(doseRows.otherBands.length)} — NOT for this patient:`);
+      doseRows.otherBands.forEach(({ row }) => pushDoseLine(row));
+    }
     if (drug.formulations && drug.formulations.length > 0) {
       lines.push("", `Preparation: ${drug.formulations.join("; ")}`);
     }
@@ -325,6 +351,27 @@ export default function FormularyDrugDetail() {
       setTimeout(() => setShared(false), 2000);
     }
   };
+
+
+  // M1: one renderer for both groups; `i` stays the original data
+  // index so a typed concentration stays with its own row.
+  const renderDoseCard = (dose: (typeof drug.dosing)[number], i: number) => (
+    <DoseCard
+      key={i}
+      dose={dose}
+      index={i}
+      weightKg={weightKg}
+      ageMonths={ageMonths}
+      accent={accent}
+      cardBg={cardBg}
+      borderColor={borderColor}
+      textPrimary={textPrimary}
+      textMuted={textMuted}
+      isDark={isDark}
+      defaultConcMgPerMl={drug.concentrationMgPerMl}
+      showVolumeConversion={drug.category !== "tablet" && drug.category !== "nebulizer" && drug.category !== "topical"}
+    />
+  );
 
   return (
     <KeyboardAvoidingView
@@ -366,13 +413,10 @@ export default function FormularyDrugDetail() {
           )}
         </View>
 
-        {/* Weight banner */}
-        <View style={[styles.weightBanner, { backgroundColor: "rgba(0,0,0,0.18)" }]}>
-          <Feather name="user" size={13} color="rgba(255,255,255,0.85)" style={{ marginRight: 6 }} />
-          <Text style={[styles.weightText, { fontFamily: "Inter_500Medium" }]}>
-            {weightValid ? "Doses calculated for " + weight + " kg" + (ageMonths !== undefined ? " \u00b7 age " + ageMonths + " months" : " \u00b7 age not set (age-banded rows need age)") : "Set patient weight for dose calculation"}
-          </Text>
-        </View>
+        {/* O2: shared patient strip — same fixed place as the old
+            banner, but age reads as entered (6 yr, not 72 months)
+            and both drug pages now say it the same way. */}
+        <PatientStrip hint="Weight not set — set it in the Formulary list to calculate doses" />
       </View>
 
       <ScrollView
@@ -417,33 +461,47 @@ export default function FormularyDrugDetail() {
             <View style={[dStyles.noWeightWarn, { backgroundColor: "#F59E0B14", borderColor: "#F59E0B40" }]}>
               <Feather name="alert-circle" size={14} color="#F59E0B" style={{ marginRight: 6 }} />
               <Text style={[dStyles.noWeightText, { color: "#92400E", fontFamily: "Inter_400Regular" }]}>
-                {weightImplausible ?? "Set patient weight (calculator tab) for accurate dosing."}
+                {weightImplausible ?? "Set patient weight (calculator tab) to calculate a weight-based dose."}
               </Text>
             </View>
           )}
-          {drug.dosing.map((dose, i) => (
-            <DoseCard
-              key={i}
-              dose={dose}
-              index={i}
-              weightKg={weightKg}
-              ageMonths={ageMonths}
-              accent={accent}
-              cardBg={cardBg}
-              borderColor={borderColor}
-              textPrimary={textPrimary}
-              textMuted={textMuted}
-              isDark={isDark}
-              defaultConcMgPerMl={drug.concentrationMgPerMl}
-              showVolumeConversion={drug.category !== "tablet" && drug.category !== "nebulizer" && drug.category !== "topical"}
-            />
-          ))}
-          {drug.formulations && drug.formulations.length > 0 && (
+          {doseRows.otherBands.length > 0 && doseRows.primary.length > 0 && (
+            <Text style={{ color: textMuted, fontFamily: "Inter_500Medium", fontSize: 12, lineHeight: 17, marginBottom: 8 }}>
+              {DOSE_ORDER_HINT}
+            </Text>
+          )}
+          {doseRows.primary.length === 0 ? (
+            <View style={[dStyles.noWeightWarn, { backgroundColor: "#FEF3C7", borderColor: "#F59E0B40" }]}>
+              <Feather name="alert-triangle" size={14} color="#D97706" style={{ marginRight: 6 }} />
+              <Text style={[dStyles.noWeightText, { color: "#92400E", fontFamily: "Inter_600SemiBold" }]}>
+                {NO_MATCHING_DOSE_ROW}
+              </Text>
+            </View>
+          ) : (
+            doseRows.primary.map(({ row, index }) => renderDoseCard(row, index))
+          )}
+          {doseRows.otherBands.length > 0 && (
+            <>
+              <Pressable
+                onPress={() => setShowOtherBands((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showOtherBands }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderStyle: "dashed", borderColor: isDark ? "#83ACA1" : "#B0BEC5", borderRadius: 12, padding: 12, marginTop: 10 }}
+              >
+                <Feather name={showOtherBands ? "chevron-up" : "chevron-down"} size={16} color={textMuted} />
+                <Text style={{ flex: 1, color: textMuted, fontFamily: "Inter_700Bold", fontSize: 12.5, lineHeight: 17 }}>
+                  {otherBandsLabel(doseRows.otherBands.length)} — not for this patient. {showOtherBands ? "Tap to hide." : "Tap to show."}
+                </Text>
+              </Pressable>
+              {showOtherBands && doseRows.otherBands.map(({ row, index }) => renderDoseCard(row, index))}
+            </>
+          )}
+          {formulations.length > 0 && (
             <View style={[dStyles.formulations, { borderTopColor: borderColor }]}>
               <Text style={[dStyles.formulationsLabel, { color: textMuted, fontFamily: "Inter_600SemiBold" }]}>
                 AVAILABLE FORMULATIONS
               </Text>
-              {drug.formulations.map((f, i) => (
+              {formulations.map((f, i) => (
                 <Text key={i} style={[dStyles.formulationItem, { color: textPrimary, fontFamily: "Inter_400Regular" }]}>
                   • {f}
                 </Text>
@@ -547,8 +605,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   backBtn: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",

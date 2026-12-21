@@ -18,7 +18,7 @@
  *     helpers return the NaN sentinel (fmtNum renders "—") for
  *     non-finite or out-of-domain inputs, never Infinity; in-domain
  *     results stay bit-exact with the published formulas.
- * No lab range/flag changed; the 15 unverified entries stay labelled.
+ * No lab range/flag changed; the unverified entries stay labelled (11 since 2026-12-20 adult tumour-marker removal).
  * Run: TMPDIR=~/workspace/.tmp-fix28-c node tests/loop28c-labs.test.mjs
  */
 import { createRequire } from "node:module";
@@ -66,7 +66,7 @@ const all = R.LAB_PANELS.flatMap(p => p.analytes.map(a => ({ panel: p, a })));
 const byId = (id) => all.find(x => x.a.id === id).a;
 const JUNK = [null, undefined, 0, "x", true, [], [null], {}, "__proto__", 5, NaN];
 
-// --- A: census + unverified 15 (unchanged, no invented ranges)
+// --- A: census + unverified 11 (2026-12-20: adult CEA/CA-125/CA 19-9/PSA removed) (unchanged, no invented ranges)
 {
   const kinds = { numeric: 0, qualitative: 0, note: 0 };
   let unverified = [], composites = 0, maxPanel = 0;
@@ -79,16 +79,16 @@ const JUNK = [null, undefined, 0, "x", true, [], [null], {}, "__proto__", 5, NaN
     }
   }
   assert.equal(R.LAB_PANELS.length, 22);
-  assert.equal(all.length, 184);
-  assert.deepEqual(kinds, { numeric: 127, qualitative: 41, note: 16 });
+  assert.equal(all.length, 180);
+  assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 200);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", "ca125", "ca199", "cea",
-    "csf-rbc", "fluid-ada", "globulin", "il6", "psa", "pth", "spo2", "tsat", "vldl"]);
+  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", 
+     "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
   for (const { a } of all) if (a.unverified)
     check(/UNVERIFIED/.test(a.source ?? ""), `A unverified label ${a.id}`);
   cases += 6;
-  console.log("PASS 28C-A census 22/184, 15 unverified labelled, 200 composites");
+  console.log("PASS 28C-A census 22/180, 10 unverified labelled, 303 composites");
 }
 
 // --- B: sibling-helper null/junk containers refuse/empty, never throw

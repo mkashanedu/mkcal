@@ -7,8 +7,8 @@
  * chapter (AOP.02.00) and is shown as a separate, clearly labelled
  * card at the end.
  *
- * The short standard statements shown in quote blocks are the
- * official wording, quoted verbatim from the free standards-only
+ * Standard blocks show code + topic only:
+ codes/topics only; official JCI wording not reproduced (J3).
  * list of the JCI Accreditation Standards for Hospitals, 8th
  * Edition (2025), each with its standard code and the source line.
  * All explanations, checklists and teaching points around the
@@ -209,7 +209,7 @@ function SectionGap() {
   return <View style={{ height: 12 }} />;
 }
 
-/** Official standard statement, verbatim, in a quote block. */
+/** Standard code + topic block (official wording not reproduced). */
 function StandardQuote({
   isDark,
   code,
@@ -240,7 +240,7 @@ function StandardQuote({
           marginBottom: 3,
         }}
       >
-        {`OFFICIAL STANDARD — ${code}`}
+        {`STANDARD CODE & TOPIC — ${code}`}
       </Text>
       <Text
         style={{
@@ -250,7 +250,7 @@ function StandardQuote({
           color: p.tp,
         }}
       >
-        {`"${text}"`}
+        {text}
       </Text>
     </View>
   );
@@ -738,20 +738,8 @@ export function PatientSafetyHub({ isDark }: { isDark: boolean }) {
         <CBullets isDark={isDark} items={FALLS_ITEMS} color={AMBER} />
         <View style={{ height: 12 }} />
         <CBody isDark={isDark}>
-          Score paediatric fall risk with the Humpty Dumpty tool in this app:
+          Score fall risk with the licensed tool your unit uses, and record it in the chart.
         </CBody>
-        <View style={{ height: 10 }} />
-        <View style={{ flexDirection: "row" }}>
-          <CChip
-            isDark={isDark}
-            label="Open Humpty Dumpty — Falls Risk  →"
-            color={AMBER}
-            selected={false}
-            onPress={() =>
-              router.push({ pathname: "/tool/[id]", params: { id: "humpty-dumpty" } })
-            }
-          />
-        </View>
       </CCard>
       <SectionGap />
 
