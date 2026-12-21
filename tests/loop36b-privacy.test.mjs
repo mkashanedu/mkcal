@@ -27,44 +27,48 @@ const tsxBodies = [...tsx.matchAll(/body: "((?:[^"\\]|\\.)*)"/g)].map((m) =>
   m[1].replace(/\\"/g, '"').replace(/\\\\/g, "\\"));
 const htmlBodies = [...html.matchAll(/<p>([^<]+)<\/p>/g)].map((m) => m[1])
   .filter((p) => !p.startsWith("This page states"));
-test("privacy sections count", () => assert.equal(tsxBodies.length, 16));
+test("privacy sections count", () => assert.equal(tsxBodies.length, 14 /* N 2026-12-21: AI photo OFF, scan/BYOK sections gaye */));
 test("privacy tsx/html bodies identical in order", () =>
   assert.deepEqual(tsxBodies, htmlBodies));
 const policy = tsxBodies.join("\n");
 for (const [name, needle] of [
-  ["attested identifier-free photo disclosed", "explicitly attest that no identifiers are visible"],
-  ["original never leaves (blacked-out path)", "the original never leaves this device"],
-  ["patient label never sent with scan", "patient label you type in the app is never sent"],
-  ["IP rate-limit counters disclosed", "timestamps older than an hour are never counted again and expired entries are pruned when later requests arrive"],
-  ["rate limits 60/300 disclosed", "60 requests/hour per IP on the shared key, 300/hour with your own key"],
-  ["no payload logging by function code", "does not write your photos, results or key to disk"],
-  ["platform operational records caveat", "may keep their own operational records"],
-  ["model rotation resend disclosed", "the server may send the same request to up to 4 Gemini models in turn"],
   ["dose-verify local disclosed", "Dose Verify is calculated locally"],
   ["assistant questions not sent disclosed", "questions you type there are matched against the app's own data on this device and are not sent anywhere"],
-  ["vial second re-read disclosed", "may be sent a second time for a name-focused re-read"],
-  ["BYOK test ping disclosed", "sent over HTTPS to the app's server function for a one-off test ping"],
-  ["BYOK no app encryption layer", "the app adds no encryption layer"],
   ["password to Firebase Auth, not Firestore", "the password is not stored by the app or in the Firestore profile"],
   ["on-device inventory: IO label", "fluid-balance (I/O) entries including any patient label you typed"],
   ["on-device inventory: notes/bookmarks/study", "your notes and library bookmarks; study, exam and flashcard progress"],
-  ["queue attested copy + holds", "plus temporary restore holds of the same copies"],
-  ["speech audio to Google in Chrome", "in Chrome the audio is sent to Google's speech service"],
   ["read-aloud voice service", "spoken by your browser/device voice service"],
   ["reminder notification content", "the browser notification itself is generic and does not include the patient label or critical-value detail"],
   ["external library links", "Tapping a library bookmark or other external link opens that website"],
   ["ward summary share content", "a ward handover summary listing saved patient labels with age and weight"],
-  ["no in-app account deletion", "no in-app account-deletion button"],
-  ["update-check fetch disclosed", "the app update check, which fetches a small version file"],
+  ["in-app + web account deletion (J5)", "peadscal.netlify.app/delete-account"],
+  ["no self-update / no APK download (I2 2026-12-20)", "The app does not update itself and offers no APK download"],
   ["handover notes stay on device", "Assistant questions and handover notes stay on this device"],
+  ["AI photo OFF: no scan/vial/voice (N 2026-12-21)", "no report-photo scanning, no vial-photo reading and no voice entry"],
+  ["AI photo OFF: nothing sent to AI service", "no lab photo, PDF or audio is sent to our server or to any AI service"],
+  ["manual lab entry", "Lab values are typed by hand and stay on this device"],
+  ["legacy queue/key disclosed (N)", "this version does not send them anywhere, but they can remain in app storage until you clear the app storage"],
+  ["no microphone", "This version does not use the microphone"],
+  ["X-Ray/ECG photos local only", "X-Ray and ECG photos are not sent anywhere and are not stored by the app"],
+  ["no app encryption layer", "the app does not add its own encryption layer"],
+  ["platform operational records caveat", "the operational records Netlify and Google Firebase keep under their own terms"],
+  ["no ads/analytics", "contains no advertising and no analytics trackers"],
 ]) test(`policy: ${name}`, () => assert.ok(policy.includes(needle), needle));
+test("policy: AI photo/Gemini claims OFF (N 2026-12-21)", () => {
+  for (const gone of ["Gemini", "scan service", "requests/hour", "blacked-out",
+    "human reviewers", "test ping", "rate-limit", "speech recognition",
+    "Queued scans", "vial name-focused"])
+    assert.ok(!policy.includes(gone), gone);
+  const feat = read("artifacts/picu-drug-dose/constants/features.ts");
+  assert.ok(feat.includes("AI_PHOTO_FEATURES_ENABLED = false"), "flag false");
+});
 test("policy: old blackout-only claim gone", () =>
   assert.ok(!policy.includes("requires you to black out patient identity areas first, and only the blacked-out copy is sent")));
 test("policy: contact + date present both", () => {
   for (const s of [tsx, html]) {
     assert.ok(s.includes("mkstudio.support@gmail.com"));
-    assert.ok(s.includes("December 13, 2026"));
-    assert.ok(s.includes("MK Studio PK, Karachi, Pakistan"));
+    assert.ok(s.includes("December 21, 2026"));
+    assert.ok(s.includes("MK STUDIO, Karachi, Pakistan"));
   }
 });
 
@@ -125,9 +129,11 @@ test("drug/infusion/antidote counts derived", () => {
 });
 const whatsNew = read("artifacts/picu-drug-dose/constants/whatsNew.ts");
 const sw = read("artifacts/picu-drug-dose/public/sw.js");
-test("whatsNew top v16 == sw cache v16", () => {
-  assert.match(whatsNew, /WHATS_NEW[^=]*=\s*\[\s*\{\s*version: "v16"/);
-  assert.ok(sw.includes('CACHE_NAME = "peadscal-v16"'));
+test("whatsNew top v18 (local, unreleased); sw cache v18", () => {
+  assert.match(whatsNew, /WHATS_NEW[^=]*=\s*\[\s*\{\s*version: "v18"/);
+  assert.ok(whatsNew.includes("No lab photo or audio is sent anywhere"));
+  assert.ok(!whatsNew.includes("Every dose row was checked"), "no 100% dose claim (N)");
+  assert.ok(sw.includes('CACHE_NAME = "peadscal-v18"'));
 });
 test("whatsNew v16 privacy point truthful", () => {
   assert.ok(whatsNew.includes("attested identifier-free lab photos"));

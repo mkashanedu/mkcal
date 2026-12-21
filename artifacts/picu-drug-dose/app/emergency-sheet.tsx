@@ -26,7 +26,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DRUGS, calculateDose } from "@/constants/allDrugs";
 import { useWeight } from "@/context/WeightContext";
 import { usePreferences } from "@/context/PreferencesContext";
-import { isPlausibleWeightKg, roundSmallDose } from "@/lib/plausibility";
+import { cappedDextroseMl, isPlausibleWeightKg, roundSmallDose } from "@/lib/plausibility";
 
 // ── Same formulas as app/(tabs)/emergency.tsx (PALS 2025) ─────────────────
 const roundHalf = (n: number) => Math.round(n * 2) / 2;
@@ -107,6 +107,12 @@ export default function EmergencySheetScreen() {
   const amioFirstMg = weightValid ? Math.min(Math.round(5 * weight), 300) : null;
   const amioSubMg = weightValid ? Math.min(Math.round(5 * weight), 150) : null;
   const isNeonate = ageMonths !== undefined && ageMonths < 1;
+  // HL 24e front-card ceiling: max single dextrose dose 25 GRAMS
+  // (D10 250 mL / D25 100 mL) — same helper as the Emergency tab.
+  const dexNeo = cappedDextroseMl(2, 2, weight, 250);
+  const dexD10 = cappedDextroseMl(5, 10, weight, 250);
+  const dexD25 = cappedDextroseMl(2, 4, weight, 100);
+  const dexCap = (d: { capped: boolean }) => (d.capped ? " (max 25 g)" : "");
 
   const rows: { label: string; value: string }[] = weightValid
     ? [
@@ -123,10 +129,10 @@ export default function EmergencySheetScreen() {
         // neonatal volume if the child is actually a neonate) — both
         // rows are shown, explicitly labelled, age confirmation first.
         isNeonate
-          ? { label: "Dextrose — neonate (D10 2 mL/kg)", value: `${roundSmallDose(2 * weight)} mL` }
+          ? { label: "Dextrose — neonate (D10 2 mL/kg)", value: `${dexNeo.text} mL${dexCap(dexNeo)}` }
           : ageMonths === undefined
-            ? { label: "Dextrose — AGE NOT SET, confirm age first", value: `Neonate: D10 ${roundSmallDose(2 * weight)} mL (2 mL/kg) · Infant/child: D10 ${roundSmallDose(5 * weight)}–${roundSmallDose(10 * weight)} mL or D25 ${roundSmallDose(2 * weight)}–${roundSmallDose(4 * weight)} mL (0.5–1 g/kg)` }
-            : { label: "Dextrose — infant/child", value: `D10 ${roundSmallDose(5 * weight)}–${roundSmallDose(10 * weight)} mL or D25 ${roundSmallDose(2 * weight)}–${roundSmallDose(4 * weight)} mL (0.5–1 g/kg)` },
+            ? { label: "Dextrose — AGE NOT SET, confirm age first", value: `Neonate: D10 ${dexNeo.text} mL${dexCap(dexNeo)} (2 mL/kg) · Infant/child: D10 ${dexD10.text} mL${dexCap(dexD10)} or D25 ${dexD25.text} mL${dexCap(dexD25)} (0.5–1 g/kg, max single dose 25 g)` }
+            : { label: "Dextrose — infant/child", value: `D10 ${dexD10.text} mL${dexCap(dexD10)} or D25 ${dexD25.text} mL${dexCap(dexD25)} (0.5–1 g/kg, max single dose 25 g)` },
       ]
     : [];
 

@@ -186,14 +186,18 @@ export function ByokSettings({ isDark, initialDraft, onDraftChange, currentDraft
     <CCard isDark={isDark}>
       <CTitle isDark={isDark} color={ACCENT}>🔑 Your Own Gemini Key (for Lab Scan & Vial Photo Check)</CTitle>
       <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, lineHeight: Math.round(18 * ts) }}>
-        Add your own free Gemini key and Lab Scan and Vial Photo Check run on your own
+        Add your own Gemini key and Lab Scan and Vial Photo Check run on your own
         limit — no waiting on the shared limit. The key is stored only on this phone; when you use an AI feature
         it is sent securely with that request to the app's server function, which uses it once and does not store
         or log it.
       </Text>
       <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, lineHeight: Math.round(18 * ts), marginTop: 8 }}>
         How to get a key: open <Text style={{ fontWeight: "800", color: p.tp }}>aistudio.google.com</Text> in a browser
-        → sign in with your Google ID → "Get API key" → copy the key and paste it below. (Takes 2–3 minutes, completely free.)
+        → sign in with your Google ID → "Get API key" → copy the key and paste it below. (Takes 2–3 minutes. A free tier exists — read the warning below before using one for lab reports.)
+      </Text>
+
+      <Text style={{ fontSize: Math.round(12.5 * ts), color: "#DC2626", lineHeight: Math.round(18 * ts), marginTop: 8, fontWeight: "700" }}>
+        ⚠ Free-tier warning: Google handles it under its own terms for the tier of the key in use: on an unpaid/free Gemini tier Google says submitted content may be used to improve its products, may be read by human reviewers, and sensitive, confidential or personal information should not be submitted. A lab report photo is clinical information even with the name blacked out, and a PDF goes exactly as it is. If you use your own key for reports, a paid tier is the safer choice; otherwise type values by hand. Your key, its billing and its tier terms are yours — no payment goes to MK STUDIO.
       </Text>
 
       <TextInput

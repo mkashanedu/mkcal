@@ -68,20 +68,20 @@ test("14A census: exact stats, violations 0, non-calc tiers pre-suffix", () => {
   const { stats, violations } = censusRows(rows, bands);
   console.log("Loop-14A HL census:", JSON.stringify(stats),
     "figureBands:", Object.keys(FIGURE_BANDS).length);
-  assert.deepEqual(stats, { rows: 2031 /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1924 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 107 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ } /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A splits +72 */ /* loop-18A splits +61, domperidone duplicate -1 named */ /* loop-17A splits +30 */ /* loop-16A splits +31 */ /* loop-15A splits +37 */);
+  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ } /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A splits +72 */ /* loop-18A splits +61, domperidone duplicate -1 named */ /* loop-17A splits +30 */ /* loop-16A splits +31 */ /* loop-15A splits +37 */);
   assert.deepEqual(violations, []);
-  assert.equal(Object.keys(FIGURE_BANDS).length, 370 /* loop-19A +16 */ /* loop-18A +130 */ /* loop-17A +48 */) /* loop-16A +24 */ /* loop-15A +41 */;
+  assert.equal(Object.keys(FIGURE_BANDS).length, 372 /* loop-19A +16 */ /* loop-18A +130 */ /* loop-17A +48 */) /* loop-16A +24 */ /* loop-15A +41 */;
   const nc = censusNonCalcRows(non);
   // Loop-15A: tiers are label-only now (notes-only counted apart).
-  assert.deepEqual(nc.stats, { rows: 403 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */ /* loop-22A */, populationStatedInLabel: 132 /* loop-34A +2 */, /* loop-18A */ /* loop-17A */
-    populationNotEncodedInLabel: 19 /* loop-17A */, unverifiedInLabel: 32 /* loop-34A -1 */,
-    labelledInNotesOnly: 220 /* loop-30A */ /* loop-22A */ });
+  assert.deepEqual(nc.stats, { rows: 409 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */ /* loop-22A */, populationStatedInLabel: 329 /* O 2026-12-21 O1 96-row labels: 409=329+12+2+66, probe-gina */ /* I 2026-12-20 */ /* loop-34A +2 */, /* loop-18A */ /* loop-17A */
+    populationNotEncodedInLabel: 12 /* loop-17A */, unverifiedInLabel: 2 /* loop-34A -1 */,
+    labelledInNotesOnly: 66 /* loop-30A */ /* loop-22A */ });
   assert.deepEqual(nc.violations, []);
   assert.equal(DRUGS.length, 541 /* loop-20A Senna dup */ /* loop-19A duplicate HCQ removed */);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */;
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */;
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */ /* loop-20A Senna dup */ /* loop-19A duplicate HCQ + pip-taz entries removed */);
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */;
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */;
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
 });
 
 test("14A Wrong 1: beclomethasone QVAR 4-11 max 80 BID; nebulised not HL", () => {
@@ -98,8 +98,9 @@ test("14A Wrong 1: beclomethasone QVAR 4-11 max 80 BID; nebulised not HL", () =>
   assert.doesNotMatch(b.formulations.join(" "), /Nebulising solution/);
   const neb = fget("f-beclomethasone-neb");
   assert.equal(neb.dosing[0].calculable, false);
-  assert.match(neb.dosing[0].label, /UNVERIFIED nebulised figure/);
-  assert.match(neb.dosing[0].notes, /NO nebulised beclomethasone dose/);
+  assert.match(neb.dosing[0].label, /no HL nebulised dose, not calculated/); // 2026-12-20 H: unverified figure removed entirely
+  assert.equal(neb.dosing[0].min ?? neb.dosing[0].max ?? neb.dosing[0].value, undefined);
+  assert.match(neb.dosing[0].notes, /no nebulised beclomethasone dose/);
   assert.match(neb.reference, /UNVERIFIED/);
   assert.equal(out(calculateFormularyDose(neb.dosing[0], 20, 72)), "See notes");
 });
@@ -266,7 +267,8 @@ test("14A sample offset-25: fluticasone split + nebulised citation", () => {
   assert.doesNotMatch(f.formulations.join(" "), /Nebules/);
   const neb = fget("f-fluticasone-neb");
   assert.equal(neb.dosing[0].calculable, false);
-  assert.match(neb.dosing[0].label, /UNVERIFIED nebulised figure/);
+  assert.match(neb.dosing[0].label, /no HL nebulised dose, not calculated/); // 2026-12-20 H: unverified figure removed entirely
+  assert.equal(neb.dosing[0].min ?? neb.dosing[0].max ?? neb.dosing[0].value, undefined);
   assert.match(neb.reference, /UNVERIFIED/);
 });
 

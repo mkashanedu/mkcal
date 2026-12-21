@@ -86,7 +86,7 @@ export default function InfusionScreen() {
           </TouchableOpacity>
           <View style={styles.headerLeft}>
             <Text style={[styles.headerTitle, { color: TEXT, fontSize: Math.round(20 * textScale) }]} numberOfLines={1}>
-              PeadsCal
+              Infusions
             </Text>
             <Text style={[styles.headerSubtitle, { color: MUTED }]} numberOfLines={1}>
               PICU infusions • Harriet Lane 24e where it covers the drug; unit practice labelled
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   scroll: { flex: 1 },
   hamburgerBtn: {
-    width: 38, height: 38, borderRadius: 19,
+    width: 48, height: 48, borderRadius: 19,
     alignItems: "center", justifyContent: "center",
     flexShrink: 0, marginRight: 6,
   },
@@ -259,12 +259,12 @@ const styles = StyleSheet.create({
   headerRight: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
   headerTitle: { fontSize: 20, fontWeight: "800", letterSpacing: -0.5 },
   headerSubtitle: { fontSize: 11, marginTop: 2 },
-  nightBtn: { width: 34, height: 34, borderRadius: 17, justifyContent: "center", alignItems: "center" },
+  nightBtn: { width: 48, height: 48, borderRadius: 17, justifyContent: "center", alignItems: "center" },
   weightBadge: { alignItems: "center", width: 80 },
   weightLabel: { fontSize: 9, fontWeight: "700", letterSpacing: 0.5, marginBottom: 2 },
   weightInput: {
     borderWidth: 2, borderRadius: 12,
-    paddingHorizontal: 10, paddingVertical: 5,
+    paddingHorizontal: 10, minHeight: 52,
     fontSize: 19, fontWeight: "800", width: 80, textAlign: "center",
   },
   section: {
@@ -284,20 +284,20 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: "700", flex: 1 },
   stepHint: { fontSize: 11 },
   catChipList: { gap: 7, paddingBottom: 10, paddingTop: 4 },
-  catChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1.5 },
+  catChip: { paddingHorizontal: 14, minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 24, borderWidth: 1.5 },
   catChipText: { fontSize: 12, fontWeight: "600" },
   drugSearchBar: {
     flexDirection: "row", alignItems: "center", gap: 8,
-    paddingHorizontal: 12, paddingVertical: 10,
+    paddingHorizontal: 12, minHeight: 56,
     borderRadius: 12, marginBottom: 10,
   },
-  drugSearchInput: { flex: 1, fontSize: 14, padding: 0 },
+  drugSearchInput: { flex: 1, fontSize: 16, padding: 0 },
   drugPillGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   drugPill: {
     flexDirection: "row", alignItems: "center", gap: 6,
-    paddingHorizontal: 12, paddingVertical: 10,
+    paddingHorizontal: 14, minHeight: 52,
     borderRadius: 12, borderWidth: 1.5,
-    minWidth: "30%", flexGrow: 1, flexShrink: 1, flexBasis: "30%",
+    minWidth: "46%", flexGrow: 1, flexShrink: 1, flexBasis: "46%",
   },
   drugPillDot: { width: 7, height: 7, borderRadius: 4, flexShrink: 0 },
   drugPillText: { fontSize: 13, fontWeight: "600", flexShrink: 1, lineHeight: 17 },

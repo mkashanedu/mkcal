@@ -32,6 +32,12 @@ interface CeilingRow {
   frequency?: string;
   notes?: string;
   calculable?: boolean;
+  route?: string;
+  value?: number;
+  min?: number;
+  max?: number;
+  unit?: string;
+  maxDose?: string;
   maxAgeMonths?: number;
   maxAgeExclusive?: boolean;
 }
@@ -74,6 +80,21 @@ const POP_WORD =
 export function applyPopulationCeilings<T extends CeilingRow>(rows: T[]): T[] {
   return rows.map((row) => {
     if (row.calculable === false) {
+      // J7: systemic numeric non-calculable rows (the 222-row template
+      // class) must say plainly that the age/weight band is NOT encoded.
+      // Full re-transcription from each monograph is still outstanding.
+      // K1: a structured figure that is NOT a paediatric dose
+      // (product/component strength, adult-only fixed dose, wrong-unit
+      // elemental-iron figures, intrathecal pump range) is removed
+      // outright - a warning under a wrong-looking dose is not enough.
+      if ((row.value !== undefined || row.min !== undefined) &&
+          !/^(DAILY TOTAL \u2014 13 yr|Child\/adolescent\/adult probenecid)/.test(row.label ?? "") &&
+          /strength|component|capsule|adult dose|adult labelling|fixed range is adult|not a fixed|not the dose|elemental iron|intrathecal|BSA-based \(5|weight-based mg|sprays per nostril|inhaler|preparation \u2014 route/i.test(row.label ?? ""))
+        row = { ...row, value: undefined, min: undefined, max: undefined,
+          unit: "see monograph", maxDose: undefined,
+          notes: "\u26a0 No calculated dose is shown: the earlier structured number was a product/component strength, an adult-only figure or a wrong-unit value, not a paediatric dose for your patient. Dose only from the current monograph / product labelling with pharmacy or specialist." } as T;
+      if (!/band is not encoded|No calculated dose is shown/i.test(row.notes ?? ""))
+        row = { ...row, notes: `${row.notes ?? ""} \u26a0 The age/weight band is not encoded in this calculator and this figure is not calculated for your patient \u2014 confirm the exact band, indication and maximum in the current monograph or with pharmacy/specialist before prescribing.`.trim() };
       const shown = `${row.label ?? ""} ${row.frequency ?? ""}`;
       if (POP_WORD.test(shown)) return row;
       const suffix = /unverified|non-calculable|see notes/i.test(row.label ?? "")

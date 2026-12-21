@@ -6,20 +6,18 @@ import { LESIONS, LESION_PATHWAY_SOURCE_NOTE, SPO2_TARGETS } from "@/constants/l
 import type { LesionPathway } from "@/constants/lesionPathways";
 
 /**
- * Compact pill label for list rows: the full SpO2 string can be a whole
- * sentence ("~80% (depends on band tightness) — acceptable 75–85%"),
- * which crushed the row into a vertical letter column (the PA Banding
- * bug). The pill shows only the numeric range / target; the full string
- * stays in the detail header and the Quick SpO2 targets table.
- * Display-only — the data itself is unchanged.
+ * Compact pill label for list rows: a long SpO2 string once crushed the
+ * row into a vertical letter column. The pill shows only the numeric
+ * range / short target; the full explanation stays in the detail and
+ * the Quick SpO2 targets table. Display-only.
  */
 function shortSpo2(spo2: string): string {
   const range = spo2.match(/\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\s*%/);
   if (range) return range[0].replace(/\s+/g, "");
-  const single = spo2.match(/~?\s*\d+(?:\.\d+)?\s*%/);
-  if (single) return single[0].replace(/\s+/g, "");
   const gt = spo2.match(/>\s*\d+(?:\.\d+)?\s*%/);
   if (gt) return gt[0].replace(/\s+/g, "");
+  const single = spo2.match(/~?\s*\d+(?:\.\d+)?\s*%/);
+  if (single) return single[0].replace(/\s+/g, "");
   return spo2.length > 14 ? "See detail" : spo2;
 }
 
@@ -106,9 +104,9 @@ export function LesionPathways({ isDark, initialKey }: { isDark: boolean; initia
   return (
     <View style={{ gap: 12 }}>
       <CScreenHead isDark={isDark} color="#0D9488" kicker="LESION PATHWAYS">
-        Post-op care by operation — ICU Cardiac Information Folder. Choose the operation first.
+        Post-op care by operation — PeadsCal original text, Nelson 22e / Harriet Lane 24e as reference texts, specialist review pending. Choose the operation first.
       </CScreenHead>
-      <CBox isDark={isDark} color="#D97706" title="Source & fluid warning" text={LESION_PATHWAY_SOURCE_NOTE} />
+      <CBox isDark={isDark} color="#D97706" title="Source & limits — read first" text={LESION_PATHWAY_SOURCE_NOTE} />
 
       <CCard isDark={isDark}>
         <CTitle isDark={isDark}>Quick SpO2 targets</CTitle>

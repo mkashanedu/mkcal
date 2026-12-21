@@ -59,7 +59,7 @@ test("12A census: exact stats, violations 0, scope stated", () => {
   // 1495 = 1474 + 13 calc band-split rows + 6 form mirror rows
   // + 2 isoproterenol rows un-quarantined. Mapped 1389 includes
   // vitamin D (2) mapped by alias to cholecalciferol.
-  assert.deepEqual(stats, { rows: 2031 /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1924 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 107 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ } /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A splits +72 */ /* loop-18A splits +61, domperidone duplicate -1 named */ /* loop-17A splits +30 */ /* loop-16A splits +31 */ /* loop-15A splits +37 */ /* loop-14A splits +14 */ /* loop-13A splits +6 */);
+  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ } /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A splits +72 */ /* loop-18A splits +61, domperidone duplicate -1 named */ /* loop-17A splits +30 */ /* loop-16A splits +31 */ /* loop-15A splits +37 */ /* loop-14A splits +14 */ /* loop-13A splits +6 */);
   assert.deepEqual(violations, []);
   assert.equal(Object.keys(BAND_EXCEPTIONS).length, 85 /* loop-34A quinidine maintenance +2 */ /* loop-33A epoetin prematurity +2 */ /* loop-31A oxcarbazepine +2 */ /* loop-20A phosphorus +1 */ /* loop-19A +6 */);
   assert.equal(Object.keys(bands).length, 426); // 414 - 1 junk + 13 missing monographs
@@ -218,7 +218,7 @@ test("12A Misleading 6/7: vitamin D alias, conservative labels, dex/norepi range
 });
 
 test("12A Misleading 8 + Minor 6: infusion scope, isoproterenol, printed pages", () => {
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
   for (const d of INFUSION_DRUGS) {
     assert.ok(d.ageNote && d.ageNote.length > 20, `${d.id} ageNote`);
     assert.doesNotMatch(d.reference ?? "", /PDF p/, `${d.id} printed-page reference`);
@@ -282,8 +282,8 @@ test("12A Minor 1-5,7: through-year, basis labels, exclusive, bands, sample resi
 
 test("12A counts", () => {
   assert.equal(DRUGS.length, 541 /* loop-20A Senna dup */ /* loop-19A duplicate HCQ removed */);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */; // loop-13A +4
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */; // loop-13A +4
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */ /* loop-20A Senna dup */ /* loop-19A duplicate HCQ + pip-taz entries removed */);
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */ /* loop-14A +6 */; // loop-13A +2
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */ /* loop-14A +6 */; // loop-13A +2
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
 });

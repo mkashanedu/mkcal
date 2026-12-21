@@ -38,16 +38,17 @@ export function nacRegimen(wt: number) {
  *  the Harriet Lane resuscitation-medications table, and Nelson-aligned
  *  paediatric monographs (see EMERGENCY-FIX-REPORT.md addendum):
  *  FULL reversal (opioid overdose) = 0.1 mg/kg, max 2 mg/dose — the headline
- *  `bolus`. The old headline 0.01 mg/kg is only the TITRATION dose for
- *  respiratory depression from THERAPEUTIC opioids — returned separately as
- *  `titrationBolus`, clearly labelled, matching the formulary dataset.
+ *  `bolus`. TITRATION for respiratory depression from THERAPEUTIC opioids
+ *  is HL 0.001-0.005 mg/kg/dose (max 0.1 mg first dose, resuscitation
+ *  card) — NOT 0.01 mg/kg, which is 2-10x that range (fixed 2026-12-20).
  *  Infusion 0.005–0.02 mg/kg/hr retained from the formulary dataset (inside
  *  the PALS maintenance range 0.002–0.16 mg/kg/hr), returned as a TOTAL
  *  mg/hr range (the per-kg range is shown as text — never mix the two). */
 export function naloxoneDose(wt: number) {
   return {
     bolus: Math.min(r2(0.1 * wt), 2),
-    titrationBolus: Math.min(r2(0.01 * wt), 2),
+    titrationLow: Math.min(r3(0.001 * wt), 0.1),
+    titrationHigh: Math.min(r3(0.005 * wt), 0.1),
     infusionLowMgHr: r3(0.005 * wt),
     infusionHighMgHr: r3(0.02 * wt),
   };
@@ -115,7 +116,7 @@ export function charcoalDose(wt: number, ageYears?: number): CharcoalDose | null
  *  secretions / reversal of bronchospasm and bradycardia — NOT pupil
  *  size or tachycardia. */
 export function atropineOpDose(wt: number) {
-  return Math.min(r2(0.05 * wt), 2);
+  return Math.min(r2(0.05 * wt), 3); // HL adolescent 1-3 mg/dose; old 2 mg cap underdosed large adolescents. Repeat to endpoint - cap is per starting dose, not total
 }
 
 /** Pralidoxime — fx-pralidoxime-chloride-atropine (Harriet Lane 24e):
@@ -254,12 +255,18 @@ export function deferoxamineHoursToCeiling(wt: number) {
   return rate > 0 ? +(6000 / rate).toFixed(1) : 0;
 }
 
-/** CaNa2EDTA — HL24e Ch.3 lead table expresses this as
- *  1,000-1,500 mg/m2/day, max 1 g/day. The mg/kg figures below
- *  (StatPearls) are capped at HL's 1 g/day ceiling; BSA-based dosing
- *  by the specialist team is preferred. */
-export function edtaDose(wt: number) {
-  return { lowDay: Math.min(r0(25 * wt), 1000), highDay: Math.min(r0(50 * wt), 1000) };
+/** CaNa2EDTA — HL24e Ch.3 lead table is BSA-based, NOT mg/kg:
+ *  blood lead >=70 mcg/dL: 1,000 mg/m2 (max 1 g) as a 24-hr IV infusion
+ *  x 5 days, begun 2 hr after the first succimer dose; symptomatic
+ *  children unable to take PO: 1,500 mg/m2 (max 1 g) 24-hr infusion
+ *  x 5 days, begun 4 hr after the first BAL dose. The old 25-50 mg/kg
+ *  figures were not HL and are removed (2026-12-20); the screen has no
+ *  BSA input, so it states the BSA regimen without inventing a mg dose. */
+export function edtaDoseBsa(bsaM2: number) {
+  return {
+    standardDay: Math.min(r0(1000 * bsaM2), 1000),
+    symptomaticDay: Math.min(r0(1500 * bsaM2), 1000),
+  };
 }
 
 /** Dimercaprol (BAL) — FDA label, BAL in Oil: lead encephalopathy
@@ -335,28 +342,33 @@ export function dantroleneDose(wt: number) {
   return { low: r1(1 * wt), high: r1(2.5 * wt), maintenance: r1(1 * wt) };
 }
 
-/** Vitamin K (phytomenadione) — HL24e Ch.31 route/indication split:
- *  PO preferred; IV/IM only if other routes infeasible or emergency.
- *  Warfarin reversal <40 kg: 0.03-0.06 mg/kg PO; significant bleeding:
- *  5-10 mg IV + FFP/PCC. The 0.3 mg/kg figure below is the VKDB /
- *  formulary dose, max 10 mg — it is NOT the routine warfarin-reversal
- *  dose. Screen shows the split. */
+/** Vitamin K (phytonadione) — HL24e Ch.31 indication split. There is NO
+ *  general 0.3 mg/kg child dose: 0.3-0.5 mg/kg x1 is only neonatal
+ *  VKDB prophylaxis at <=1.5 kg (>1.5 kg: 1 mg x1; VKDB treatment
+ *  1-2 mg/24 hr). Warfarin, no significant bleeding: <40 kg
+ *  0.03 mg/kg PO (INR >4.5-<10, high bleeding risk) or 0.06 mg/kg PO
+ *  (INR >=10); >=40 kg fixed 1-2.5 / 5-10 mg PO. Significant or
+ *  life-threatening bleeding: 5-10 mg IV x1 + FFP/PCC. */
 export function vitaminKDose(wt: number) {
-  return Math.min(r2(0.3 * wt), 10);
+  return wt < 40
+    ? { warfarinLow: r2(0.03 * wt) as number | null, warfarinHigh: r2(0.06 * wt) as number | null }
+    : { warfarinLow: null as number | null, warfarinHigh: null as number | null };
 }
 
 /** Protamine sulfate — Harriet Lane 24e Ch.31: dose is HEPARIN-based,
  *  not weight-based: 1 mg neutralises ~100 units of heparin, scaled by
  *  elapsed time (<0.5 hr 100% -> >=2 hr 25-37.5%), max 50 mg/dose,
- *  max rate 5 mg/min. protamineForHeparin is the primary calculation;
- *  the old mg/kg range is retained only as a labelled cross-check. */
+ *  max rate 5 mg/min. HL time scaling is a RANGE (<0.5 hr 100%;
+ *  0.5-1 hr 50-75%; 1-2 hr 37.5-50%; >=2 hr 25-37.5%), so a range is
+ *  returned — never a single invented point. The old 1-1.5 mg/kg
+ *  "cross-check" is removed: HL 1-1.5 mg is per 100 units of deep-SC
+ *  heparin, not per kg (2026-12-20). */
 export function protamineForHeparin(heparinUnits: number, hoursSince: number) {
-  if (!(heparinUnits > 0)) return 0;
-  const frac = hoursSince < 0.5 ? 1 : hoursSince < 1 ? 0.75 : hoursSince < 2 ? 0.5 : 0.3125;
-  return Math.min(r1((heparinUnits / 100) * frac), 50);
-}
-export function protamineDose(wt: number) {
-  return { low: Math.min(r1(1 * wt), 50), high: Math.min(r1(1.5 * wt), 50) };
+  if (!(heparinUnits > 0)) return { low: 0, high: 0 };
+  const [lo, hi] = hoursSince < 0.5 ? [1, 1] : hoursSince < 1 ? [0.5, 0.75]
+    : hoursSince < 2 ? [0.375, 0.5] : [0.25, 0.375];
+  const base = heparinUnits / 100;
+  return { low: Math.min(r1(base * lo), 50), high: Math.min(r1(base * hi), 50) };
 }
 
 /** Prazosin for red-scorpion envenoming — Rodrigo & Gnanathasan,

@@ -28,6 +28,7 @@ import { useHistory } from "@/context/HistoryContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { isPlausibleWeightKg, weightImplausibleWarning } from "@/lib/plausibility";
 import { profileMatchesPatient } from "@/lib/patientContext";
+import { NO_MATCHING_DOSE_ROW, partitionDoseRows } from "@/lib/doseOrdering";
 
 export default function DrugChartScreen() {
   const insets = useSafeAreaInsets();
@@ -87,16 +88,37 @@ export default function DrugChartScreen() {
     return calculateDose(d.doses[doseIdx], weight, ageMonths, "0.9% NaCl").dose;
   };
 
+  // M1: a printed patient chart must never spend its 3 slots on
+  // neonate/other-band rows and cut off this child's row (the old
+  // doses.slice(0, 3)). Up to 3 rows matching the entered
+  // age/weight, original indices kept (atropine/amiodarone overrides
+  // are index-bound); other bands are not printed at all here — they
+  // stay on the drug page under their collapsed label.
+  const chartRowsFor = (d: (typeof DRUGS)[number]) => {
+    const { primary, otherBands } = partitionDoseRows(d.doses, weightValid ? weight : 0, ageMonths);
+    return { shown: primary.slice(0, 3), moreMatching: Math.max(0, primary.length - 3), otherBands: otherBands.length, noneMatching: primary.length === 0 };
+  };
+  const moreRowsNote = (r: ReturnType<typeof chartRowsFor>) =>
+    r.moreMatching > 0 || r.otherBands > 0
+      ? `+ ${r.moreMatching > 0 ? `${r.moreMatching} more matching row(s)` : ""}${r.moreMatching > 0 && r.otherBands > 0 ? " and " : ""}${r.otherBands > 0 ? `${r.otherBands} other age/weight band(s), not this patient` : ""} — see the drug page`
+      : null;
+
   const today = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
   const buildText = () => {
     const lines = [
       `PATIENT DRUG CHART — ${patient ? patient.name + " · " : ""}${weightValid ? weight + " kg" : "weight not confirmed — doses not calculated"}${ageYears !== undefined ? ` · ${ageYears.toFixed(ageYears < 2 ? 1 : 0)} yrs` : " · age not confirmed — age-gated doses not calculated"} · ${today}`,
-      ...chartDrugs.flatMap((d) =>
-        d.doses.slice(0, 3).map(
-          (dd, i) => `• ${d.name} (${dd.label || dd.route || "dose"}): ${doseText(d.id, i)}${dd.frequency ? " · " + dd.frequency : ""}`
-        )
-      ),
+      ...chartDrugs.flatMap((d) => {
+        const r = chartRowsFor(d);
+        if (r.noneMatching) return [`• ${d.name}: ⚠ ${NO_MATCHING_DOSE_ROW}`];
+        const note = moreRowsNote(r);
+        return [
+          ...r.shown.map(
+            ({ row: dd, index: i }) => `• ${d.name} (${dd.label || dd.route || "dose"}): ${doseText(d.id, i)}${dd.frequency ? " · " + dd.frequency : ""}`
+          ),
+          ...(note ? [`  ${d.name}: ${note}`] : []),
+        ];
+      }),
       "Verify every dose before administration. PeadsCal.",
     ];
     return lines.join("\n");
@@ -148,7 +170,9 @@ export default function DrugChartScreen() {
             chartDrugs.map((d) => (
               <View key={d.id} style={styles.drugBlock}>
                 <Text style={[styles.drugName, { fontFamily: "Inter_700Bold" }]}>{d.name}</Text>
-                {d.doses.slice(0, 3).map((dd, i) => (
+                {chartRowsFor(d).noneMatching ? (
+                  <Text style={styles.warn}>⚠ {NO_MATCHING_DOSE_ROW}</Text>
+                ) : chartRowsFor(d).shown.map(({ row: dd, index: i }) => (
                   <View key={i} style={styles.row}>
                     <Text style={[styles.rowLabel, { fontFamily: "Inter_400Regular" }]}>
                       {dd.label || dd.route || "Dose"} {dd.frequency ? `· ${dd.frequency}` : ""}
@@ -158,11 +182,16 @@ export default function DrugChartScreen() {
                     </Text>
                   </View>
                 ))}
+                {!chartRowsFor(d).noneMatching && moreRowsNote(chartRowsFor(d)) && (
+                  <Text style={[styles.rowLabel, { fontFamily: "Inter_400Regular", fontStyle: "italic", marginTop: 2 }]}>
+                    {moreRowsNote(chartRowsFor(d))}
+                  </Text>
+                )}
               </View>
             ))
           )}
           <Text style={[styles.footer, { fontFamily: "Inter_400Regular" }]}>
-            Chart shows up to 14 favourite/recent drugs, first 3 dose entries each, with indication labels — it is NOT the full formulary. Doses calculated by PeadsCal from its dataset (Harriet Lane 24e / PALS 2025). Verify every dose before administration.
+            Chart shows up to 14 favourite/recent drugs, up to 3 dose rows each matching the entered age/weight (other age/weight bands are not printed), with indication labels — it is NOT the full formulary. Doses calculated by PeadsCal from its dataset (Harriet Lane 24e / PALS 2025). Verify every dose before administration.
           </Text>
         </View>
       </ScrollView>

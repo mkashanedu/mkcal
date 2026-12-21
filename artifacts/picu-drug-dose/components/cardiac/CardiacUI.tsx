@@ -127,7 +127,7 @@ export function CRow({ isDark, label, value }: { isDark: boolean; label: string;
   return (
     <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10, paddingVertical: 4 }}>
       <Text style={{ flex: 1, fontSize: Math.round(13 * ts), color: p.tm }}>{label}</Text>
-      <Text style={{ fontSize: Math.round(13 * ts), fontWeight: "700", color: p.tp, textAlign: "right" }}>{value}</Text>
+      <Text style={{ flex: 1, fontSize: Math.round(13 * ts), fontWeight: "700", color: p.tp, textAlign: "right" }}>{value}</Text>
     </View>
   );
 }

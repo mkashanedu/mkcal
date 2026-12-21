@@ -254,7 +254,7 @@ test("m7 every profile-doc write uid-checked; login role pickers reset (source)"
   const a = src("context/AuthContext.tsx");
   const guards = (a.match(/shouldApplyAuthResult\(result\.user\.uid, firebaseAuth\.currentUser\?\.uid\)/g) ?? []).length;
   assert.ok(guards >= 5, `register/updateProfile/social/redirect guards: ${guards}`);
-  assert.match(a, /shouldApplyAuthResult\(user\.id, firebaseAuth\.currentUser\?\.uid\)\)\s*await setDoc\(doc\(firestore, "users", user\.id\)/);
+  assert.match(a, /shouldApplyAuthResult\(user\.id, firebaseAuth\.currentUser\?\.uid\) && !isAccountDeleting\(user\.id\)\)\s*await setDoc\(doc\(firestore, "users", user\.id\)/);
   const l = src("app/login.tsx");
   assert.match(l, /setLRole\("rn"\); setRRole\("rn"\);/);
 });

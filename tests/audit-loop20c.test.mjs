@@ -2,7 +2,7 @@
  * Loop 20C (labs/Lab Scan) — fresh hunt beyond reaudit-loop19's 728-case
  * probe (new seed/shapes; queue concurrency was saturated there, so this
  * loop goes exhaustive on flag/censored/parse/SI surfaces + overflow):
- *  A. Census 22/184 (127/41/16), 15 UNVERIFIED labelled, 200 composites.
+ *  A. Census 22/180 (123/41/16), 11 UNVERIFIED labelled, 199 composites.
  *  B. Exhaustive range sanity + flag monotonicity: every numeric analyte
  *     x 5 bands x 3 sexes, values around every threshold.
  *  C. Censored-bound guarantee: a non-"censored" flag must hold for every
@@ -61,7 +61,7 @@ let cases = 0; const violations = [];
 const check = (c, m) => { if (!c) violations.push(m); };
 const allAnalytes = R.LAB_PANELS.flatMap(p => p.analytes.map(a => ({ panel: p, a })));
 
-// --- A: census + unverified 15
+// --- A: census + unverified 11 (2026-12-20: adult CEA/CA-125/CA 19-9/PSA removed)
 {
   const kinds = { numeric: 0, qualitative: 0, note: 0 };
   let unverified = [], composites = 0, maxPanel = 0;
@@ -74,12 +74,12 @@ const allAnalytes = R.LAB_PANELS.flatMap(p => p.analytes.map(a => ({ panel: p, a
     }
   }
   assert.equal(R.LAB_PANELS.length, 22);
-  assert.equal(allAnalytes.length, 184);
-  assert.deepEqual(kinds, { numeric: 127, qualitative: 41, note: 16 });
+  assert.equal(allAnalytes.length, 180);
+  assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 200);
-  assert.deepEqual(unverified.sort(), ["afp","ag-ratio","bhb","ca125","ca199","cea","csf-rbc","fluid-ada","globulin","il6","psa","pth","spo2","tsat","vldl"]);
-  console.log("PASS 20C-A census 22/184 (127/41/16), 15 unverified labelled, 200 composites");
+  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), ["afp","ag-ratio","bhb","fluid-ada","globulin","il6","pth","spo2","tsat","vldl"]);
+  console.log("PASS 20C-A census 22/180 (123/41/16), 10 unverified labelled, 303 composites");
 }
 
 // --- B: exhaustive range sanity + monotonicity

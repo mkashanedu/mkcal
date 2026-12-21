@@ -71,7 +71,8 @@ test("T-5/T-6 glucagon HL load/caps; gluconate 60 mg/kg max 3 g (not tetany dose
 });
 test("T-17 succimer capped 500; T-16 EDTA capped 1 g/day; octreotide capped 50", () => {
   assert.equal(TC.succimerDose(80), 500);
-  assert.equal(TC.edtaDose(80).highDay, 1000);
+  assert.equal(TC.edtaDoseBsa(2).symptomaticDay, 1000); // G3: BSA-based, mg/kg removed
+  assert.equal(TC.edtaDose, undefined);
   assert.equal(TC.octreotideDose(80).highMcg, 50);
 });
 test("T-10 BAT null below 10 kg, bands above", () => {
@@ -80,10 +81,11 @@ test("T-10 BAT null below 10 kg, bands above", () => {
   assert.equal(TC.botulinumDose(60).batPercent, 100);
 });
 test("T-14 protamine heparin-based with time scaling, max 50", () => {
-  assert.equal(TC.protamineForHeparin(5000, 0.2), 50);
-  assert.equal(TC.protamineForHeparin(2000, 0.2), 20);
-  assert.equal(TC.protamineForHeparin(2000, 3), 6.3);
-  assert.equal(TC.protamineForHeparin(0, 0), 0);
+  // G3: HL time scaling is a range, never an invented point
+  assert.deepEqual(TC.protamineForHeparin(5000, 0.2), { low: 50, high: 50 });
+  assert.deepEqual(TC.protamineForHeparin(2000, 0.2), { low: 20, high: 20 });
+  assert.deepEqual(TC.protamineForHeparin(2000, 3), { low: 5, high: 7.5 });
+  assert.deepEqual(TC.protamineForHeparin(0, 0), { low: 0, high: 0 });
 });
 test("T-12 deferoxamine hours to 6 g ceiling", () => {
   assert.equal(TC.deferoxamineHoursToCeiling(10), 40);

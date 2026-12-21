@@ -13,6 +13,7 @@ import { HL_NEW_DRUGS_2 } from './hlNewDrugs2';
 import { HL_NEW_DRUGS_3 } from './hlNewDrugs3';
 import { HL_NEW_DRUGS_4 } from './hlNewDrugs4';
 import { applyPopulationCeilings } from '../constants/populationCeiling';
+import { applyClinicalSafetyPatches } from '../constants/clinicalSafetyPatches';
 
 const seenIds = new Set<string>();
 export const FORMULARY_DRUGS: FormularyDrug[] = [
@@ -29,7 +30,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   })
   // Population-word ceilings + non-calculable labelling, same
   // convention as the calculator dataset (populationCeiling.ts).
-  .map((d) => ({ ...d, dosing: applyPopulationCeilings(d.dosing) }));
+  .map((d) => ({ ...d, dosing: applyPopulationCeilings(applyClinicalSafetyPatches(d.id, d.dosing)) }));
 
 export { FORMULARY_CATEGORIES };
 export type { FormularyDrug, FormularyCategory };

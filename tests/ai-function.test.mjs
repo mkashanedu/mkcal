@@ -45,6 +45,26 @@ async function test(name, fn) {
 
 process.env.GEMINI_API_KEY = "server-key-for-tests";
 
+// v1 2026-12-21: AI photo features OFF by default. Prove the shipped
+// default first (410, no upstream call), then enable the env so the
+// engine maths below stays tested for a future re-enable.
+delete process.env.AI_PHOTO_FEATURES_ENABLED;
+await test("DISABLED default (no env) -> 410 FEATURE_DISABLED, no fetch", async () => {
+  mockFetch(async () => okJson("OK"));
+  const r = await handler(ev({ task: "ping" }));
+  assert.equal(r.statusCode, 410);
+  assert.equal(JSON.parse(r.body).code, "FEATURE_DISABLED");
+  assert.equal(fetchCalls.length, 0);
+});
+await test("DISABLED explicit false -> 410 for vial too, no fetch", async () => {
+  process.env.AI_PHOTO_FEATURES_ENABLED = "false";
+  mockFetch(async () => okJson("OK"));
+  const r = await handler(ev({ task: "vial", image: "data:image/jpeg;base64,AAAA" }));
+  assert.equal(r.statusCode, 410);
+  assert.equal(fetchCalls.length, 0);
+});
+process.env.AI_PHOTO_FEATURES_ENABLED = "true";
+
 await test("ping success uses server key + first model", async () => {
   mockFetch(async () => okJson("OK"));
   const r = await handler(ev({ task: "ping" }));

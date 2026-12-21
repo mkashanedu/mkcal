@@ -137,7 +137,7 @@ export function buildSpokenSummary(opts: {
   // revoked proxy, so it sits inside the try; an absurd length is
   // likewise unreadable rather than an unbounded loop/string.
   // Loop32 (reaudit-loop31-3 §4.2): the bound is 200 — above the
-  // app's 184 total analytes and >13x the largest panel (15), the
+  // app's 180 total analytes and >13x the largest panel (15), the
   // most the sole caller can send — where 10,000 sparse rows built
   // a 1.17M-char summary. Enumeration/caution caps below bound the
   // spoken length at the bound too.

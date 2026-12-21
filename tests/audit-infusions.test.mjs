@@ -77,9 +77,11 @@ function independentBaseConc(c, w) {
   return toBase(c.concentration_per_mL, c.unit);
 }
 
-test("count: 38 infusions (37 + calcium chloride)", () => {
-  assert.equal(INFUSION_DRUGS.length, 38);
-  assert.equal(new Set(INFUSION_DRUGS.map((d) => d.id)).size, 38);
+test("count: 34 infusions (J4 removed 4 unproven)", () => {
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
+  assert.equal(new Set(INFUSION_DRUGS.map((d) => d.id)).size, 34);
+  for (const id of ["nalbuphine-infusion","lorazepam-infusion","terlipressin","magnesium-infusion"])
+    assert.ok(!INFUSION_DRUGS.some((d) => d.id === id), `${id} removed J4`);
 });
 
 test("every preparation: engine rate = independent recomputation at 3/10/30 kg, typical + max dose", () => {
@@ -154,29 +156,19 @@ test("F3: unit switch converts the number (round-trips, all alternate units)", (
 
 test("F10: mcg/hr and mmol/hr chips actually calculate", () => {
   close(calculateInfusionRate(100, "mcg/hr", 10, 0.01), 10); // 100 mcg/hr @10 mcg/mL
-  const mg = drug("magnesium-infusion");
-  const { basePerML } = prepBaseConcentration(mg, 0, 10); // 10 mg/mL
-  // 10 mg/kg/hr at 10 kg = 100 mg/hr = 0.41 mmol/hr -> 10 mL/hr either way
+  // K3: MgSO4 continuous removed (J4); mmol ENGINE maths kept with the same figures
+  const basePerML = 10; // 10 mg/mL; MgSO4 100 mg = 0.41 mmol
   close(calculateInfusionRate(10, "mg/kg/hr", 10, basePerML), 10);
-  close(calculateInfusionRate(0.41, "mmol/hr", 10, basePerML, { mmolPerMg: mg.mmolPerMg }), 10, 1e-6);
-  close(calculateInfusionRate(0.041, "mmol/kg/hr", 10, basePerML, { mmolPerMg: mg.mmolPerMg }), 10, 1e-6);
+  close(calculateInfusionRate(0.41, "mmol/hr", 10, basePerML, { mmolPerMg: 0.0041 }), 10, 1e-6);
+  close(calculateInfusionRate(0.041, "mmol/kg/hr", 10, basePerML, { mmolPerMg: 0.0041 }), 10, 1e-6);
 });
 
-test("F4: nalbuphine/Kinz 10 mg/mL, rebuilt preps, no HL claim, range removed", () => {
-  const d = drug("nalbuphine-infusion");
-  assert.equal(d.vialConc_per_mL, 10);
-  assert.ok(d.maxDose <= 25, `max ${d.maxDose}`);
-  assert.ok(/No HL\/Nelson/.test(d.reference));
-  const r = computeRecipe(d, 1, 10, 50); // 50 mg in 50 mL from 10 mg/mL
-  close(r.drugML, 5);
-  assert.equal(r.finalConcStr, "1 mg/mL");
+test("F4: nalbuphine infusion REMOVED (J4, no authentic range)", () => {
+  assert.ok(!INFUSION_DRUGS.some((d) => d.id === "nalbuphine-infusion"));
 });
 
 test("F6/F17: MgSO4, amiodarone, furosemide, milrinone, NE/epi, lidocaine, insulin aligned to HL", () => {
-  const mg = drug("magnesium-infusion");
-  assert.ok(mg.maxDose <= 30 && mg.typicalDose <= 30, "Mg continuous cap");
-  assert.ok(!/eclampsia/i.test(mg.indication));
-  assert.ok(/SINGLE dose/.test(mg.notes));
+  assert.ok(!INFUSION_DRUGS.some((d) => d.id === "magnesium-infusion"), "MgSO4 continuous removed J4");
   const am = drug("amiodarone-infusion");
   close(am.minDose, 0.3); close(am.maxDose, 0.9);
   assert.ok(am.absoluteCaps.length >= 2);
@@ -300,7 +292,7 @@ test("F13/F14/F16: typicals, SNP threshold, heparin/insulin/propofol/lorazepam f
   assert.ok(/8000/.test(drug("heparin").notes) && /anti-Xa 0\.3–0\.7/.test(drug("heparin").notes));
   assert.ok(!/60–85/.test(JSON.stringify(drug("heparin"))));
   assert.ok(/NOT routine PICU sedation/.test(drug("propofol-infusion").indication));
-  assert.ok(/MIDAZOLAM/.test(drug("lorazepam-infusion").notes));
+  assert.ok(!INFUSION_DRUGS.some((d) => d.id === "lorazepam-infusion"), "lorazepam removed J4");
   assert.ok(/AGE-BANDED/.test(drug("aminophylline-infusion").notes));
 });
 
@@ -309,17 +301,18 @@ test("F15/F18: no false HL citations or implausible guideline strings", () => {
   for (const d of INFUSION_DRUGS) {
     assert.ok(!banned.test(d.reference ?? ""), `${d.id} reference: ${d.reference}`);
   }
-  for (const id of ["terlipressin", "levosimendan", "nalbuphine-infusion", "atracurium-infusion", "cisatracurium-infusion"]) {
-    assert.ok(/No (Harriet Lane|HL)/.test(drug(id).reference), `${id} HL-silent labelled`);
+  for (const id of ["levosimendan", "atracurium-infusion", "cisatracurium-infusion"]) {
+    assert.ok(/no (Harriet Lane|HL)/i.test(drug(id).reference), `${id} HL-silent labelled`);
   }
-  for (const id of ["propofol-infusion", "clonidine-infusion", "lorazepam-infusion", "salbutamol-infusion", "magnesium-infusion"]) {
+  for (const id of ["propofol-infusion", "clonidine-infusion", "salbutamol-infusion"]) {
     assert.ok(!/^Harriet Lane 24e$/.test(drug(id).reference), `${id} partial-HL not bare-cited`);
   }
 });
 
 test("typical dose is inside displayed range for every drug", () => {
   for (const d of INFUSION_DRUGS) {
-    assert.ok(d.minDose < d.maxDose, d.id);
+    // K3: ketamine is a single HL rate (1 mg/kg/hr asthma), not a range
+    assert.ok(d.id === "ketamine-infusion" ? (d.minDose === 1 && d.maxDose === 1) : d.minDose < d.maxDose, d.id);
     assert.ok(d.typicalDose >= d.minDose && d.typicalDose <= d.maxDose,
       `${d.id} typical ${d.typicalDose} in ${d.minDose}–${d.maxDose}`);
   }

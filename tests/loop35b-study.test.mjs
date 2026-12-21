@@ -69,7 +69,7 @@ test("counts recount: topics44 illustrated29 pearls30 pathways19 study-lesions18
 });
 
 test("flashcards109: deck composition + ids unique, StudyHub=Home scheme", () => {
-  const re = /^(Centre-specific practice:|Fluid rates quoted per kg are starting rates)/;
+  const re = /^(General guidance:|Study summaries:)/;
   const ids = [];
   for (const t of S.STUDY_TOPICS) {
     ids.push(`lesion:${t.id}:spo2`);
@@ -221,9 +221,9 @@ test("branding: only M. Kashan, RN; no hospital/title; HL24e no 2027", () => {
   assert.ok(src("components/ProfessionalFooter.tsx").includes("M. Kashan, RN"));
 });
 
-test("version truthful: whatsNew v16 = sw peadscal-v16; app 1.4/vc9", () => {
-  assert.equal(W.CURRENT_WHATS_NEW.version, "v16");
-  assert.ok(src("public/sw.js").includes('CACHE_NAME = "peadscal-v16"'));
+test("version truthful: whatsNew v18, sw peadscal-v18 (local unreleased 2026-12-21); app 1.4/vc9", () => {
+  assert.equal(W.CURRENT_WHATS_NEW.version, "v18");
+  assert.ok(src("public/sw.js").includes('CACHE_NAME = "peadscal-v18"'));
   assert.equal(AI.APP_VERSION, "1.4");
   const appJson = JSON.parse(src("app.json"));
   assert.equal(appJson.expo.version, "1.4.0");

@@ -120,7 +120,7 @@ test("no stale hard counts in integrated UI files", () => {
   }
   assert.equal(DRUGS.length, 541 /* loop-20A Senna dup */ /* loop-19A duplicate HCQ removed */); // 4A dedupe
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */ /* loop-20A Senna dup */ /* loop-19A duplicate HCQ + pip-taz entries removed */);
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
 });
 
 // ── 3. LibraryTool ──────────────────────────────────────────────────────
@@ -179,7 +179,7 @@ test("topical/eye/ear/nasal category exists and holds only local-route drugs", (
   assert.ok(FORMULARY_CATEGORIES.topical, "topical category missing");
   const topical = FORMULARY_DRUGS.filter((d) => d.category === "topical");
   assert.ok(topical.length >= 20, `only ${topical.length} topical drugs`);
-  const local = /^(topical.*|ophthalmic.*|otic.*|intranasal.*|intravaginal.*|oral \(troche.*\))$/i;
+  const local = /^(topical.*|ophthalmic.*|otic.*|intranasal.*|intravaginal.*|transdermal patch.*|oral \(troche.*\))$/i /* O 2026-12-21: scopolamine route is a transdermal patch (systemic), not "Topical"; skin-applied category, route on entry authoritative */;
   for (const d of topical)
     for (const r of d.dosing)
       assert.match(r.route.trim(), local, `${d.id} route ${r.route}`);

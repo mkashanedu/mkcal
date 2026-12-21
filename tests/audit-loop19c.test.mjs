@@ -13,7 +13,7 @@
  *     payload-exact, restore into queue id-conflicts, purge keeps.
  *  D. Queue duplicate-id: second payload preserved, revealed after
  *     first is removed (preservation, not silent deletion).
- *  E. Census + the 15 UNVERIFIED entries stay labelled (loop19
+ *  E. Census + the UNVERIFIED entries stay labelled (11 since 2026-12-20) (loop19
  *     re-checked each against HL 24e then Nelson 22e — no general
  *     reference interval stated for any; see fix19-C-labs.md).
  *  F. SI-unit / bilirubin / acid-base spot probes with exact values.
@@ -170,12 +170,12 @@ for(let trial=0; trial<60; trial++){
 // --- E: census
 let panels=R.LAB_PANELS.length, entries=0,num=0,qual=0,note=0,unv=[],maxPanel=0;
 for(const p of R.LAB_PANELS){ maxPanel=Math.max(maxPanel,p.analytes.length); for(const a of p.analytes){entries++; if(a.kind==="numeric")num++; else if(a.kind==="qualitative")qual++; else if(a.kind==="note")note++; else console.log("kind?",a.kind,a.id); if(a.unverified)unv.push(a.id);} }
-assert.deepEqual([panels,entries,num,qual,note,maxPanel],[22,184,127,41,16,15]);
-assert.deepEqual(unv,["spo2","il6","bhb","fluid-ada","csf-rbc","tsat","pth","vldl","globulin","ag-ratio","afp","cea","ca125","ca199","psa"]);
+assert.deepEqual([panels,entries,num,qual,note,maxPanel],[22,180,123,41,16,15]);
+assert.deepEqual(unv,["spo2","il6","bhb","fluid-ada","tsat","pth","vldl","globulin","ag-ratio","afp"]);
 // composites count via isSubAgeComposite over all entries/bands
 let comp=0; const bands=["neonate","infant","child","adolescent","adult"];
 for(const p of R.LAB_PANELS) for(const a of p.analytes) for(const b of bands) if(R.isSubAgeComposite(a,b,p.id)) comp++;
-assert.equal(comp,200,"sub-age composite band-entries");
+assert.equal(comp,303 /*K3 K1*/,"sub-age composite band-entries");
 
 // --- F: SI / bilirubin / acid-base spot probes
 const probes=[];
@@ -226,6 +226,6 @@ console.log("PASS 19C-A concurrent purge/save/enqueue/load randomised (300)");
 console.log("PASS 19C-B quota-capacity purge (120)");
 console.log("PASS 19C-C duplicate ids across stores (60)");
 console.log("PASS 19C-D queue duplicate-id preservation/reveal");
-console.log("PASS 19C-E census 22/184 (127/41/16), 15 unverified labelled, 200 composite band-entries");
+console.log("PASS 19C-E census 22/180 (123/41/16), 10 unverified labelled, 303 composite band-entries");
 console.log("PASS 19C-F SI/bilirubin/acid-base spot probes");
 console.log("\n6/6 pass (481 probe cases, 0 violations)");

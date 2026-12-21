@@ -115,8 +115,19 @@ export function VialCheckTool({ isDark }: { isDark: boolean }) {
   const [concText, setConcText] = useState("");
   const [suggested, setSuggested] = useState(false);
   const [verdict, setVerdict] = useState<VialVerdict | null>(null);
+  const [awaitingSend, setAwaitingSend] = useState(false);
+
+  // J5 consent: picking a photo NEVER sends it. It is shown back first;
+  // only the explicit Send tap below uploads it.
+  const stagePhoto = (dataUrl: string) => {
+    setPhoto(dataUrl);
+    setVerdict(null);
+    setAwaitingSend(true);
+    setNotice("Check the photo: only the vial or ampoule label should be in the frame — no patient name, MR number, chart or wristband. Nothing has been sent yet.");
+  };
 
   const readPhoto = async (dataUrl: string) => {
+    setAwaitingSend(false);
     setPhoto(dataUrl);
     setVerdict(null);
     setSuggested(false);
@@ -156,7 +167,7 @@ export function VialCheckTool({ isDark }: { isDark: boolean }) {
         }
       }
     } else if (res.status === "quota") {
-      setNotice("Today's free AI quota is finished — type the name and concentration yourself; the comparison still runs against the app's own data.");
+      setNotice("The shared AI limit is finished for now — type the name and concentration yourself; the comparison still runs against the app's own data.");
     } else if (res.status === "bad-key") {
       setNotice("Your own Gemini key in Settings does not seem right — fix the key, or type the name and concentration yourself and check.");
     } else {
@@ -178,7 +189,7 @@ export function VialCheckTool({ isDark }: { isDark: boolean }) {
         : await ImagePicker.launchImageLibraryAsync({ base64: true, quality: 0.6 });
       const asset = !res.canceled ? res.assets?.[0] : undefined;
       if (asset?.base64) {
-        void readPhoto(`data:${asset.mimeType || "image/jpeg"};base64,${asset.base64}`);
+        stagePhoto(`data:${asset.mimeType || "image/jpeg"};base64,${asset.base64}`);
       }
     } catch {
       setNotice("The photo could not be taken — try again or type the name yourself.");
@@ -205,7 +216,7 @@ export function VialCheckTool({ isDark }: { isDark: boolean }) {
     <View style={{ gap: 12 }}>
       <View style={{ backgroundColor: "#D9770622", borderColor: ACCENT, borderWidth: 1, borderRadius: 12, padding: 12 }}>
         <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: isDark ? "#FCD34D" : "#92400E", lineHeight: Math.round(18 * ts) }}>
-          This check shares the daily free AI quota with Lab Scan. The photo is sent only to be read — it is never saved anywhere.
+          This check shares the shared AI limit with Lab Scan. A photo is sent only when you tap Send below: it goes over HTTPS to the app server (Netlify, which does not store it) and then to Google Gemini to be read, sometimes twice for a name re-read. Google handles it under its own terms for the tier of the key in use: on an unpaid/free Gemini tier Google says submitted content may be used to improve its products, may be read by human reviewers, and sensitive, confidential or personal information should not be submitted. Keep patient identifiers out of the frame, or type the label by hand — that sends nothing.
         </Text>
       </View>
 
@@ -216,7 +227,7 @@ export function VialCheckTool({ isDark }: { isDark: boolean }) {
         ) : null}
         {Platform.OS === "web" ? (
           <TouchableOpacity
-            onPress={() => pickPhotoWeb((d) => { void readPhoto(d); })}
+            onPress={() => pickPhotoWeb((d) => { stagePhoto(d); })}
             disabled={busy}
             activeOpacity={0.8}
             style={{ backgroundColor: ACCENT, borderRadius: 12, paddingVertical: 13, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: busy ? 0.6 : 1 }}
@@ -245,6 +256,16 @@ export function VialCheckTool({ isDark }: { isDark: boolean }) {
             </TouchableOpacity>
           </View>
         )}
+        {awaitingSend && photo ? (
+          <TouchableOpacity
+            onPress={() => { void readPhoto(photo); }}
+            disabled={busy}
+            activeOpacity={0.8}
+            style={{ backgroundColor: "#DC2626", borderRadius: 12, paddingVertical: 13, alignItems: "center", marginTop: 10, opacity: busy ? 0.6 : 1 }}
+          >
+            <Text style={{ color: "#FFF", fontWeight: "800", fontSize: Math.round(14 * ts) }}>Send this photo to be read</Text>
+          </TouchableOpacity>
+        ) : null}
         {notice ? (
           <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, marginTop: 10, lineHeight: Math.round(18 * ts) }}>{notice}</Text>
         ) : null}

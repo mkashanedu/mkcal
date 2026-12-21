@@ -147,7 +147,7 @@ test("M2 age-only labelled; corrupt weight/age fails whole pull", () => {
 test("M3 AiAssistant/SyringeTimer/doseRevealed/HandoverAi reset on patient change (source)", () => {
   assert.match(src("components/ai/AiAssistant.tsx"), /usePatientChangeReset\(\(\) => \{\s*setVerifyOpen\(false\); setVDrugQuery\(""\); setVDrug\(null\);/);
   assert.match(src("components/features/SyringeTimerTool.tsx"), /usePatientChangeReset\(\(\) => \{\s*setQuery\(""\); setDrugId\(""\); setConcIdx\(0\); setDoseText\(""\);/);
-  assert.match(src("app/drug/[id].tsx"), /usePatientChangeReset\(\(\) => setDoseRevealed\(false\)\)/);
+  assert.match(src("app/drug/[id].tsx"), /usePatientChangeReset\(\(\) => \{ setDoseRevealed\(false\); setShowOtherBands\(false\); \}\)/); // M1: other-bands bhi reset
   const hand = src("components/cardiac/HandoverAi.tsx");
   assert.match(hand, /usePatientChangeReset\(\(\) => \{[\s\S]{0,160}setRaw\(""\); setFields\(\{\}\)/);
   assert.ok(!hand.includes("callAi("), "handover AI disabled 2026-12-13");

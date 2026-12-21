@@ -62,32 +62,32 @@ test("20A census: exact stats, violations 0, counts, cap definitions", () => {
   const { stats, violations } = censusRows(rows, bands);
   console.log("Loop-20A HL census:", JSON.stringify(stats),
     "figureBands:", Object.keys(FIGURE_BANDS).length);
-  assert.deepEqual(stats, { rows: 2031 /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1924 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 107 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ } /* loop-21A tetany +1 */);
+  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ } /* loop-21A tetany +1 */);
   assert.deepEqual(violations, []);
-  assert.equal(Object.keys(FIGURE_BANDS).length, 370);
+  assert.equal(Object.keys(FIGURE_BANDS).length, 372);
   const nc = censusNonCalcRows(non);
-  assert.deepEqual(nc.stats, { rows: 403 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */ /* loop-22A */, populationStatedInLabel: 132 /* loop-34A +2 */,
-    populationNotEncodedInLabel: 19, unverifiedInLabel: 32 /* loop-34A -1 */,
-    labelledInNotesOnly: 220 /* loop-30A */ /* loop-22A */ });
+  assert.deepEqual(nc.stats, { rows: 409 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */ /* loop-22A */, populationStatedInLabel: 329 /* O 2026-12-21 O1 96-row labels: 409=329+12+2+66, probe-gina */ /* I 2026-12-20 */ /* loop-34A +2 */,
+    populationNotEncodedInLabel: 12, unverifiedInLabel: 2 /* loop-34A -1 */,
+    labelledInNotesOnly: 66 /* loop-30A */ /* loop-22A */ });
   assert.deepEqual(nc.violations, []);
   assert.equal(DRUGS.length, 541); // duplicate Senna entry removed
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */);
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */);
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */); // duplicate Senna entry removed
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */);
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */);
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
   const noCap = (extra) => all.filter((r) =>
     r.maxSingleDose_num === undefined && r.maxDailyDose_num === undefined && extra(r)).length;
-  assert.equal(all.length, 2031 /* loop-37A */ /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A */);
-  assert.equal(noCap(() => true), 644 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A cap harvest */);
-  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 621 /* loop-37A */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */);
+  assert.equal(all.length, 2076 /* 2026-12-20 G1+G2 */ /* loop-37A */ /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A */);
+  assert.equal(noCap(() => true), 661 /* I chloramphenicol x2 */ /* 2026-12-20 splits, HL no-max rows */ /* 2026-12-20 dextrose 25 g caps x2 */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A cap harvest */);
+  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 640 /* loop-37A */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */);
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined), 618 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */);
+    && r.maxCumulativeDose_num === undefined), 637 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */);
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined && !r.maxDose), 532 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */);
+    && r.maxCumulativeDose_num === undefined && !r.maxDose), 556 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */);
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
     && r.maxCumulativeDose_num === undefined && !r.maxDose
-    && r.maxDailyDosePerKg_num === undefined), 455 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */);
-  assert.equal(all.filter((r) => !r.frequency).length, 59 /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A frequencies */);
+    && r.maxDailyDosePerKg_num === undefined), 479 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */);
+  assert.equal(all.filter((r) => !r.frequency).length, 43 /* I VZIG x12 */ /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A frequencies */);
 });
 
 test("20A Wrong 1: cyclosporine HL transplant regimen both surfaces", () => {
@@ -98,7 +98,7 @@ test("20A Wrong 1: cyclosporine HL transplant regimen both surfaces", () => {
     assert.equal(rows[0].value, 15); // single dose pre-transplant dose, not 10-15/day
     assert.equal(rows[0].unit, "mg/kg/dose");
     assert.match(rows[0].label, /transplant rejection prophylaxis.*single dose pre-transplant/);
-    assert.match(rows[0].notes, /reduce by 5% per week to 3-10/);
+    assert.match(rows[0].notes, /(taper 5% weekly down to|reduce by 5% per week to) 3-10/);
     assert.deepEqual([rows[1].min, rows[1].max], [3, 10]); // maintenance taper
     assert.equal(rows[1].maxDailyDosePerKg_num, 10);
     assert.deepEqual([rows[2].min, rows[2].max], [5, 6]); // IV single dose

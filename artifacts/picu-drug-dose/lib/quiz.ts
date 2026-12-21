@@ -1,6 +1,6 @@
 /**
  * Quiz Mode — MCQs generated programmatically from the app's OWN
- * formulary data. No AI, fully offline.
+ * formulary data. No AI; runs on the device.
  *
  * Every question asks for the per-kg dose range of one real formulary
  * entry. The correct option is formatted from that exact entry, and the

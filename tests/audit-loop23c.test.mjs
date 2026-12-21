@@ -62,7 +62,7 @@ for (let z = 1; z <= 4; z++)
 const tails3 = [];
 for (let t = 0; t <= 999; t++) tails3.push(String(t).padStart(3, "0"));
 
-// --- A: census + unverified 15 (unchanged, no invented ranges)
+// --- A: census + unverified 11 (2026-12-20: adult CEA/CA-125/CA 19-9/PSA removed) (unchanged, no invented ranges)
 {
   const kinds = { numeric: 0, qualitative: 0, note: 0 };
   let unverified = [], composites = 0, maxPanel = 0;
@@ -75,12 +75,12 @@ for (let t = 0; t <= 999; t++) tails3.push(String(t).padStart(3, "0"));
     }
   }
   assert.equal(R.LAB_PANELS.length, 22);
-  assert.equal(all.length, 184);
-  assert.deepEqual(kinds, { numeric: 127, qualitative: 41, note: 16 });
+  assert.equal(all.length, 180);
+  assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 200);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", "ca125", "ca199", "cea", "csf-rbc", "fluid-ada", "globulin", "il6", "psa", "pth", "spo2", "tsat", "vldl"]);
-  console.log("PASS 23C-A census 22/184 (127/41/16), 15 unverified labelled, 200 composites");
+  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb",   "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
+  console.log("PASS 23C-A census 22/180 (123/41/16), 10 unverified labelled, 303 composites");
 }
 
 // --- B: typed zero-leading single comma = decimal-comma, exhaustive

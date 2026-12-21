@@ -8,6 +8,7 @@
 import { DRUGS as BASE_DRUGS, type Drug } from "./drugs";
 import { CONVERTED_DRUGS } from "./formularyConverted";
 import { applyPopulationCeilings } from "./populationCeiling";
+import { applyClinicalSafetyPatches } from "./clinicalSafetyPatches";
 
 const norm = (s: string) =>
   s.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -24,7 +25,7 @@ const converted = CONVERTED_DRUGS.filter((d) => {
 // and non-calculable labelling — see populationCeiling.ts.
 export const DRUGS: Drug[] = [...BASE_DRUGS, ...converted].map((d) => ({
   ...d,
-  doses: applyPopulationCeilings(d.doses),
+  doses: applyPopulationCeilings(applyClinicalSafetyPatches(d.id, d.doses)),
 }));
 
 export { CATEGORIES, calculateDose } from "./drugs";

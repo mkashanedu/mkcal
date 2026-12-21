@@ -70,26 +70,28 @@ const tsxBodies = [...tsx.matchAll(/body: "((?:[^"\\]|\\.)*)"/g)].map((m) =>
   m[1].replace(/\\"/g, '"').replace(/\\\\/g, "\\"));
 const htmlBodies = [...html.matchAll(/<p>([^<]+)<\/p>/g)].map((m) => m[1])
   .filter((p) => !p.startsWith("This page states"));
-test("privacy 16 sections, tsx/html identical", () => {
-  assert.equal(tsxBodies.length, 16);
+test("privacy 14 sections (AI photo OFF), tsx/html identical", () => {
+  assert.equal(tsxBodies.length, 14);
   assert.deepEqual(tsxBodies, htmlBodies);
 });
 const policy = tsxBodies.join("\n");
 for (const [name, needle] of [
   ["generic notification, no label/detail", "the browser notification itself is generic and does not include the patient label or critical-value detail"],
-  ["IP prune truth", "expired entries are pruned when later requests arrive (if no later request arrives, an entry can remain in the idle server instance's memory until that instance ends)"],
   ["displayName to Firebase Auth", "your name (as the account display name), email and password are sent to Firebase Authentication to create the account"],
   ["auth session persistence on device", "Firebase Authentication also keeps your signed-in session on this device (browser local storage on web, app storage in the installed app) so you stay signed in until you sign out"],
-  ["resend count up to 8 / 4", "the server may send the same request to up to 4 Gemini models in turn"],
-  ["resend up to 4 models", "the server may send the same request to up to 4 Gemini models in turn (a vial name-focused re-read is a second send)"],
-  ["queue 30-day expiry", "Queued scans and restore holds expire after 30 days and are then removed"],
-  ["unreadable queue preservation", "a recent queued entry the app cannot read may be preserved as-is on this device (capped, and under the same 30-day bound)"],
 ]) test(`policy: ${name}`, () => assert.ok(policy.includes(needle), needle));
 for (const gone of [
   "shown in the browser notification when it fires",
   "request timestamps for up to an hour",
   "sent again to another Gemini model or retried once",
+  "Gemini", "requests/hour", "Queued scans", "human reviewers", "blacked-out",
 ]) test(`policy old claim gone: ${gone.slice(0, 40)}`, () => assert.ok(!policy.includes(gone)));
+
+test("policy: AI photo OFF stated (N 2026-12-21)", () => {
+  assert.ok(policy.includes("no report-photo scanning, no vial-photo reading and no voice entry"));
+  assert.ok(policy.includes("no lab photo, PDF or audio is sent to our server or to any AI service"));
+  assert.ok(policy.includes("they can remain in app storage until you clear the app storage"));
+});
 
 // ── Server: prune + finishAtSentence + model count ─────────────────────────
 for (const fn of ["netlify/functions/ai.js", "netlify/functions/lab-scan.js"]) {

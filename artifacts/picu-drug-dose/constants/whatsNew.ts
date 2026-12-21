@@ -21,12 +21,22 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "v18",
+    title: "Safety and accuracy round",
+    points: [
+      "Dose rows were audited against their references: wrong figures were corrected or removed, maximum-dose limits included, and rows that could not be verified are reference-only with a warning, not calculated. Always still confirm on the drug page before giving anything.",
+      "Lab values are typed by hand in this version, with ranges by age band and a confirm step before results. No lab photo or audio is sent anywhere.",
+      "Account deletion is available in the app and on the web, and the Privacy Policy and Terms describe this version plainly.",
+      "New bottom tab bar (Home, Drugs, Infusions, Tools, Emergency), the patient weight and age stay visible on dose pages, and the app now opens in dark mode on first launch — the sun/moon button changes it any time. The Assistant is on Home and in Tools.",
+    ],
+  },
+  {
     version: "v16",
     title: "Accuracy rebuild",
     points: [
       "Full accuracy audit and rebuild: drug, infusion, emergency, lab and study data were re-checked against their references and corrected where they were wrong. Always still confirm on the drug page before giving anything.",
       "Dose Verify is stricter: a per-day dose can no longer be mistaken for a single dose, and each labelled range (route and indication) is judged separately.",
-      "Assistant now answers only from the app\u2019s own verified data, shown exactly as stored \u2014 AI-generated answers are turned off, questions are not sent anywhere, and it works fully offline. Dose Verify is calculated on the device.",
+      "Assistant now answers only from the app\u2019s own data, shown exactly as stored, with its reference \u2014 AI-generated answers are turned off, questions are not sent anywhere, and it runs on the device. Dose Verify is calculated on the device.",
       "Privacy Policy rewritten to describe in detail what the AI features, Lab Scan, vial photo, account sign-in and signed-in cloud sync send, store and where — including the X-Ray/ECG session photos, the offline scan queue, attested identifier-free lab photos, the server IP rate-limit counters, and what share/export sends when you tap it. Your own Gemini key runs Lab Scan and Vial Photo Check. Drug and infusion counts shown in the app are now counted from the data itself.",
     ],
   },

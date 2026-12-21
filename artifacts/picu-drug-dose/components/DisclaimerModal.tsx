@@ -13,7 +13,10 @@ import {
 
 import { useTheme } from "@/context/ThemeContext";
 
-const DISCLAIMER_KEY = "picu_disclaimer_v2";
+// v3 (2026-12-20): not-a-medical-device sentence in Play's wording,
+// 18+ professional attestation, honest population wording. The key is
+// bumped so users who accepted the old text see this one once.
+const DISCLAIMER_KEY = "picu_disclaimer_v3";
 
 function getItem(key: string) {
   if (Platform.OS === "web" && typeof localStorage !== "undefined") {
@@ -32,6 +35,7 @@ function setItem(key: string, value: string) {
 export function DisclaimerModal() {
   const { isDark } = useTheme();
   const [visible, setVisible] = useState(false);
+  const [attested, setAttested] = useState(false);
 
   useEffect(() => {
     getItem(DISCLAIMER_KEY).then((val) => {
@@ -40,6 +44,7 @@ export function DisclaimerModal() {
   }, []);
 
   function accept() {
+    if (!attested) return;
     setItem(DISCLAIMER_KEY, "accepted");
     setVisible(false);
   }
@@ -73,7 +78,7 @@ export function DisclaimerModal() {
 
           {/* Body */}
           <ScrollView
-            style={[styles.bodyScroll, { borderTopColor: BORDER, borderBottomColor: BORDER }]}
+            style={[styles.bodyScroll, { borderColor: BORDER, borderTopColor: BORDER, borderBottomColor: BORDER }]}
             showsVerticalScrollIndicator={false}
           >
             <Text style={[styles.body, { color: MUTED }]}>
@@ -81,7 +86,7 @@ export function DisclaimerModal() {
               <Text style={[styles.bold, { color: TEXT }]}>
                 qualified healthcare professionals only
               </Text>
-              . It is a clinical reference tool for neonatal, pediatric and adult drug dose calculations.
+              . It is a clinical reference and calculation aid for neonatal and paediatric drug doses, with adult maxima only where the reference states them. It is not a medical device and does not diagnose, treat, cure, or prevent any medical condition.
             </Text>
 
             <View style={[styles.alertBox, { backgroundColor: isDark ? "#F59E0B1A" : "#FEF3C7", borderColor: "#F59E0B" }]}>
@@ -92,33 +97,53 @@ export function DisclaimerModal() {
             </View>
 
             <Text style={[styles.body, { color: MUTED }]}>
-              Always verify every dose against current formularies and confirm with an attending
-              physician before administration. Drug dosing in critically ill patients requires
-              expert clinical assessment.
+              Always verify every dose and value independently against your local formulary and
+              your institution's protocols before acting, and consult a healthcare professional
+              or senior clinician for medical advice, diagnosis or treatment. Drug dosing in
+              critically ill patients requires expert clinical assessment. Some entries are
+              reference-only and are not calculated; where a range or item is marked unverified,
+              treat it as unverified.
               {"\n\n"}
               The developers and contributors assume no liability for clinical decisions made
               based on information provided by this application.
               {"\n\n"}
               <Text style={[styles.italic, { color: isDark ? "#83ACA1" : "#94A3B8" }]}>
-                Doses based on Harriet Lane Handbook 24th Edition, PALS 2025 and WHO Guidelines.
+                The reference for each entry is shown with that entry. PeadsCal is independent and is not affiliated with or endorsed by the publishers or organisations cited. The Privacy Policy and Terms of Use are in the app menu.
               </Text>
             </Text>
           </ScrollView>
 
           {/* Attribution */}
-          <View style={[styles.attribution, { borderTopColor: BORDER }]}>
+          <View style={[styles.attribution, { borderColor: BORDER, borderTopColor: BORDER }]}>
             <Text style={[styles.attributionBy, { color: MUTED }]}>Prepared by</Text>
             <Text style={[styles.attributionName, { color: "#14B8A6" }]}>
               M. Kashan, RN
             </Text>
           </View>
 
+          {/* Professional attestation — self-declared only; the app does
+              not verify credentials or age. */}
+          <Pressable
+            onPress={() => setAttested((v) => !v)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: attested }}
+            style={styles.attestRow}
+          >
+            <View style={[styles.attestBox, { borderColor: "#14B8A6", backgroundColor: attested ? "#14B8A6" : "transparent" }]}>
+              {attested ? <Feather name="check" size={14} color="#FFFFFF" /> : null}
+            </View>
+            <Text style={[styles.attestText, { color: TEXT }]}>
+              I am a healthcare professional aged 18 or over, and I will verify every dose and value independently before acting.
+            </Text>
+          </Pressable>
+
           {/* Accept */}
           <Pressable
             onPress={accept}
+            disabled={!attested}
             style={({ pressed }) => [
               styles.acceptBtn,
-              { opacity: pressed ? 0.85 : 1 },
+              { opacity: !attested ? 0.4 : pressed ? 0.85 : 1 },
             ]}
           >
             <Text style={styles.acceptBtnText}>I Understand — Continue</Text>
@@ -187,12 +212,28 @@ const styles = StyleSheet.create({
   attributionBy: { fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase" },
   attributionName: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
   attributionRole: { fontSize: 12 },
+  attestRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 4,
+    minHeight: 52,
+  },
+  attestBox: {
+    width: 26, height: 26, borderRadius: 7, borderWidth: 2,
+    alignItems: "center", justifyContent: "center", marginTop: 1,
+  },
+  attestText: { flex: 1, fontSize: 13, lineHeight: 19, fontWeight: "600" },
   acceptBtn: {
     margin: 16,
     marginTop: 8,
     backgroundColor: "#14B8A6",
     borderRadius: 12,
     paddingVertical: 15,
+    minHeight: 56,
+    justifyContent: "center",
     alignItems: "center",
   },
   acceptBtnText: {

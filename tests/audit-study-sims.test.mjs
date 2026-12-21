@@ -106,14 +106,16 @@ test("JCI codes equal quoted standards; 81 unique quotes; single-source map", ()
     for (const s of t.standards) { total++; assert.ok(!codes.has(s.code), s.code); codes.add(s.code); }
   }
   assert.equal(total, 81);
-  assert.equal(ST.jciStandard("IPSG.03.00").text, "The hospital implements a process to improve the safety of high-alert medications.");
+  // K3: J3 verbatim JCI wording removed (copyright) - code+topic+link only
+  assert.match(ST.jciStandard("IPSG.03.00").text, /^Topic: Goal 3: Improve the Safety of Medications\. The official wording is not reproduced/);
+  assert.ok(!/implements a process/.test(ST.jciStandard("IPSG.03.00").text));
   assert.throws(() => ST.jciStandard("XXX.99.99"));
   const hub = src("components/safety/PatientSafetyHub.tsx");
   assert.equal((hub.match(/jciStandard\("/g) || []).length, 17);
   assert.ok(hub.includes("IPSG.03 — Improve the Safety of Medications"));
   assert.ok(!hub.includes("Safety of High-Alert Medications"));
   assert.ok(!allTopicText.includes("four measurable elements"));
-  assert.ok(ST.JCI_ATTRIBUTION.includes("not quoted requirements"));
+  assert.ok(ST.JCI_ATTRIBUTION.includes("official wording is not reproduced") && ST.JCI_ATTRIBUTION.includes("not affiliated"));
 });
 test("hand-hygiene counter clamped in hub source", () => {
   const hub = src("components/safety/PatientSafetyHub.tsx");

@@ -95,7 +95,7 @@ test("Renal: ranitidine removed, eGFR != CrCl, G1-G5 + chronicity", () => {
   assert(!tool.includes("Ranitidine / Omeprazole"));
   assert(tool.includes("NOT absolute CrCl"));
   assert(/G1/.test(tool) && /G5/.test(tool));
-  assert(tool.includes("UNVERIFIED summary"));
+  assert(tool.includes("No abbreviated adjustment table is shown")); // K3: J7 UNVERIFIED renal/hepatic table removed
 });
 test("Bundles: adult-derived labelled + persisted", () => {
   assert(tool.includes("ADULT-derived"));
@@ -111,7 +111,10 @@ test("GIR: HL neonatal bands only, older child no fake normal", () => {
 
 // ── Streptokinase C-11 ──
 test("Streptokinase: local protocol, cap, no false IAP/HL claim", () => {
-  assert(tool.includes("LOCAL PROTOCOL"));
+  // M1: wording strengthened to LOCAL / UNIT + not-a-published-reference,
+  // one shared constant with the drug page (tests/m1-dose-ordering.test.mjs).
+  assert(tool.includes("LOCAL / UNIT PROTOCOL — NOT A PUBLISHED REFERENCE"));
+  assert(tool.includes("STREPTOKINASE_LOCAL_PROTOCOL_WARNING"));
   assert(tool.includes("250,000"));
   assert(!tool.includes("IAP Standard Treatment Guidelines 2022"));
 });

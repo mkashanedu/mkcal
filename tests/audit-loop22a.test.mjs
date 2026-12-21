@@ -55,32 +55,32 @@ test("22A census: exact stats, violations 0, counts, cap definitions", () => {
   console.log("Loop-22A HL census:", JSON.stringify(stats),
     "figureBands:", Object.keys(FIGURE_BANDS).length);
   // +2 calculable: atomoxetine >70 kg fixed row, both surfaces.
-  assert.deepEqual(stats, { rows: 2031 /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1924 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */, named: 107 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ });
+  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ });
   assert.deepEqual(violations, []);
-  assert.equal(Object.keys(FIGURE_BANDS).length, 370);
+  assert.equal(Object.keys(FIGURE_BANDS).length, 372);
   const nc = censusNonCalcRows(non);
-  assert.deepEqual(nc.stats, { rows: 403 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */, populationStatedInLabel: 132 /* loop-34A +2 */,
-    populationNotEncodedInLabel: 19, unverifiedInLabel: 32 /* loop-34A -1 */,
-    labelledInNotesOnly: 220 /* loop-30A */ });
+  assert.deepEqual(nc.stats, { rows: 409 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */, populationStatedInLabel: 329 /* O 2026-12-21 O1 96-row labels: 409=329+12+2+66, probe-gina */ /* I 2026-12-20 */ /* loop-34A +2 */,
+    populationNotEncodedInLabel: 12, unverifiedInLabel: 2 /* loop-34A -1 */,
+    labelledInNotesOnly: 66 /* loop-30A */ });
   assert.deepEqual(nc.violations, []);
   assert.equal(DRUGS.length, 541);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */);
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */);
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */);
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */);
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */);
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
   const noCap = (extra) => all.filter((r) =>
     r.maxSingleDose_num === undefined && r.maxDailyDose_num === undefined && extra(r)).length;
-  assert.equal(all.length, 2031 /* loop-37A */ /* loop-24A */ /* loop-23A */);
-  assert.equal(noCap(() => true), 644 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */); // was 802
-  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 621 /* loop-37A */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */); // was 763
+  assert.equal(all.length, 2076 /* 2026-12-20 G1+G2 */ /* loop-37A */ /* loop-24A */ /* loop-23A */);
+  assert.equal(noCap(() => true), 661 /* I chloramphenicol x2 */ /* 2026-12-20 splits, HL no-max rows */ /* 2026-12-20 dextrose 25 g caps x2 */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */); // was 802
+  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 640 /* loop-37A */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */); // was 763
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined), 618 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */); // was 760
+    && r.maxCumulativeDose_num === undefined), 637 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */); // was 760
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined && !r.maxDose), 532 /* loop-37A */ /* loop-36A */ /* loop-23A */); // was 666
+    && r.maxCumulativeDose_num === undefined && !r.maxDose), 556 /* loop-37A */ /* loop-36A */ /* loop-23A */); // was 666
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
     && r.maxCumulativeDose_num === undefined && !r.maxDose
-    && r.maxDailyDosePerKg_num === undefined), 455 /* loop-37A */ /* loop-36A */ /* loop-23A */); // was 620
-  assert.equal(all.filter((r) => !r.frequency).length, 59 /* loop-24A */ /* loop-23A */); // was 142
+    && r.maxDailyDosePerKg_num === undefined), 479 /* loop-37A */ /* loop-36A */ /* loop-23A */); // was 620
+  assert.equal(all.filter((r) => !r.frequency).length, 43 /* I VZIG x12 */ /* loop-24A */ /* loop-23A */); // was 142
 });
 
 test("22A Misleading 1: neomycin bowel prep relabel, both surfaces", () => {
@@ -123,7 +123,7 @@ test("22A Minor 1: atomoxetine ≤70 kg bound, >70 kg fixed 40 mg QAM", () => {
 
 test("22A Minor 2: granisetron/heparin/levetiracetam/lidocaine frequencies", () => {
   for (const rows of [get("fx-granisetron").doses, fget("f-granisetron-syrup").dosing]) {
-    assert.match(rows[0].frequency, /15-60 min before chemotherapy; may repeat 2-3 times at ≥10-min intervals/);
+    assert.match(rows[0].frequency, /15-60 min before chemotherapy; (up to 2-3 repeats after chemotherapy, at least 10 min apart|may repeat 2-3 times at ≥10-min intervals after chemotherapy)/);
     assert.deepEqual([rows[0].maxSingleDose_num, rows[0].maxDailyDose_num], [3000, 9000]);
   }
   const h = get("heparin").doses;

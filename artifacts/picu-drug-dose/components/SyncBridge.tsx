@@ -29,6 +29,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useHistory, type HistoryEntry } from "@/context/HistoryContext";
 import { usePreferences, type StartupScreen, type TextSize } from "@/context/PreferencesContext";
 import { useWeight } from "@/context/WeightContext";
+import { isAccountDeleting } from "@/lib/accountDeletion";
 import { firestore } from "@/lib/firebase";
 import {
   localPatientLabel, pullAllowsPush, syncPatientLabel,
@@ -269,6 +270,7 @@ export function SyncBridge() {
         if (seq !== pushSeqRef.current) return; // superseded snapshot
         if (currentUidRef.current !== uid || sessionRef.current !== session) return;
         if (!pullAllowsPush(pullOutcome.current)) return;
+        if (isAccountDeleting(uid)) return; // deletion in progress — never recreate docs
         try {
           await setDoc(
             doc(firestore, "users", uid, "appBackup", "data"),

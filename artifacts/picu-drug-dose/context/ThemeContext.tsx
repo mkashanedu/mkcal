@@ -15,7 +15,12 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemColorScheme = useColorScheme();
-  const [themeMode, setThemeModeState] = useState<ThemeMode>("system");
+  // O2 (2026-12-21): dark is the first-launch default — this is an
+  // ICU app, read at night and at the bedside, and the dark theme is
+  // the high-contrast one. A stored choice always wins (load below),
+  // and the sun/moon toggle is on every main header, so anyone who
+  // prefers light is one tap away and stays there.
+  const [themeMode, setThemeModeState] = useState<ThemeMode>("dark");
   // Dirty flag (loop12-2 m2): a toggle before the stored theme
   // loads must not be reverted by the load landing over it.
   const themeDirtyRef = useRef(false);

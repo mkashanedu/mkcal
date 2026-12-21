@@ -8,6 +8,7 @@
  * language and always returns the English string.
  */
 import { LabLang } from "@/lib/labStore";
+import { AI_PHOTO_FEATURES_ENABLED } from "@/constants/features";
 
 export type LabStringKey =
   | "toolTitle" | "toolIntro" | "ageBand" | "scanAny" | "scanAnySub" | "readingPhoto"
@@ -134,19 +135,19 @@ const EN: Record<LabStringKey, string> = {
   entriesWord: "entries",
   redactTitle: "Hide patient identity",
   redactHint:
-    "Drag on the photo to draw a black box over the patient's name, MR number and the report header. Drag inside a box to move it. Only the blacked-out copy is sent to the scan service (Google Gemini) — the original never leaves this device. If no identifiers are visible at all, tick the attestation below instead and a downscaled copy is sent as-is; sending stays blocked until one of these is done. The app cannot verify your boxes cover every identifier — check the whole photo.",
+    "Drag on the photo to draw a black box over the patient's name, MR number and the report header. Drag inside a box to move it. Only the blacked-out copy is sent to the scan service (Google Gemini) — the original never leaves this device. If no identifiers are visible at all, tick the attestation below instead and a downscaled copy is sent as-is; sending stays blocked until one of these is done. The app cannot verify your boxes cover every identifier — check the whole photo. Tapping Hide & scan is your decision to send that copy over the internet to the app server (Netlify) and then to Google Gemini; the app server does not store it. Google handles it under its own terms for the tier of the key in use: on an unpaid/free Gemini tier Google says submitted content may be used to improve its products, may be read by human reviewers, and sensitive, confidential or personal information should not be submitted. If that is not acceptable for this report, cancel and type the values by hand — manual entry sends nothing.",
   redactReminder: "Hide the patient's name and MR number before sending — the blacked-out copy goes to the scan service (Google Gemini); if you are offline it is saved on this device under Pending scans until you send it.",
   redactSend: "Hide & scan",
   redactClear: "Clear boxes",
   redactUndo: "Undo box",
   cancelWord: "Cancel",
   privacyNote:
-    "Privacy: the blacked-out (or attested identifier-free) photo copy is sent to the scan service (Google Gemini) only to read the values; the original is never uploaded. If a scan is queued offline, that copy is stored on this device under Pending scans until you send or delete it. Results and history are stored on this device; they leave it only if you share/print/back them up yourself, or tap Explain, which sends the confirmed values and notes to Google Gemini. Voice entry (mic) uses your browser's speech recognition — in Chrome the audio is sent to Google's speech service to transcribe it; only speak the number, never a patient name.",
-  quotaMsg: "The scan limit for the key in use is finished (the shared free limit, or your own Gemini key's limit if you added one in Lab settings) — type the values by hand to continue.",
+    "Privacy: the blacked-out (or attested identifier-free) photo copy is sent to the scan service (Google Gemini) only to read the values; the original is never uploaded. If a scan is queued offline, that copy is stored on this device under Pending scans until you send or delete it. Results and history are stored on this device; they leave it only if you share/print/back them up yourself. Google handles it under its own terms for the tier of the key in use: on an unpaid/free Gemini tier Google says submitted content may be used to improve its products, may be read by human reviewers, and sensitive, confidential or personal information should not be submitted. Typing values by hand sends nothing. Voice entry (mic) uses your browser's speech recognition — in Chrome the audio is sent to Google's speech service to transcribe it; only speak the number, never a patient name.",
+  quotaMsg: "The scan limit for the key in use is finished (the shared limit, or your own Gemini key's limit if you added one in Lab settings) — type the values by hand to continue.",
   redactError: "The photo could not be prepared. Try again, or cancel and type the values.",
   pdfTitle: "PDF report — read this first",
   pdfNote:
-    "A PDF cannot be blacked out inside the app, so it is sent exactly as it is to the scan service (Google Gemini) — the patient's name and MR number go with it if they are printed on the report. Only send a PDF you are comfortable sending to Google Gemini. If you are not, cancel and photograph the pages instead — the photo flow lets you hide the identity first. The app's scan service processes the PDF in memory and does not store it, but Google Gemini processes it under Google's own terms — this app cannot promise Google-side retention or deletion. If you are offline, the PDF is saved on THIS device under Pending scans (as-is, identifiers included) until you send or delete it.",
+    "A PDF cannot be blacked out inside the app, so it is sent exactly as it is to the scan service (Google Gemini) — the patient's name and MR number go with it if they are printed on the report. Only send a PDF you are comfortable sending to Google Gemini. If you are not, cancel and photograph the pages instead — the photo flow lets you hide the identity first. The app's scan service processes the PDF in memory and does not store it, but Google Gemini processes it under Google's own terms — this app cannot promise Google-side retention or deletion. Google handles it under its own terms for the tier of the key in use: on an unpaid/free Gemini tier Google says submitted content may be used to improve its products, may be read by human reviewers, and sensitive, confidential or personal information should not be submitted. A report PDF with identifiers on it is exactly what that warning is about. If you are offline, the PDF is saved on THIS device under Pending scans (as-is, identifiers included) until you send or delete it.",
   pdfSend: "Send PDF",
   pendingTitle: "Pending scans",
   sendNow: "Send now",
@@ -183,7 +184,23 @@ const EN: Record<LabStringKey, string> = {
   combinedAg: "Combined anion gap (both reports together)",
 };
 
+const MANUAL_ONLY: Partial<Record<LabStringKey, string>> = {
+  toolTitle: "Lab Ranges — manual values",
+  toolIntro:
+    "Type the values from the report, check every value, then see flags and interpretation for the patient's age band. Ranges are cited per panel — anything without a verified reference is marked, never guessed. Values you type are not sent anywhere.",
+  safetyText:
+    "Compare EVERY value you typed with the printed report and correct any mistake. Results are only shown after you confirm.",
+  newScan: "New report",
+  calcIntro:
+    "Standard published formulas, computed live from the values you enter. Opened from a result, fields are pre-filled from that result; opened from the Lab Ranges home, they start blank. Formulas and sources are shown with each result.",
+  privacyNote:
+    "Privacy: values you type, results and history are stored on this device only; they leave it only if you share, print or back them up yourself. This version has no report-photo scanning and no voice entry, so no lab photo or audio is sent anywhere.",
+};
+
 export function lt(_lang: LabLang, key: LabStringKey): string {
+  if (!AI_PHOTO_FEATURES_ENABLED && typeof key === "string" && Object.prototype.hasOwnProperty.call(MANUAL_ONLY, key)) {
+    return MANUAL_ONLY[key] as string;
+  }
   void _lang; // English only — the language argument is kept for caller compatibility
   // loop31 (reaudit-loop30-3 §4.2): a junk key must never return
   // undefined or an inherited Object.prototype member ("__proto__",

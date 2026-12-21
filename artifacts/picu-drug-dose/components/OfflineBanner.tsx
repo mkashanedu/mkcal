@@ -6,7 +6,7 @@
  * never appears (treated as online) — the app's offline behaviour there is
  * unchanged. The strip is in-flow (never an overlay), amber/info toned —
  * deliberately NOT alarming red — and never blocks interaction: most of
- * PeadsCal, including Lab Scan manual entry, works fully offline.
+ * PeadsCal's core tools, including Lab Scan manual entry, work offline after the first online load.
  */
 import React, { useEffect, useState } from "react";
 import { Platform, Text, View } from "react-native";

@@ -60,32 +60,32 @@ test("21A census: exact stats, violations 0, counts, cap definitions", () => {
   console.log("Loop-21A HL census:", JSON.stringify(stats),
     "figureBands:", Object.keys(FIGURE_BANDS).length);
   // +1 calculable row: calcium gluconate tetany split out of hyperkalaemia.
-  assert.deepEqual(stats, { rows: 2031 /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1924 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 107 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ });
+  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ });
   assert.deepEqual(violations, []);
-  assert.equal(Object.keys(FIGURE_BANDS).length, 370);
+  assert.equal(Object.keys(FIGURE_BANDS).length, 372);
   const nc = censusNonCalcRows(non);
-  assert.deepEqual(nc.stats, { rows: 403 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */ /* loop-22A */, populationStatedInLabel: 132 /* loop-34A +2 */,
-    populationNotEncodedInLabel: 19, unverifiedInLabel: 32 /* loop-34A -1 */,
-    labelledInNotesOnly: 220 /* loop-30A */ /* loop-22A */ });
+  assert.deepEqual(nc.stats, { rows: 409 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */ /* loop-22A */, populationStatedInLabel: 329 /* O 2026-12-21 O1 96-row labels: 409=329+12+2+66, probe-gina */ /* I 2026-12-20 */ /* loop-34A +2 */,
+    populationNotEncodedInLabel: 12, unverifiedInLabel: 2 /* loop-34A -1 */,
+    labelledInNotesOnly: 66 /* loop-30A */ /* loop-22A */ });
   assert.deepEqual(nc.violations, []);
   assert.equal(DRUGS.length, 541);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */); // +1 tetany row
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */); // +1 tetany row
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */);
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */);
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */);
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
   const noCap = (extra) => all.filter((r) =>
     r.maxSingleDose_num === undefined && r.maxDailyDose_num === undefined && extra(r)).length;
-  assert.equal(all.length, 2031 /* loop-37A */ /* loop-24A */ /* loop-23A */ /* loop-22A */);
-  assert.equal(noCap(() => true), 644 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // was 844
-  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 621 /* loop-37A */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // was 805
+  assert.equal(all.length, 2076 /* 2026-12-20 G1+G2 */ /* loop-37A */ /* loop-24A */ /* loop-23A */ /* loop-22A */);
+  assert.equal(noCap(() => true), 661 /* I chloramphenicol x2 */ /* 2026-12-20 splits, HL no-max rows */ /* 2026-12-20 dextrose 25 g caps x2 */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // was 844
+  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 640 /* loop-37A */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // was 805
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined), 618 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // was 802
+    && r.maxCumulativeDose_num === undefined), 637 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // was 802
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined && !r.maxDose), 532 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */); // was 741
+    && r.maxCumulativeDose_num === undefined && !r.maxDose), 556 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */); // was 741
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
     && r.maxCumulativeDose_num === undefined && !r.maxDose
-    && r.maxDailyDosePerKg_num === undefined), 455 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */); // was 695
-  assert.equal(all.filter((r) => !r.frequency).length, 59 /* loop-24A */ /* loop-23A */ /* loop-22A */); // was 163
+    && r.maxDailyDosePerKg_num === undefined), 479 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */); // was 695
+  assert.equal(all.filter((r) => !r.frequency).length, 43 /* I VZIG x12 */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // was 163
 });
 
 test("21A Wrong 1: calcium gluconate hyperkalaemia HL 60, tetany separate", () => {
@@ -131,9 +131,9 @@ test("21A Minor 1-3: olanzapine, paracetamol rectal, labels", () => {
     assert.match(rows[1].label, /Bipolar I starting dose — young child 4-6 yr/);
   }
   const p = get("paracetamol").doses;
-  assert.equal(p[5].frequency, "Every 4–6 hr, max 5 doses/24 hr"); // was Q6-8, no count
-  assert.match(p[5].notes, /do not exceed 5 doses in 24 hours/);
-  assert.equal(p[4].frequency, "Every 4–6 hr, max 5 doses/24 hr");
+  assert.equal(p[7].frequency, "Every 4–6 hr, max 5 doses/24 hr"); // K3: J7 fixed IV rows shifted indices; rectal
+  assert.match(p[7].notes, /do not exceed 5 doses in 24 hours/);
+  assert.equal(p[6].frequency, "Every 4–6 hr, max 5 doses/24 hr"); // oral
   assert.equal(fget("f-paracetamol-tab").dosing[0].frequency,
     "Every 4–6 hr, max 5 doses/day"); // was max 4
   for (const rows of [get("fx-anakinra").doses, fget("f-anakinra-ivInfusion").dosing]) {
@@ -221,7 +221,7 @@ test("21A sample offset-109: cap harvest, rocuronium, loratadine", () => {
   // Rocuronium: infusion frequency copy-error fixed; non-HL mg cap
   // strings removed (HL states no mg cap), figures unchanged.
   const r = get("rocuronium").doses;
-  assert.match(r[3].frequency, /Continuous IV infusion/);
+  assert.match(r[4].frequency, /Continuous IV infusion/); // G1: maintenance band split inserted a row
   assert.equal(r[0].maxDose, undefined);
   assert.equal(r[1].maxDose, undefined);
   assert.match(r[1].notes, /HL states no mg cap/);

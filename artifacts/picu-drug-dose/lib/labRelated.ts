@@ -8,7 +8,7 @@
  *    glucose-insulin, potassium-chloride, dextrose, sodium-bicarbonate
  *  - Tools in app/tool/[id].tsx TOOL_META: fluids (IV Fluids incl. DKA),
  *    gir (Glucose Infusion Rate), renal (Renal & Hepatic dose adjustment),
- *    ventilator (Ventilator & ABG Management)
+ *    ventilator (Ventilator & ABG Reference)
  * If a target ever disappears from the app, remove its link here — a
  * missing link is acceptable, a wrong or dead one is not.
  *
@@ -54,7 +54,7 @@ function calcsElecLink(prefill?: { k?: number; na?: number }): RelatedLink {
 const FLUIDS: RelatedLink = { label: "IV Fluids tool", route: { kind: "tool", id: "fluids" } };
 const GIR: RelatedLink = { label: "GIR Calculator — glucose infusion rate", route: { kind: "tool", id: "gir" } };
 const RENAL: RelatedLink = { label: "Renal & Hepatic — dose adjustments", route: { kind: "tool", id: "renal" } };
-const VENT: RelatedLink = { label: "Ventilator & ABG Management", route: { kind: "tool", id: "ventilator" } };
+const VENT: RelatedLink = { label: "Ventilator & ABG Reference", route: { kind: "tool", id: "ventilator" } };
 const CA_GLUC: RelatedLink = { label: "Drug: Calcium Gluconate", route: { kind: "drug", id: "calcium-gluconate" } };
 const GLU_INS: RelatedLink = { label: "Drug: Glucose–Insulin", route: { kind: "drug", id: "glucose-insulin" } };
 const KCL: RelatedLink = { label: "Drug: Potassium Chloride", route: { kind: "drug", id: "potassium-chloride" } };

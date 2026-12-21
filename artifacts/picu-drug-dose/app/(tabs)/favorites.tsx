@@ -75,7 +75,7 @@ export default function FavoritesScreen() {
               PeadsCal
             </Text>
             <Text style={[styles.headerSub, { color: textMuted }]}>
-              Pediatric Clinical Guide • Based on Harriet Lane & Nelson • {DRUGS.length} drugs
+              Pediatric Clinical Guide • References shown per drug • {DRUGS.length} drug entries
             </Text>
           </View>
           <TouchableOpacity
@@ -192,12 +192,12 @@ export default function FavoritesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  hamburgerBtn: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", flexShrink: 0, marginRight: 8 },
+  hamburgerBtn: { width: 48, height: 48, borderRadius: 19, alignItems: "center", justifyContent: "center", flexShrink: 0, marginRight: 8 },
   header: { paddingHorizontal: 16, paddingBottom: 14, shadowColor: "#000", shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
   headerRow: { flexDirection: "row", alignItems: "center" },
   headerTitle: { fontSize: 22, fontWeight: "800", letterSpacing: -0.3 },
   headerSub: { fontSize: 12, marginTop: 2 },
-  nightBtn: { padding: 10, borderRadius: 10, marginLeft: 10 },
+  nightBtn: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, marginLeft: 6 },
   emptyState: { alignItems: "center", marginTop: 80, paddingHorizontal: 32, gap: 12 },
   emptyTitle: { fontSize: 16, fontWeight: "700" },
   emptyText: { fontSize: 13, textAlign: "center", lineHeight: 20 },

@@ -98,8 +98,8 @@ const tsxBodies = [...tsx.matchAll(/body: "((?:[^"\\]|\\.)*)"/g)].map((m) =>
   m[1].replace(/\\"/g, '"').replace(/\\\\/g, "\\"));
 const htmlBodies = [...html.matchAll(/<p>([^<]+)<\/p>/g)].map((m) => m[1])
   .filter((p) => !p.startsWith("This page states"));
-test("privacy 16 sections, tsx/html identical", () => {
-  assert.equal(tsxBodies.length, 16);
+test("privacy 14 sections (AI photo OFF), tsx/html identical", () => {
+  assert.equal(tsxBodies.length, 14);
   assert.deepEqual(tsxBodies, htmlBodies);
 });
 test("dist privacy html byte-identical to public (if present)", () => {

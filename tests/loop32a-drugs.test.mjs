@@ -57,32 +57,32 @@ test("32A census: exact stats, violations 0, counts, caps, frequency", () => {
   // +6, racemic epinephrine >=4 yr +2);
   // exceptionRows +14 (famciclovir weight-band rows x12,
   // cefprozil UTI 2-24 mo x2).
-  assert.deepEqual(stats, { rows: 2031 /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */, mapped: 1924 /* loop-36A +6 */ /* loop-34A +26 */, named: 107 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ });
+  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ });
   assert.deepEqual(violations, []);
-  assert.equal(Object.keys(FIGURE_BANDS).length, 370);
+  assert.equal(Object.keys(FIGURE_BANDS).length, 372);
   const nc = censusNonCalcRows(non);
-  assert.deepEqual(nc.stats, { rows: 403 /* loop-34A +1 */, populationStatedInLabel: 132 /* loop-34A +2 */,
-    populationNotEncodedInLabel: 19, unverifiedInLabel: 32 /* loop-34A -1 */,
-    labelledInNotesOnly: 220 });
+  assert.deepEqual(nc.stats, { rows: 409 /* loop-34A +1 */, populationStatedInLabel: 329 /* O 2026-12-21 O1 96-row labels: 409=329+12+2+66, probe-gina */ /* I 2026-12-20 */ /* loop-34A +2 */,
+    populationNotEncodedInLabel: 12, unverifiedInLabel: 2 /* loop-34A -1 */,
+    labelledInNotesOnly: 66 });
   assert.deepEqual(nc.violations, []);
   assert.equal(DRUGS.length, 541);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */);
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */);
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */);
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */);
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */);
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
   const noCap = (extra) => all.filter((r) =>
     r.maxSingleDose_num === undefined && r.maxDailyDose_num === undefined && extra(r)).length;
-  assert.equal(all.length, 2031 /* loop-37A */);
-  assert.equal(noCap(() => true), 644 /* loop-37A */);
-  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 621 /* loop-37A */ /* loop-37A */);
+  assert.equal(all.length, 2076 /* 2026-12-20 G1+G2 */ /* loop-37A */);
+  assert.equal(noCap(() => true), 661 /* I chloramphenicol x2 */ /* 2026-12-20 splits, HL no-max rows */ /* 2026-12-20 dextrose 25 g caps x2 */ /* loop-37A */);
+  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 640 /* loop-37A */ /* loop-37A */);
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined), 618 /* loop-37A */);
+    && r.maxCumulativeDose_num === undefined), 637 /* loop-37A */);
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined && !r.maxDose), 532 /* loop-37A */);
+    && r.maxCumulativeDose_num === undefined && !r.maxDose), 556 /* loop-37A */);
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
     && r.maxCumulativeDose_num === undefined && !r.maxDose
-    && r.maxDailyDosePerKg_num === undefined), 455 /* loop-37A */);
-  assert.equal(all.filter((r) => !r.frequency).length, 59); // was 63 (dextrose)
+    && r.maxDailyDosePerKg_num === undefined), 479 /* loop-37A */);
+  assert.equal(all.filter((r) => !r.frequency).length, 43 /* I VZIG x12 */); // was 63 (dextrose)
   assert.equal(all.filter((r) => r.min !== undefined && r.max !== undefined
     && r.min > r.max).length, 0);
 });
@@ -124,7 +124,7 @@ test("32A Minor 1: label/source/notes residuals", () => {
   }
   assert.match(fget("f-ganciclovir-syrup").dosing[1].label, /NOT an oral syrup dose/);
   for (const rows of [get("fx-levalbuterol").doses, fget("f-levalbuterol-neb").dosing]) {
-    assert.match(rows[0].label, /UNVERIFIED per-kg figure — source not named/);
+    assert.match(rows[0].label, /NAEPP EPR-3|UNVERIFIED per-kg figure/); // G1 calculator sourced to NAEPP EPR-3
     assert.equal(rows.length, 5);
   }
   assert.equal(out(calculateDose(get("fx-levalbuterol").doses[1], 15, 36)), "0.31 – 1.25 mg/dose");
@@ -139,8 +139,8 @@ test("32A Minor 1: label/source/notes residuals", () => {
   const morph = fget("f-morphine-sulfate-syrup").dosing;
   for (const i of [0, 1, 3, 4, 5, 6]) assert.match(morph[i].label, /NOT an oral syrup dose/);
   for (const r of get("dextrose").doses) {
-    assert.match(r.frequency, /Single IV bolus/);
-    assert.match(r.label, /WHO PF 2024 named source/);
+    assert.match(r.frequency, /Single IV(\/IO)? bolus/);
+    assert.match(r.label, /\(HL/); // K3: J7 HL D10/D25 weight bands replaced WHO row
   }
 });
 

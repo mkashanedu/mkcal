@@ -35,6 +35,24 @@ export function cappedBolusMl(mlPerKg: number, weightKg: number, capMl = 1000): 
 }
 
 /**
+ * Dextrose volume range with the Harriet Lane 24e resuscitation
+ * front-card ceiling: maximum single dose 25 GRAMS (D10 250 mL,
+ * D25 100 mL, D50 50 mL) — 25 g, never 25 mL. Both ends of the
+ * range are capped, a fully capped range collapses to the single
+ * capped volume, and `capped` lets the UI say "max 25 g" out loud
+ * whenever the ceiling actually cut the weight-based figure.
+ */
+export function cappedDextroseMl(
+  loMlPerKg: number, hiMlPerKg: number, weightKg: number, capMl: number,
+): { text: string; capped: boolean; lo: number; hi: number } {
+  const rawLo = loMlPerKg * weightKg;
+  const rawHi = hiMlPerKg * weightKg;
+  const lo = roundSmallDose(Math.min(rawLo, capMl));
+  const hi = roundSmallDose(Math.min(rawHi, capMl));
+  return { text: lo === hi ? `${hi}` : `${lo}–${hi}`, capped: rawHi > capMl, lo, hi };
+}
+
+/**
  * Round a small dose/energy for display without ever printing 0 for a
  * real dose or overshooting by coarse rounding (reaudit-loop4-2 M4/m5:
  * adenosine 0.06 mg printed 0.1, sync 0.3 J printed 0 J, antidotes

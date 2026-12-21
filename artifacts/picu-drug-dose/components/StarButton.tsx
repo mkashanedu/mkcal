@@ -14,8 +14,16 @@ export function StarButton({ isFav, onToggle, size = 20, color = "#F59E0B" }: St
     <TouchableOpacity
       onPress={onToggle}
       activeOpacity={0.7}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      style={{ padding: 2 }}
+      // O2: 48 px glove-friendly target (was ~22 px + hitSlop).
+      accessibilityRole="button"
+      accessibilityLabel={isFav ? "Remove from favorites" : "Add to favorites"}
+      style={{
+        width: 48,
+        height: 48,
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0,
+      }}
     >
       <Feather
         name={isFav ? "star" : "star"}

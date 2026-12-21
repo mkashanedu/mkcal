@@ -167,13 +167,13 @@ export function PcicuHub({ isDark }: { isDark: boolean }) {
   return (
     <View style={{ gap: 12 }}>
       <CScreenHead isDark={isDark} color="#E53E3E" kicker="PCICU · CARDIAC SURGERY">
-        Post-op cardiac surgery tools — lesion pathways, handover, pacing, drains and problem cards. Content: ICU Cardiac Information Folder + Harriet Lane 24e.
+        Post-op cardiac surgery tools — lesion pathways, handover, pacing, drains and problem cards. Lesion pathways are PeadsCal's own general guidance (Nelson 22e / Harriet Lane 24e as reference texts, specialist review pending); the remaining problem cards are older unit-folder-derived material, labelled per card and not yet rewritten.
       </CScreenHead>
       {TILES.map((tile) => (
         <PcicuTileCard key={tile.key} isDark={isDark} tile={tile} />
       ))}
       <CRef isDark={isDark}>
-        References: ICU Cardiac Information Folder (undated — labelled per card) · Harriet Lane 24e · AHA PALS 2025
+        References: lesion pathways — Nelson 22e · Harriet Lane 24e (specialist review pending); other cards — ICU Cardiac Information Folder (undated — labelled per card) · Harriet Lane 24e · AHA PALS 2025
       </CRef>
     </View>
   );

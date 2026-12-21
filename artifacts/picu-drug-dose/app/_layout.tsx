@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -123,7 +124,43 @@ export default function RootLayout() {
     }
   }, []);
 
-  if (!fontsLoaded && !fontError) return null;
+  // O2: a branded loading screen instead of a blank white flash.
+  // Fonts are not loaded yet, so this uses the system font on
+  // purpose and says nothing clinical.
+  if (!fontsLoaded && !fontError) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#041B16",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 14,
+          padding: 24,
+        }}
+      >
+        <View
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: 20,
+            backgroundColor: "#0D9488",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ color: "#FFFFFF", fontSize: 30, fontWeight: "800" }}>P</Text>
+        </View>
+        <Text style={{ color: "#FFFFFF", fontSize: 24, fontWeight: "800", letterSpacing: -0.5 }}>
+          PeadsCal
+        </Text>
+        <Text style={{ color: "#83ACA1", fontSize: 13, textAlign: "center" }}>
+          Pediatric Clinical Suite
+        </Text>
+        <ActivityIndicator color="#2DD4BF" style={{ marginTop: 6 }} />
+      </View>
+    );
+  }
 
   return (
     <SafeAreaProvider>

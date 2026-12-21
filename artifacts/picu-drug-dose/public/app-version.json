@@ -1,7 +1,5 @@
 {
   "versionCode": 9,
   "versionName": "1.4",
-  "apkUrl": "",
-  "apkVersionCode": null,
-  "notes": "Accuracy rebuild: drug, infusion, emergency, lab and study data re-checked against their references. Confirm on the drug page before giving anything. No Android APK update is offered until an APK matching this version is uploaded (apkUrl/apkVersionCode are set together at upload time)."
+  "notes": "Version record only. PeadsCal does not update itself and offers no APK download: the installed app is updated through Google Play, and the website is current when reloaded online. Older cached copies that still read this file will find no download address here and will simply show no update card."
 }

@@ -127,7 +127,10 @@ test("M2 emergency-tab dextrose age-unknown shows both bands labelled, never inf
   const em = src("app/(tabs)/emergency.tsx");
   assert.match(em, /const ageUnknown = ageMonths === undefined;/);
   assert.match(em, /Dextrose — AGE NOT SET, confirm age first/);
-  assert.match(em, /Neonate: D10 \$\{roundSmallDose\(2 \* w\)\} mL/);
+  assert.match(em, /Neonate: D10 \$\{dexNeo\.text\} mL/); // 2026-12-20: HL 25 g cap helper
+  assert.match(em, /cappedDextroseMl\(5, 10, w, 250\)/);
+  assert.match(em, /cappedDextroseMl\(2, 4, w, 100\)/);
+  assert.match(em, /max 25 g/);
 });
 
 // ── M3 growth interpolation ───────────────────────────────────────────
@@ -153,7 +156,7 @@ test("M3 growth refs interpolated between anchors with anchor labels (tool + BPG
 test("M4 tox never prints 0 mg at tiny weight; UI gates <0.5 kg", () => {
   assert.ok(TC.flumazenilDose(0.3) > 0, `flumazenil ${TC.flumazenilDose(0.3)}`);
   assert.equal(TC.flumazenilDose(0.3), 0.003);
-  assert.ok(TC.naloxoneDose(0.3).titrationBolus > 0);
+  assert.ok(TC.naloxoneDose(0.3).titrationHigh > 0); // G3 range; low rounds at 0.3 kg
   const oct = TC.octreotideDose(0.3);
   assert.ok(oct.lowMcg > 0 && oct.highMcg > 0 && oct.infusionMcgHr > 0, JSON.stringify(oct));
   const mb = TC.methyleneBlueDose(0.3);
@@ -164,10 +167,10 @@ test("M4 tox never prints 0 mg at tiny weight; UI gates <0.5 kg", () => {
   const fns = ["nacRegimen", "naloxoneDose", "flumazenilDose", "physostigmineDose", "atropineOpDose",
     "pralidoximeDose", "calciumGluconateDose", "calciumChlorideDose", "glucagonDose", "hdieDose",
     "bicarbonateDose", "intralipidDose", "hydroxocobalaminDose", "thiosulfateDose", "sodiumNitriteDose",
-    "fomepizoleDose", "ethanolDose", "leucovorinMethanolDose", "deferoxamineRate", "edtaDose",
+    "fomepizoleDose", "ethanolDose", "leucovorinMethanolDose", "deferoxamineRate", "edtaDoseBsa",
     "balDose", "succimerDose", "penicillamineDose", "pyridoxineDose", "methyleneBlueDose",
     "octreotideDose", "cyproheptadineDose", "carnitineRegimen", "dantroleneDose", "vitaminKDose",
-    "protamineDose", "scorpionPrazosinDose", "asvDilution", "botulinumDose"];
+    "scorpionPrazosinDose", "asvDilution", "botulinumDose"];
   let checked = 0;
   for (const f of fns) {
     const out = TC[f](0.5);

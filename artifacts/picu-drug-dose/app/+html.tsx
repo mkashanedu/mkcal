@@ -18,7 +18,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         />
         <meta
           name="description"
-          content="PeadsCal — Neonatal, Pediatric & Adult Dose Calculator for clinical professionals. Weight-based medications, PICU protocols, offline-capable."
+          content="PeadsCal — neonatal and paediatric dose calculator and clinical reference for healthcare professionals. Core calculators work offline after the first online load."
         />
 
         {/* PWA manifest — display: standalone */}
@@ -47,7 +47,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <meta property="og:title" content="PeadsCal — Pediatric Drug Dose Calculator" />
         <meta
           property="og:description"
-          content="Weight-based medications and dosing, emergency resuscitation, infusion calculator, ventilator management — for PICU professionals."
+          content="Weight-based dose calculations, emergency reference, infusion calculator and ventilator reference — for healthcare professionals."
         />
         <meta property="og:image" content="/icon.png" />
 

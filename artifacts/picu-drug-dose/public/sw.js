@@ -17,7 +17,7 @@
  *    background revalidation for navigations (unchanged from v2).
  */
 
-const CACHE_NAME = "peadscal-v16";
+const CACHE_NAME = "peadscal-v18";
 const OFFLINE_URL = "/";
 
 const SHELL = ["/", "/manifest.json", "/icon.png", "/favicon.png", "/favicon.ico"];
@@ -109,17 +109,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   const isSameOrigin = url.origin === self.location.origin;
 
-  // Network-only bypass: the in-app update check must always read the
-  // freshest version file, and the update APK must reach the Android
-  // wrapper's native download handler untouched — never from cache and
-  // never through this worker. Not calling respondWith lets the browser
-  // (or WebView) handle the request natively.
-  if (
-    isSameOrigin &&
-    (url.pathname === "/app-version.json" || url.pathname.startsWith("/downloads/"))
-  ) {
-    return;
-  }
+  // No self-update path: PeadsCal never downloads or installs an APK
+  // itself. Updates come from Google Play (installed app) or by loading
+  // the current website (browser). See I2 policy fixes, 2026-12-20.
 
   event.respondWith(
     caches

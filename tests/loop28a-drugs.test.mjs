@@ -57,32 +57,32 @@ test("28A census: exact stats, violations 0, counts, caps, frequency", () => {
   // Net +3 calculable mapped: cholestyramine max rows -2 (non-calc),
   // hydralazine Q6/Q12 split +2, diltiazem QID +1, levothyroxine
   // complete-growth split +2. Non-calc +2 cholestyramine maxima.
-  assert.deepEqual(stats, { rows: 2031 /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1924 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, named: 107 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ });
+  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ });
   assert.deepEqual(violations, []);
-  assert.equal(Object.keys(FIGURE_BANDS).length, 370);
+  assert.equal(Object.keys(FIGURE_BANDS).length, 372);
   const nc = censusNonCalcRows(non);
-  assert.deepEqual(nc.stats, { rows: 403 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */, populationStatedInLabel: 132 /* loop-34A +2 */,
-    populationNotEncodedInLabel: 19, unverifiedInLabel: 32 /* loop-34A -1 */,
-    labelledInNotesOnly: 220 /* loop-30A */ });
+  assert.deepEqual(nc.stats, { rows: 409 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */, populationStatedInLabel: 329 /* O 2026-12-21 O1 96-row labels: 409=329+12+2+66, probe-gina */ /* I 2026-12-20 */ /* loop-34A +2 */,
+    populationNotEncodedInLabel: 12, unverifiedInLabel: 2 /* loop-34A -1 */,
+    labelledInNotesOnly: 66 /* loop-30A */ });
   assert.deepEqual(nc.violations, []);
   assert.equal(DRUGS.length, 541);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */);
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */);
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */);
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */);
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */);
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
   const noCap = (extra) => all.filter((r) =>
     r.maxSingleDose_num === undefined && r.maxDailyDose_num === undefined && extra(r)).length;
-  assert.equal(all.length, 2031 /* loop-37A */);
-  assert.equal(noCap(() => true), 644 /* loop-37A */); // was 700
-  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 621 /* loop-37A */ /* loop-37A */); // was 666
+  assert.equal(all.length, 2076 /* 2026-12-20 G1+G2 */ /* loop-37A */);
+  assert.equal(noCap(() => true), 661 /* I chloramphenicol x2 */ /* 2026-12-20 splits, HL no-max rows */ /* 2026-12-20 dextrose 25 g caps x2 */ /* loop-37A */); // was 700
+  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 640 /* loop-37A */ /* loop-37A */); // was 666
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined), 618 /* loop-37A */); // was 663
+    && r.maxCumulativeDose_num === undefined), 637 /* loop-37A */); // was 663
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined && !r.maxDose), 532 /* loop-37A */); // was 585
+    && r.maxCumulativeDose_num === undefined && !r.maxDose), 556 /* loop-37A */); // was 585
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
     && r.maxCumulativeDose_num === undefined && !r.maxDose
-    && r.maxDailyDosePerKg_num === undefined), 455 /* loop-37A */); // unchanged
-  assert.equal(all.filter((r) => !r.frequency).length, 59); // was 78
+    && r.maxDailyDosePerKg_num === undefined), 479 /* loop-37A */); // unchanged
+  assert.equal(all.filter((r) => !r.frequency).length, 43 /* I VZIG x12 */); // was 78
   assert.equal(all.filter((r) => r.min !== undefined && r.max !== undefined
     && r.min > r.max).length, 0);
 });
@@ -210,12 +210,21 @@ test("28A sample offset-193: dornase/phenytoin/rufinamide/nitroglycerin", () => 
     assert.match(r.notes, /3 mo to under 5 yr \(limited data\)/);
     assert.equal(out(calc(r, 8, 6)), "2.5 mg"); // was gated out under 5 yr
   }
-  for (const [r, calc] of [[get("fx-phenytoin").doses[0], calculateDose],
-    [fget("f-phenytoin-tab").dosing[0], calculateFormularyDose],
-    [fget("f-phenytoin-syrup").dosing[0], calculateFormularyDose]]) {
-    assert.equal(r.maxDose, undefined); // adult 300 string cap removed
-    assert.match(r.notes, /HL states NO child maximum/);
-    assert.equal(out(calc(r, 50, 120)), "200 – 400 mg/day"); // was capped 300
+  { // 2026-12-20 H: calculator mirrors formulary HL bands (start 5 + 4 usual bands)
+    const rows = get("fx-phenytoin").doses;
+    assert.equal(rows.length, 5);
+    assert.equal(rows[0].maxDose, undefined);
+    assert.match(rows[0].notes, /HL states no child mg maximum/);
+    assert.equal(out(calculateDose(rows[0], 50, 120)), "250 mg/day");
+    assert.equal(out(calculateDose(rows[4], 50, 120)), "300 – 350 mg/day"); // 10-16 yr 6-7
+    assert.equal(calculateDose(rows[1], 50, 120).dose, "—"); // 6 mo-3 yr band gated out
+  }
+  for (const id of ["f-phenytoin-tab", "f-phenytoin-syrup"]) {
+    // G2 2026-12-20: formulary start 5 mg/kg/day + HL usual age bands
+    const rows = fget(id).dosing;
+    assert.equal(rows[0].maxDose, undefined, id);
+    assert.match(rows[0].notes, /HL states no child mg maximum/, id);
+    assert.equal(out(calculateFormularyDose(rows[0], 50, 120)), "250 mg/day", id);
   }
   for (const [r, calc] of [[get("fx-rufinamide").doses[0], calculateDose],
     [fget("f-rufinamide-syrup").dosing[0], calculateFormularyDose]]) {

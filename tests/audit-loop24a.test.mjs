@@ -59,32 +59,32 @@ test("24A census: exact stats, violations 0, counts, cap definitions", () => {
     "figureBands:", Object.keys(FIGURE_BANDS).length);
   // +8 calculable: clarithromycin indication split +6
   // (calc 1->3, tab 1->3, syrup 1->3), cromolyn split +2.
-  assert.deepEqual(stats, { rows: 2031 /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1924 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, named: 107 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ });
+  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ });
   assert.deepEqual(violations, []);
-  assert.equal(Object.keys(FIGURE_BANDS).length, 370);
+  assert.equal(Object.keys(FIGURE_BANDS).length, 372);
   const nc = censusNonCalcRows(non);
-  assert.deepEqual(nc.stats, { rows: 403 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */, populationStatedInLabel: 132 /* loop-34A +2 */,
-    populationNotEncodedInLabel: 19, unverifiedInLabel: 32 /* loop-34A -1 */,
-    labelledInNotesOnly: 220 /* loop-30A */ });
+  assert.deepEqual(nc.stats, { rows: 409 /* loop-34A +1 */ /* loop-30A glucagon x2 calculable */, populationStatedInLabel: 329 /* O 2026-12-21 O1 96-row labels: 409=329+12+2+66, probe-gina */ /* I 2026-12-20 */ /* loop-34A +2 */,
+    populationNotEncodedInLabel: 12, unverifiedInLabel: 2 /* loop-34A -1 */,
+    labelledInNotesOnly: 66 /* loop-30A */ });
   assert.deepEqual(nc.violations, []);
   assert.equal(DRUGS.length, 541);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1291 /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */);
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */);
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */);
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1143 /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */);
-  assert.equal(INFUSION_DRUGS.length, 38);
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */);
+  assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
   const noCap = (extra) => all.filter((r) =>
     r.maxSingleDose_num === undefined && r.maxDailyDose_num === undefined && extra(r)).length;
-  assert.equal(all.length, 2031 /* loop-37A */);
-  assert.equal(noCap(() => true), 644 /* loop-37A */); // was 718
-  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 621 /* loop-37A */ /* loop-37A */); // was 682
+  assert.equal(all.length, 2076 /* 2026-12-20 G1+G2 */ /* loop-37A */);
+  assert.equal(noCap(() => true), 661 /* I chloramphenicol x2 */ /* 2026-12-20 splits, HL no-max rows */ /* 2026-12-20 dextrose 25 g caps x2 */ /* loop-37A */); // was 718
+  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 640 /* loop-37A */ /* loop-37A */); // was 682
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined), 618 /* loop-37A */); // was 679
+    && r.maxCumulativeDose_num === undefined), 637 /* loop-37A */); // was 679
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined && !r.maxDose), 532 /* loop-37A */);
+    && r.maxCumulativeDose_num === undefined && !r.maxDose), 556 /* loop-37A */);
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
     && r.maxCumulativeDose_num === undefined && !r.maxDose
-    && r.maxDailyDosePerKg_num === undefined), 455 /* loop-37A */);
-  assert.equal(all.filter((r) => !r.frequency).length, 59); // was 116
+    && r.maxDailyDosePerKg_num === undefined), 479 /* loop-37A */);
+  assert.equal(all.filter((r) => !r.frequency).length, 43 /* I VZIG x12 */); // was 116
   assert.equal(all.filter((r) => r.min !== undefined && r.max !== undefined
     && r.min > r.max).length, 0);
 });
@@ -119,9 +119,11 @@ test("24A Minor 1: fluconazole invasive narrowed to 12 mg/kg/day", () => {
   assert.equal(out(calculateDose(c[0], 70, 180)), "800 mg/day"); // was 420-800
   assert.equal(out(calculateDose(c[0], 20, 60)), "240 mg/day");
   const iv = fget("f-fluconazole-iv").dosing;
-  assert.equal(iv[1].value, 12); // IV maintenance mirror, was 6-12
-  assert.equal(out(calculateFormularyDose(iv[1], 70, 180)), "800 mg/day");
-  assert.match(iv[0].frequency, /then 12 mg\/kg\/day/);
+  // G2 2026-12-20: invented IV loading row removed; iv[0] is maintenance.
+  assert.equal(iv.length, 2);
+  assert.equal(iv[0].value, 12);
+  assert.equal(out(calculateFormularyDose(iv[0], 70, 180)), "800 mg/day");
+  assert.match(iv[0].notes, /no child loading dose/);
 });
 
 test("24A Minor 2: cromolyn food-allergy/IBD vs mastocytosis split", () => {
@@ -153,14 +155,14 @@ test("24A Minor 3+4: sample-139 frequencies, metolazone, nicardipine ceiling", (
   assert.match(fget("f-potassium-chloride-iv").dosing[0].frequency, /Single IV infusion/);
   const sal = get("salbutamol").doses;
   assert.match(sal[1].frequency, /Continuous nebulization/);
-  assert.match(sal[3].frequency, /Single slow IV bolus/);
-  assert.match(sal[4].frequency, /Continuous IV infusion/);
+  assert.match(sal[3].frequency, /Single slow IV dose/); // G1 BNFc 12-23 mo
+  assert.match(sal[5].frequency, /Continuous IV infusion/); // G1 bolus split
   for (const rows of [get("fx-metolazone").doses, fget("f-metolazone-syrup").dosing])
     assert.match(rows[0].frequency, /Divided once daily-BID/);
   for (const rows of [get("fx-nicardipine").doses, fget("f-nicardipine-ivInfusion").dosing]) {
     assert.match(rows[0].frequency, /Continuous IV infusion/);
     assert.match(rows[0].label, /STARTING rate 0\.5-1 mcg\/kg\/min \(HL max 4-5 mcg\/kg\/min\)/);
-    assert.match(rows[0].notes, /maximum of 4-5 mcg\/kg\/min/);
+    assert.match(rows[0].notes, /(ceiling|maximum of) 4-5 mcg\/kg\/min/);
     assert.deepEqual([rows[0].min, rows[0].max], [0.5, 1]); // starting range unchanged
   }
 });
