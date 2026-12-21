@@ -29,7 +29,7 @@ export function ProfessionalFooter() {
       <Text style={[styles.line1, { color: D ? "#83ACA1" : "#64748B" }]}>
         PeadsCal · Pediatric Clinical Reference
       </Text>
-      <Text style={[styles.byline, { color: D ? "#5A7094" : "#94A3B8" }]}>
+      <Text style={[styles.byline, { color: D ? "#83ACA1" : "#5B6B7C" }]}>
         Developed &amp; maintained by
       </Text>
       <Text style={[styles.line2, { color: D ? "#FFFFFF" : "#0F172A" }]}>
@@ -39,10 +39,10 @@ export function ProfessionalFooter() {
       <Text style={[styles.refs, { color: D ? "#83ACA1" : "#64748B" }]}>
         References: Harriet Lane 24e · Nelson Pediatrics 22e · PALS 2025
       </Text>
-      <Text style={[styles.meta, { color: D ? "#5A7094" : "#94A3B8" }]}>
+      <Text style={[styles.meta, { color: D ? "#83ACA1" : "#5B6B7C" }]}>
         Version {APP_VERSION} · Data updated {DATA_UPDATED}
       </Text>
-      <Text style={[styles.line4, { color: D ? "#5A7094" : "#94A3B8" }]}>
+      <Text style={[styles.line4, { color: D ? "#83ACA1" : "#5B6B7C" }]}>
         Disclaimer: For educational &amp; clinical reference only. Always verify every dose before administration.
       </Text>
     </View>

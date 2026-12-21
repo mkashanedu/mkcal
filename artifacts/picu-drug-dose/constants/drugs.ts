@@ -227,7 +227,8 @@ export const DRUGS: Drug[] = [
     indications: ["Symptomatic bradycardia", "Organophosphate poisoning", "Pre-medication for RSI"],
     doses: [
       { value: 0.02, unit: "mg/kg", perKg: true, route: "IV/IO", maxDose: "0.5 mg (single dose)", frequency: "May repeat once after 5 min if needed", label: "PER DOSE — bradycardia, all ages (PALS max 0.5 mg/dose; HL adolescent max 1 mg/dose, 2 mg total — formulary row)", notes: "Minimum dose 0.1 mg per PALS; HL cautions a routine 0.1 mg minimum may overdose younger patients - use clinical judgement in small infants (Harriet Lane 24e p.875). Adolescent HL maximum 1 mg is in the formulary entry; this emergency row keeps the PALS 0.5 mg cap at every age.", adultMaxDose_num: 0.5, maxSingleDose_num: 0.5, minSingleDose_num: 0.1 },
-      { min: 0.02, max: 0.05, unit: "mg/kg", perKg: true, route: "IV/IO/ET", maxDose: "2 mg", label: "Organophosphate poisoning — neonate/infant/child/adolescent, all ages", notes: "Repeat every 5–10 min until secretions dry; may need very large doses" },
+      { min: 0.05, max: 0.1, unit: "mg/kg", perKg: true, route: "IV/IO/IM", frequency: "Every 3-5 min until bronchial/oral secretions dry", label: "Organophosphate poisoning — infant/child 1 mo to under 12 yr (HL; no 2 mg cap for this indication)", minAgeMonths: 1, maxAgeMonths: 144, maxAgeExclusive: true, notes: "HL child 0.05-0.1 mg/kg IV/IO/IM Q3-5 min until secretions terminate; ET dose is 2-3 times the IV dose. Large cumulative doses may be needed — toxicology advice (Harriet Lane 24e p.875)." },
+      { min: 1, max: 3, unit: "mg", perKg: false, route: "IV/IO/IM", frequency: "Every 3-5 min until bronchial/oral secretions dry", label: "Organophosphate poisoning — adolescent 12 yr and over, fixed dose (HL)", minAgeMonths: 144, notes: "HL adolescent 1-3 mg/dose IV/IO/IM Q3-5 min until secretions terminate; ET dose is 2-3 times the IV dose (Harriet Lane 24e p.875)." },
     ],
     warnings: ["MINIMUM dose 0.1 mg — smaller doses may worsen bradycardia (vagotonic effect)", "PALS 2025: Not routinely recommended for asystole"],
     formulations: ["0.1 mg/mL", "0.4 mg/mL", "1 mg/mL"],
@@ -336,13 +337,13 @@ export const DRUGS: Drug[] = [
     category: "emergency",
     indications: ["Hypoglycemia (glucose < 2.6 mmol/L or < 47 mg/dL)"],
     doses: [
-      { min: 2, max: 4, unit: "mL/kg of D10", perKg: true, route: "IV", frequency: "Single IV bolus; recheck glucose and repeat only per hypoglycaemia protocol", label: "Neonates only — 1 mo and under, D10 preferred (WHO PF 2024 named source; no HL dextrose monograph)", maxAgeMonths: 1, notes: "0.2–0.4 g/kg glucose; follow with D10W maintenance infusion. Recheck glucose. Neonatal row only — older infants/children use the D25 row below (or D10 by local protocol)." },
-      { min: 2, max: 4, unit: "mL/kg of D25", perKg: true, route: "IV", frequency: "Single IV bolus; recheck glucose and repeat only per hypoglycaemia protocol", label: "Infants / Children — over 1 mo, never D25 in a neonate (WHO PF 2024 named source; no HL dextrose monograph)", minAgeMonths: 1, minAgeExclusive: true, notes: "0.5–1 g/kg glucose. Recheck glucose; avoid D50 in children and avoid D25 in neonates (use D10 row)." },
+      { min: 2, max: 4, unit: "mL/kg of D10", perKg: true, route: "IV", frequency: "Single IV bolus; recheck glucose and repeat only per hypoglycaemia protocol", label: "Neonates only — 1 mo and under, D10 preferred (WHO PF 2024 named source; no HL dextrose monograph); HL max single dose 25 g = 250 mL of D10", maxAgeMonths: 1, maxDose: "250 mL/dose", maxSingleDose_num: 250, notes: "0.2–0.4 g/kg glucose; follow with D10W maintenance infusion. Recheck glucose. Neonatal row only — older infants/children use the D25 row below (or D10 by local protocol). Ceiling: Harriet Lane 24e resuscitation front card, maximum single dextrose dose 25 grams (250 mL of D10) — the calculator caps there." },
+      { min: 2, max: 4, unit: "mL/kg of D25", perKg: true, route: "IV", frequency: "Single IV bolus; recheck glucose and repeat only per hypoglycaemia protocol", label: "Infants / Children — over 1 mo, never D25 in a neonate (WHO PF 2024 named source; no HL dextrose monograph); HL max single dose 25 g = 100 mL of D25", minAgeMonths: 1, minAgeExclusive: true, maxDose: "100 mL/dose", maxSingleDose_num: 100, notes: "0.5–1 g/kg glucose. Recheck glucose; avoid D50 in children and avoid D25 in neonates (use D10 row). Ceiling: Harriet Lane 24e resuscitation front card, maximum single dextrose dose 25 grams (100 mL of D25, 250 mL of D10) — the calculator caps there, so the high end stops rising above 25 kg." },
     ],
     warnings: ["WHO 2024: D10 preferred in neonates to prevent hyperglycemia and brain injury", "Avoid D50 in children < 12 years"],
     formulations: ["D10W (100 mg/mL)", "D25W (250 mg/mL)", "D50W (500 mg/mL)"],
     monitoring: ["Glucose check 15 min after treatment", "Repeat until glucose > 3.5 mmol/L"],
-    reference: "WHO PF 2024 (no Harriet Lane 24e Ch.31 dextrose monograph)",
+    reference: "WHO PF 2024 dose rows (no Harriet Lane 24e Ch.31 dextrose monograph); 25 g single-dose ceiling — Harriet Lane 24e resuscitation front card",
   },
   {
     id: "naloxone",
@@ -631,8 +632,8 @@ export const DRUGS: Drug[] = [
     doses: [
       { min: 7.5, max: 12.5, unit: "mg/kg/dose", perKg: true, route: "IV over 15 min", frequency: "Every 6 hr — gestation/age band, see notes", label: "IV — neonate, 1 mo and under (gestation-banded daily cap, see notes)", maxAgeMonths: 1, calculable: false, doseBasis: "non-calculable", notes: "Harriet Lane IV neonatal maxima are gestation-banded and must not be replaced by the child 75 mg/kg/day cap: under 32 wk gestation 7.5-10 mg/kg/dose q6h, max 40 mg/kg/day; 32 wk or over and 28 days or under 12.5 mg/kg/dose q6h, max 50 mg/kg/day. Select the gestation band before prescribing; daily maximum counts all routes." },
       { value: 15, unit: "mg/kg/dose", perKg: true, route: "IV over 15 min", maxDailyDosePerKg_num: 60, frequency: "Every 6 hr", label: "IV — infant over 1 mo to under 2 yr (max 60 mg/kg/day)", minAgeMonths: 1, minAgeExclusive: true, maxAgeMonths: 24, maxAgeExclusive: true, notes: "15 mg/kg/dose q6h, maximum 60 mg/kg/day counting all routes (Harriet Lane 24e)." },
-      { min: 12.5, max: 15, unit: "mg/kg/dose", perKg: true, route: "IV over 15 min", maxDose: "750 mg/dose", maxSingleDose_num: 750, maxDailyDose_num: 3750, maxDailyDosePerKg_num: 75, frequency: "Every 4–6 hr", label: "IV — child 2 yr and over, under 50 kg (max 75 mg/kg/day, 750 mg/dose)", minAgeMonths: 24, maxWeightKg: 50, maxWeightExclusive: true, notes: "15 mg/kg q6h or 12.5 mg/kg q4h; maximum 75 mg/kg/day up to 3750 mg/day, single dose up to 750 mg under 50 kg (Harriet Lane 24e). Daily maximum counts all routes." },
-      { min: 12.5, max: 15, unit: "mg/kg/dose", perKg: true, route: "IV over 15 min", maxDose: "1000 mg/dose", maxSingleDose_num: 1000, maxDailyDose_num: 4000, maxDailyDosePerKg_num: 75, frequency: "Every 4–6 hr", label: "IV — child 2 yr and over, 50 kg and over (max 75 mg/kg/day, 1000 mg/dose)", minAgeMonths: 24, minWeightKg: 50, notes: "Maximum 75 mg/kg/day up to 4000 mg/day, single dose up to 1000 mg at 50 kg and over (Harriet Lane 24e). Daily maximum counts all routes." },
+      { min: 12.5, max: 15, unit: "mg/kg/dose", perKg: true, route: "IV over 15 min", maxDose: "750 mg/dose", maxSingleDose_num: 750, maxDailyDose_num: 3750, maxDailyDosePerKg_num: 75, frequency: "15 mg/kg Q6 hr OR 12.5 mg/kg Q4 hr — never 15 mg/kg Q4 hr", label: "IV — child 2 yr and over, under 50 kg (max 75 mg/kg/day, 750 mg/dose)", minAgeMonths: 24, maxWeightKg: 50, maxWeightExclusive: true, notes: "15 mg/kg q6h or 12.5 mg/kg q4h; maximum 75 mg/kg/day up to 3750 mg/day, single dose up to 750 mg under 50 kg (Harriet Lane 24e). Daily maximum counts all routes." },
+      { min: 12.5, max: 15, unit: "mg/kg/dose", perKg: true, route: "IV over 15 min", maxDose: "1000 mg/dose", maxSingleDose_num: 1000, maxDailyDose_num: 4000, maxDailyDosePerKg_num: 75, frequency: "15 mg/kg Q6 hr OR 12.5 mg/kg Q4 hr — never 15 mg/kg Q4 hr", label: "IV — child 2 yr and over, 50 kg and over (max 75 mg/kg/day, 1000 mg/dose)", minAgeMonths: 24, minWeightKg: 50, notes: "Maximum 75 mg/kg/day up to 4000 mg/day, single dose up to 1000 mg at 50 kg and over (Harriet Lane 24e). Daily maximum counts all routes. HL adolescent 13 yr and over at 50 kg and over is FIXED 1000 mg Q6 hr OR 650 mg Q4 hr, max 4000 mg/day — do not apply 12.5 mg/kg Q4 hr to a heavy adolescent." },
       { min: 10, max: 15, unit: "mg/kg", perKg: true, route: "PO", maxDose: "1000 mg", maxSingleDose_num: 1000, maxDailyDose_num: 4000, maxDailyDosePerKg_num: 75, frequency: "Every 4–6 hr, max 5 doses/24 hr", label: "Oral — term neonate/infant/child, all ages (HL PO/PR Q4-6 hr; preterm daily cap differs)", notes: "HL PO/PR Q4-6 hr, do not exceed 5 doses in 24 hours; max daily 75 mg/kg/day or 4 g/day (whichever less), counting all routes (Harriet Lane 24e p.840)." },
       { min: 10, max: 15, unit: "mg/kg", perKg: true, route: "PR (rectal)", maxDose: "1000 mg/dose", maxSingleDose_num: 1000, maxDailyDose_num: 4000, maxDailyDosePerKg_num: 75, frequency: "Every 4–6 hr, max 5 doses/24 hr", label: "Rectal — term neonate/infant/child, all ages (HL PO/PR Q4-6 hr; preterm daily cap differs)", notes: "HL PO/PR 10-15 mg/kg/dose Q4-6 hr, do not exceed 5 doses in 24 hours; daily maximum 75 mg/kg/day or 4 g/day, whichever is less, counting all routes (Harriet Lane 24e p.840)." },
     ],
@@ -768,7 +769,7 @@ export const DRUGS: Drug[] = [
     category: "antiparasitic",
     indications: ["Schistosomiasis", "Tapeworm infections"],
     doses: [
-      { min: 20, max: 25, unit: "mg/kg", perKg: true, route: "PO", frequency: "3 doses in one day, every 4–6 hr (total 40–75 mg/kg/day)", label: "1-day course — child/adolescent 4 yr and over, with food (WHO/Nelson; named source)", minAgeMonths: 48, notes: "Named-source regimen (WHO/Nelson; no Harriet Lane 24e monograph): 20-25 mg/kg/dose PO with food, 3 doses in one day every 4-6 hr (total 40-75 mg/kg/day). Confirm species/indication and total daily dose before prescribing; specialist/ID advice for neurocysticercosis or ocular disease." },
+      { min: 20, max: 25, unit: "mg/kg", perKg: true, route: "PO", frequency: "3 doses in one day, every 4–6 hr (3 doses total 60–75 mg/kg/day; figure by species — see notes)", label: "1-day course — child/adolescent 4 yr and over, with food (WHO/Nelson; named source)", minAgeMonths: 48, notes: "Named-source regimen (WHO/Nelson; no Harriet Lane 24e monograph): 20-25 mg/kg/dose PO with food, 3 doses in one day every 4-6 hr (3 x 20-25 = 60-75 mg/kg/day; the per-dose figure depends on species/indication, not a free choice). Confirm species/indication and total daily dose before prescribing; specialist/ID advice for neurocysticercosis or ocular disease." },
     ],
     warnings: ["Dizziness/somnolence may occur", "Steroid cover and specialist input essential in neurocysticercosis"],
     formulations: ["600 mg tablets"],
@@ -833,7 +834,7 @@ export const DRUGS: Drug[] = [
     category: "antidote",
     indications: ["Heparin reversal (post-CPB / bleeding)"],
     doses: [
-      { min: 1, max: 1.5, unit: "mg/kg", perKg: true, route: "IV slow (max 5 mg/min)", maxDose: "50 mg", calculable: false, doseBasis: "non-calculable", label: "Child/adolescent/adult — dose by heparin units, not weight (see notes)", notes: "Harriet Lane 24e: about 1 mg protamine neutralises 100 units of recently given heparin (1–1.5 mg per 100 units after deep SC heparin); give less as time since heparin increases. Max 50 mg/dose, max rate 5 mg/min. Weight-based figure is not calculated." },
+      {"unit": "mg/dose", "perKg": false, "route": "IV slow (max 5 mg/min)", "frequency": "Single IV dose by heparin units and elapsed time", "label": "Child/adolescent — heparin antidote, dose by heparin units not weight, not calculated (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Harriet Lane 24e p.1187-1188: 1 mg protamine neutralises about 115 units porcine intestinal heparin, or 100 units (1 mg) low-molecular-weight heparin; the fraction given falls with time since the heparin dose (under 0.5 hr 100%; 0.5-1 hr 50-75%; 1-2 hr 37.5-50%; 2 hr and over 25-37.5%). Maximum 50 mg/dose IV, maximum infusion rate 5 mg/min. Deep SC heparin and enoxaparin regimens differ in the monograph. There is no mg/kg dose — calculate from the heparin actually given, with senior/haematology input."},
     ],
     warnings: ["Severe hypotension with rapid IV — always give slowly", "The longer since heparin was given, the less protamine is needed"],
     formulations: ["10 mg/mL injection"],
@@ -896,7 +897,7 @@ export const DRUGS: Drug[] = [
     category: "endocrine",
     indications: ["Hyperthyroidism (Graves disease)"],
     doses: [
-      { value: 0.25, unit: "mg/kg/day", perKg: true, route: "PO", frequency: "Once daily or ÷ q8–12 hr — endocrine team", label: "Antithyroid (Neo-Mercazole) starting dose — child 12 mo and over, daily total, NOT a single dose (BNFc/ETA named source; no structured cap — endocrine titration only; neonatal hyperthyroidism differs)", notes: "Named-source starting dose (BNFc/ETA; no Harriet Lane monograph): 0.25 mg/kg/day starting dose only, deliberately uncapped in this calculator because titration is endocrine-led to thyroid function — do not extrapolate the starting figure as a maintenance/maximum dose. Agranulocytosis warning.", minAgeMonths: 12 },
+      {"min": 0.25, "max": 0.5, "unit": "mg/kg/day", "perKg": true, "route": "PO", "frequency": "Once daily — endocrine team", "doseBasis": "per-day", "label": "Antithyroid dose-titration starting dose — child 12 mo and over, daily total, NOT a single dose (ETA 2022 named source; no structured cap — endocrine titration only)", "notes": "2022 European Thyroid Association paediatric Graves guideline: initial carbimazole 0.25-0.75 mg/kg/day once daily; with a dose-titration approach a starting dose of 0.25-0.5 mg/kg/day (this row) normalises thyroid hormones in most patients in 4-6 weeks, then the dose is reduced 25-50% by thyroid function. Larger doses up to 0.75 mg/kg/day are for more severe, symptomatic cases, and block-and-replace starts at 0.75 mg/kg/day — endocrine decisions, not calculated as this row. Other protocols differ (for example NHS SPEG starts 0.75 mg/kg/day, initial dose not over 40 mg/day), so follow the treating endocrine team's protocol. No structured mg cap is set because the ETA range states none; agranulocytosis warning — stop and check neutrophils with fever/sore throat. Neonatal/infant hyperthyroidism differs.", "minAgeMonths": 12},
     ],
     warnings: ["Agranulocytosis: urgent CBC if sore throat/fever develops", "Prodrug of methimazole"],
     formulations: ["5 mg / 20 mg tablets"],
@@ -1044,7 +1045,7 @@ export const DRUGS: Drug[] = [
     category: "vitamin",
     indications: ["Vitamin A deficiency / xerophthalmia", "Measles adjunct (WHO)"],
     doses: [
-      { min: 50000, max: 200000, unit: "IU", perKg: false, route: "PO", frequency: "Age bands: <6 mo 50,000 · 6–12 mo 100,000 · >12 mo 200,000 IU — on days 1, 2 and 14 (WHO)", label: "WHO age-banded dose — see frequency (not a single fixed dose)" , calculable: false, doseBasis: "non-calculable", notes: "This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
+      { min: 50000, max: 200000, unit: "IU", perKg: false, route: "PO", frequency: "Age bands: <6 mo 50,000 · 6–12 mo 100,000 · >12 mo 200,000 IU — on days 1, 2 and 14 (WHO)", label: "WHO xerophthalmia / severe vitamin A deficiency — age-banded, see frequency (not routine supplementation, not a single fixed dose)" , calculable: false, doseBasis: "non-calculable", notes: "This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
     ],
     warnings: ["Toxicity with excess dose (bulging fontanelle, vomiting)", "Caution with high dose in adolescent pregnancy"],
     formulations: ["50,000 IU / 100,000 IU / 200,000 IU capsules"],
@@ -1057,7 +1058,7 @@ export const DRUGS: Drug[] = [
     indications: ["Giardiasis", "Intestinal amebiasis"],
     doses: [
       { value: 50, unit: "mg/kg", perKg: true, route: "PO", maxDose: "2 g", label: "Giardiasis — child 3 yr and over, single dose (Fasigyn), per dose not daily total (FDA labeling)", minAgeMonths: 36 },
-      { min: 50, max: 60, unit: "mg/kg/day", perKg: true, route: "PO", maxDose: "2 g/day", frequency: "Once daily × 3 days", label: "Amebiasis — child 3 yr and over, daily total, NOT a single dose (FDA labeling)", minAgeMonths: 36 },
+      { value: 50, unit: "mg/kg/day", perKg: true, route: "PO with food", maxDose: "2000 mg/day", maxDailyDose_num: 2000, frequency: "Once daily x 3 days (intestinal); liver abscess 3-5 days", label: "Amebiasis — child/adolescent 3 yr and over, daily total, NOT a single dose (FDA labeling)", minAgeMonths: 36, doseBasis: "per-day", notes: "FDA tinidazole: paediatric over 3 yr 50 mg/kg/day up to 2 g/day (intestinal 3 days; amebic liver abscess 3-5 days, monitor closely beyond 3 days)." },
     ],
     warnings: ["Metallic taste, nausea aam is", "Alcohol from disulfiram-like reaction (adolescents to samjhayein)"],
     formulations: ["500 mg tablets"],
@@ -1081,7 +1082,9 @@ export const DRUGS: Drug[] = [
     category: "antiparasitic",
     indications: ["Cryptosporidium diarrhea", "Giardia diarrhea"],
     doses: [
-      { min: 100, max: 500, unit: "mg", perKg: false, route: "PO", frequency: "Every 12 hr × 3 days — age bands: 1–3 years 100 mg · 4–11 years 200 mg · ≥12 years 500 mg", label: "Age-band dose (Alinia) — 1 yr and over, select band", minAgeMonths: 12, notes: "Select the age band for this child — the 100–500 mg range spans all bands and is not a dose range for one child." },
+      { value: 100, unit: "mg", perKg: false, route: "PO with food", frequency: "Every 12 hr x 3 days", label: "Alinia suspension — child 1-3 yr (FDA age band)", minAgeMonths: 12, maxAgeMonths: 48, maxAgeExclusive: true, notes: "FDA Alinia: 1-3 yr 100 mg (5 mL suspension) every 12 hr with food x 3 days. Tablets must not be given at 11 yr or under." },
+      { value: 200, unit: "mg", perKg: false, route: "PO with food", frequency: "Every 12 hr x 3 days", label: "Alinia suspension — child 4-11 yr (FDA age band)", minAgeMonths: 48, maxAgeMonths: 144, maxAgeExclusive: true, notes: "FDA Alinia: 4-11 yr 200 mg (10 mL suspension) every 12 hr with food x 3 days." },
+      { value: 500, unit: "mg", perKg: false, route: "PO with food", frequency: "Every 12 hr x 3 days", label: "Alinia — adolescent 12 yr and over (FDA age band)", minAgeMonths: 144, notes: "FDA Alinia: 12 yr and over 500 mg every 12 hr with food x 3 days." },
     ],
     warnings: ["Give with food", "Urine may turn green-yellow (harmless)"],
     formulations: ["100 mg/5 mL suspension", "500 mg tablets"],
@@ -1266,17 +1269,8 @@ export const DRUGS: Drug[] = [
     category: "antibiotic",
     indications: ["Complicated infections — only age ≥8 years, specialist, when no alternative exists"],
     doses: [
- {
-  "value": 1.2,
-  "unit": "mg/kg",
-  "perKg": true,
-  "route": "IV",
-  "maxDose": "50 mg",
-  "frequency": "Every 12 hr (age 8–11 yr; age ≥12 yr: 100 mg load then 50 mg every 12 hr fixed)",
-  "label": "Restricted (age: at least 8 yr)",
-  "minAgeMonths": 96,
-  "maxSingleDose_num": 50
- }
+ { value: 1.2, unit: "mg/kg", perKg: true, route: "IV", maxDose: "50 mg", maxSingleDose_num: 50, frequency: "Every 12 hr for 5-14 days", label: "Restricted — child 8 yr to under 12 yr (EU SmPC; ID specialist only)", minAgeMonths: 96, maxAgeMonths: 144, maxAgeExclusive: true, notes: "EU SmPC: 8 to under 12 yr 1.2 mg/kg every 12 hr, maximum 50 mg every 12 hr. No paediatric loading dose — the 100 mg load is adult dosing." },
+      { value: 50, unit: "mg", perKg: false, route: "IV", frequency: "Every 12 hr for 5-14 days", label: "Restricted fixed dose — adolescent 12 yr to under 18 yr (EU SmPC; ID specialist only)", minAgeMonths: 144, maxAgeMonths: 216, maxAgeExclusive: true, notes: "EU SmPC: 12 to under 18 yr 50 mg every 12 hr. No 100 mg loading dose in adolescents." }
 ],
     warnings: ["RESTRICTED: mortality signal — only when no alternative exists", "Teeth discoloration under 8 years"],
     formulations: ["50 mg vial"],
@@ -1351,7 +1345,7 @@ export const DRUGS: Drug[] = [
     category: "respiratory",
     indications: ["Viscous mucus — mucolytic adjunct"],
     doses: [
-      { min: 4, max: 8, unit: "mg", perKg: false, route: "PO", frequency: "3 times daily — age bands: 2–5 years 4 mg · 6–12 years 8 mg", label: "Age-banded mucolytic dose — see frequency" , calculable: false, doseBasis: "non-calculable", notes: "This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
+      {"unit": "mg/dose", "perKg": false, "route": "PO", "frequency": "Age-banded — see notes (named product)", "label": "Child 2 yr and over — named-product age bands, not calculated (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Bisolvon 4 mg/5 mL oral solution SmPC (HPRA, Nov 2023): children 2 to 5 yr 4 mg twice daily; over 5 to 12 yr 4 mg four times daily; over 12 yr 8 mg three times daily (maximum 12 mg four times daily). Product-specific — other bromhexine products/concentrations differ, so confirm the named product label. No dose under 2 yr in this SmPC."},
     ],
     warnings: ["Adjunct only — treat the underlying cause"],
     formulations: ["4 mg/5 mL syrup", "8 mg tablets"],
@@ -1375,7 +1369,7 @@ export const DRUGS: Drug[] = [
     category: "respiratory",
     indications: ["Dry cough (short-term, ≥2 years)"],
     doses: [
-      { min: 2.5, max: 20, unit: "mg", perKg: false, route: "PO", frequency: "Every 4–6 hours — age bands: 2–5 years 2.5–5 mg · 6–11 years 5–10 mg · ≥12 years 10–20 mg (max 120 mg/day)", label: "Age-banded antitussive dose — see frequency (not for under 2 yr)" , calculable: false, doseBasis: "non-calculable", notes: "This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
+      {"unit": "mg/dose", "perKg": false, "route": "PO", "frequency": "Named product label only — see notes", "label": "Child 4 yr and over — product- and salt-specific antitussive, not calculated (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "Dextromethorphan dosing depends on the salt and product, so no single row is calculated here. The FDA OTC extended-release polistirex label checked (30 mg per 5 mL) says do not use under 4 yr; 4 to under 6 yr 2.5 mL every 12 hr (max 5 mL/24 hr); 6 to under 12 yr 5 mL every 12 hr (max 10 mL/24 hr); 12 yr and over 10 mL every 12 hr (max 20 mL/24 hr). Immediate-release hydrobromide products have different intervals and caps — use the named product's Drug Facts label, never a generic under-4-yr dose."},
     ],
     warnings: ["Do not give for productive cough", "Avoid under 2 years; CNS effects with higher doses"],
     formulations: ["15 mg/5 mL syrup", "10 mg lozenges"],
@@ -1473,7 +1467,8 @@ export const DRUGS: Drug[] = [
     category: "antihistamine",
     indications: ["Allergic conditions", "Asthma prophylaxis (adjunct)"],
     doses: [
-      { value: 0.05, unit: "mg/kg", perKg: true, route: "PO", maxDose: "2 mg", frequency: "Twice daily", label: "Oral (Zaditen) — infant/child 6 mo and over (product label)", minAgeMonths: 6 },
+      { value: 0.05, unit: "mg/kg", perKg: true, route: "PO", maxDose: "1 mg/dose", maxSingleDose_num: 1, frequency: "Twice daily", label: "Oral (Zaditen) — infant/child 6-36 mo, per dose (product label)", minAgeMonths: 6, maxAgeMonths: 36, notes: "Zaditen label: 6 months to 3 years 0.05 mg/kg twice daily. Over 3 years the fixed 1 mg twice-daily row applies." },
+      { value: 1, unit: "mg", perKg: false, route: "PO", frequency: "Twice daily with food", label: "Oral (Zaditen) — child/adolescent over 3 yr, fixed dose (product label)", minAgeMonths: 36, minAgeExclusive: true, notes: "Zaditen label: children over 3 years and adolescents 1 mg twice daily with food (same regimen as adults)." },
     ],
     warnings: ["Sleepiness may occur initially"],
     formulations: ["1 mg/5 mL syrup", "1 mg tablets"],
@@ -1485,7 +1480,7 @@ export const DRUGS: Drug[] = [
     category: "antiparasitic",
     indications: ["Uncomplicated falciparum malaria"],
     doses: [
-      { min: 1, max: 4, unit: "tablets (20/120 mg)", perKg: false, route: "PO", frequency: "Twice daily × 3 days (0, 8, 24, 36, 48, 60 hr) — weight bands: 5–14 kg 1 tab · 15–24 kg 2 · 25–34 kg 3 · ≥35 kg 4", label: "Child/adolescent/adult weight-band tablets — see frequency (select band by weight; age band not encoded)" , calculable: false, doseBasis: "non-calculable", notes: "This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
+      { min: 1, max: 4, unit: "tablets (20/120 mg)", perKg: false, route: "PO", frequency: "Twice daily × 3 days (0, 8, 24, 36, 48, 60 hr) — weight bands: 5 to <15 kg 1 tab · 15 to <25 kg 2 · 25 to <35 kg 3 · ≥35 kg 4", label: "Child/adolescent/adult weight-band tablets — see frequency (select band by weight; age band not encoded)" , calculable: false, doseBasis: "non-calculable", notes: "This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
     ],
     warnings: ["Absorption is better with fatty food", "Repeat the dose if vomiting occurs within 1 hour"],
     formulations: ["20/120 mg tablets"],
@@ -1497,7 +1492,7 @@ export const DRUGS: Drug[] = [
     category: "gastrointestinal",
     indications: ["GERD (≥1 years)", "Erosive esophagitis"],
     doses: [
-      { min: 5, max: 20, unit: "mg", perKg: false, route: "PO", frequency: "Once daily — weight bands: <15 kg 5 mg · 15–29 kg 10 mg · ≥30 kg 20 mg", label: "Child/adolescent 1 yr and over weight-band PPI dose — see frequency (age band in indications)" , calculable: false, doseBasis: "non-calculable", notes: "This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
+      {"unit": "mg/dose", "perKg": false, "route": "PO", "frequency": "Once daily — age/weight bands in notes", "label": "Child/adolescent 1 yr and over — FDA age/weight bands, not calculated (see notes)", "calculable": false, "doseBasis": "non-calculable", "notes": "FDA AcipHex labelling: GERD 1-11 yr (Sprinkle, up to 12 weeks) under 15 kg 5 mg once daily, may increase to 10 mg once daily if inadequate response; 15 kg and over 10 mg once daily. Adolescents 12 yr and over, symptomatic GERD: 20 mg delayed-release tablet once daily for up to 8 weeks — an age band, not a 30 kg weight band. Formulation matters; tablets are not for under-12s."},
     ],
     warnings: ["Long-term therapy: check magnesium and vitamin B12"],
     formulations: ["10 mg / 20 mg tablets"],
@@ -1509,7 +1504,7 @@ export const DRUGS: Drug[] = [
     category: "cardiovascular",
     indications: ["Familial hypercholesterolemia (≥10 years)"],
     doses: [
-      { min: 10, max: 80, unit: "mg/day", perKg: false, route: "PO", frequency: "Once daily — start 10 mg", label: "Statin — age 10 yr and over, start low" , minAgeMonths: 120 },
+      { min: 10, max: 20, unit: "mg/day", perKg: false, route: "PO", frequency: "Once daily — start 10 mg", label: "Statin HeFH — child/adolescent 10-17 yr, start 10 mg (FDA; homozygous FH is specialist-only and is not this row)", minAgeMonths: 120, maxAgeMonths: 216, maxAgeExclusive: true, maxDailyDose_num: 20, maxDose: "20 mg/day", doseBasis: "per-day", notes: "FDA Lipitor heterozygous FH 10-17 yr: start 10 mg once daily, usual range 10-20 mg/day. The 10-80 mg range is adult/homozygous FH — homozygous FH dosing is lipid-specialist directed, not calculated here." },
     ],
     warnings: ["Check CK for abdominal/muscle pain", "LFT baseline"],
     formulations: ["10 mg / 20 mg / 40 mg tablets"],
@@ -1521,7 +1516,8 @@ export const DRUGS: Drug[] = [
     category: "cardiovascular",
     indications: ["Familial hypercholesterolemia (≥8 years)"],
     doses: [
-      { min: 5, max: 20, unit: "mg/day", perKg: false, route: "PO", frequency: "Once daily — 8–9 years max 10 mg · ≥10 years max 20 mg", label: "Statin — age 8 yr and over (max by age, see frequency)" , minAgeMonths: 96 },
+      { min: 5, max: 10, unit: "mg/day", perKg: false, route: "PO", frequency: "Once daily", label: "Statin HeFH — child 8 yr to under 10 yr (FDA)", minAgeMonths: 96, maxAgeMonths: 120, maxAgeExclusive: true, maxDailyDose_num: 10, maxDose: "10 mg/day", doseBasis: "per-day", notes: "FDA HeFH 8 to under 10 yr: 5-10 mg once daily. Homozygous FH is specialist-directed and is not this row." },
+      { min: 5, max: 20, unit: "mg/day", perKg: false, route: "PO", frequency: "Once daily", label: "Statin HeFH — child/adolescent 10 yr and over (FDA)", minAgeMonths: 120, maxDailyDose_num: 20, maxDose: "20 mg/day", doseBasis: "per-day", notes: "FDA HeFH 10 yr and older (paediatric): 5-20 mg once daily." },
     ],
     warnings: ["Muscle pain on CK", "Start at low dose in Asian children"],
     formulations: ["5 mg / 10 mg / 20 mg tablets"],
@@ -1559,7 +1555,7 @@ export const DRUGS: Drug[] = [
     indications: ["Allergic reactions", "Urticaria", "Allergic rhinitis", "Motion sickness"],
     doses: [
       { min: 0.5, max: 1, unit: "mg/kg", perKg: true, route: "PO", frequency: "Every 8 hr (max 3 mg/kg/day)", maxDailyDosePerKg_num: 3, notes: "Product leaflet (Avil): 0.5-1 mg/kg/dose, max 3 mg/kg/day (structured cap). Infant/child 1 mo and over.", label: "Oral (Avil syrup/tablet) — infant/child 1 mo and over (product leaflet)", minAgeMonths: 1 },
-      { min: 0.5, max: 1, unit: "mg/kg", perKg: true, route: "IM / IV", frequency: "Every 8–12 hr (max 3 mg/kg/day)", maxDailyDosePerKg_num: 3, notes: "Product leaflet (Avil injection): 0.5-1 mg/kg/dose IM/IV, max 3 mg/kg/day (structured cap). Infant/child 1 mo and over.", label: "Injection (Avil) — infant/child 1 mo and over (product leaflet)", minAgeMonths: 1 },
+      { min: 0.5, max: 1, unit: "mg/kg", perKg: true, route: "IM only (under 12 yr)", frequency: "Once to twice daily, repeat at 12 hr intervals (max 3 mg/kg/day)", maxDailyDosePerKg_num: 3, notes: "Sanofi Avil label: infants and children up to 12 years must be given the injection INTRAMUSCULARLY only; slow IV is for 12 yr and over. Label gives age/weight mL bands from 6 months (22.75 mg/mL) and a 3 mg/kg/day ceiling — check the label band for this child; this per-kg row is bounded by that ceiling and is not an IV dose under 12 yr.", label: "Injection (Avil) IM only — infant/child 6 mo to under 12 yr (Sanofi label; IV not for this age)", minAgeMonths: 6, maxAgeMonths: 144, maxAgeExclusive: true },
     ],
     warnings: ["Sedation may occur — paradoxical excitation in some children", "Anticholinergic effects: dry mouth, urinary retention", "Avoid in neonates and premature infants"],
     formulations: ["15 mg/5 mL syrup", "22.7 mg/mL injection (45.5 mg/2 mL)", "25 mg tablets"],
@@ -1641,8 +1637,8 @@ export const DRUGS: Drug[] = [
     category: "hematologic",
     indications: ["Antiplatelet after cardiac shunts / stents", "Arterial thrombosis prophylaxis (cardiology advice)"],
     doses: [
-      { value: 0.2, unit: "mg/kg/day", perKg: true, route: "PO", maxDose: "75 mg/day", maxDailyDose_num: 75, frequency: "Once daily", label: "Oral (Plavix) — neonate/infant under 12 mo, first year of life, daily total, NOT a single dose (CLARINET 0.2 mg/kg/day)", maxAgeMonths: 12, maxAgeExclusive: true, notes: "CLARINET first-year figure 0.2 mg/kg/day once daily. The ~1 mg/kg/day figure applies only after the first year - see the 12 mo and over row; never use 1 mg/kg/day in an infant." },
-      { value: 1, unit: "mg/kg/day", perKg: true, route: "PO", maxDose: "75 mg/day", maxDailyDose_num: 75, frequency: "Once daily", label: "Oral (Plavix) — child/adolescent 12 mo and over, daily total, NOT a single dose (CLARINET ~1 mg/kg/day after first year)", minAgeMonths: 12, notes: "About 1 mg/kg/day once daily after the first year of life (CLARINET), max 75 mg/day adult dose. Infants under 12 mo use the 0.2 mg/kg/day row." },
+      { value: 0.2, unit: "mg/kg/day", perKg: true, route: "PO", maxDose: "75 mg/day", maxDailyDose_num: 75, frequency: "Once daily", label: "Oral (Plavix) — neonate/infant/child under 24 mo, daily total, NOT a single dose (PICOLO 0.2 mg/kg/day)", maxAgeMonths: 24, maxAgeExclusive: true, notes: "PICOLO (0-24 mo): 0.2 mg/kg/day once daily gave platelet inhibition similar to adult 75 mg/day. Do not use 1 mg/kg/day under 24 mo." },
+      { value: 1, unit: "mg/kg/day", perKg: true, route: "PO", maxDose: "75 mg/day", maxDailyDose_num: 75, frequency: "Once daily", label: "Oral (Plavix) — child/adolescent 24 mo and over, daily total, NOT a single dose (cardiology-directed)", minAgeMonths: 24, notes: "About 1 mg/kg/day once daily from 24 mo, max 75 mg/day. Under 24 mo use the PICOLO 0.2 mg/kg/day row; older-child evidence is observational — cardiology direction." },
     ],
     warnings: ["Bleeding risk — consult cardiology before surgery", "Interaction with omeprazole may occur"],
     formulations: ["75 mg tablets"],
@@ -1965,19 +1961,8 @@ export const DRUGS: Drug[] = [
                     "maxAgeExclusive": true,
                     "frequency": "Single IV bolus; repeat when TOF count 1-2 returns (usually every 20-30 min)"
                 },
-                {
-                    "min": 0.075,
-                    "max": 0.2,
-                    "unit": "mg/kg",
-                    "perKg": true,
-                    "route": "IV",
-                    "label": "Maintenance bolus — child 3 mo and over (HL child 0.075-0.125, adolescent 0.1-0.2 mg/kg)",
-                    "minAgeMonths": 3,
-                    "notes": "Give when TOF count 1–2 returns; usually every 20–30 min",
-                    "maxAgeMonths": 216,
-                    "maxAgeExclusive": true,
-                    "frequency": "Single IV bolus; repeat when TOF count 1-2 returns (usually every 20-30 min)"
-                },
+                { min: 0.075, max: 0.125, unit: "mg/kg", perKg: true, route: "IV", label: "Maintenance bolus — child 3 mo to 14 yr (HL)", minAgeMonths: 3, maxAgeMonths: 180, maxAgeExclusive: true, notes: "HL child 3 mo-14 yr maintenance 0.075-0.125 mg/kg/dose Q20-30 min PRN when blockade returns to 25% of control (Harriet Lane 24e p.1211).", frequency: "Every 20-30 min PRN by TOF" },
+      { min: 0.1, max: 0.2, unit: "mg/kg", perKg: true, route: "IV", label: "Maintenance bolus — adolescent 15 yr and over (HL adolescent/adult)", minAgeMonths: 180, notes: "HL adolescent/adult maintenance 0.1-0.2 mg/kg/dose Q20-30 min PRN (p.1211).", frequency: "Every 20-30 min PRN by TOF" },
                 {
                     "min": 7,
                     "max": 12,
@@ -2070,7 +2055,8 @@ export const DRUGS: Drug[] = [
     doses: [
       { min: 0.08, max: 0.1, unit: "mg/kg", perKg: true, route: "IV", label: "Intubation bolus — neonate/infant/child/adolescent, all ages (HL: neonate 0.1 mg/kg; infant/child 0.08-0.1 mg/kg, age bands in notes)", frequency: "Single IV bolus (intubation)", notes: "HL initial dose: neonate 0.1 mg/kg/dose IV; infants over 7 wk to 1 yr and over 1 yr 0.08-0.1 mg/kg/dose IV (reduce to 0.04-0.06 if combined with succinylcholine). Onset 2–3 min; duration 25–40 min. No cardiovascular effects." },
       { min: 0.05, max: 0.1, unit: "mg/kg", perKg: true, route: "IV", frequency: "Every 1 hr as needed by TOF", label: "Maintenance bolus — infant over 7 wk and child (HL; neonatal maintenance differs)", minAgeMonths: 1.75, minAgeExclusive: true },
-      { min: 1, max: 2.5, unit: "mcg/kg/min", perKg: true, route: "IV infusion", label: "Continuous infusion — infant over 7 wk / child / adolescent (HL age bands in notes; no HL neonatal infusion)", minAgeMonths: 1.75, minAgeExclusive: true, notes: "Harriet Lane infusion by age: infants over 7 weeks to 1 yr 0.06–0.09 mg/kg/hr = 1–1.5 mcg/kg/min; over 1 yr 0.09–0.15 mg/kg/hr = 1.5–2.5 mcg/kg/min. Displayed range spans both bands — use the band for this child. Titrate by TOF." },
+      { min: 1, max: 1.5, unit: "mcg/kg/min", perKg: true, route: "IV infusion", label: "Continuous infusion — infant over 7 wk to under 1 yr (HL 0.06-0.09 mg/kg/hr)", minAgeMonths: 1.75, minAgeExclusive: true, maxAgeMonths: 12, maxAgeExclusive: true, frequency: "Continuous IV infusion — titrate by TOF", notes: "HL infants over 7 wk to 1 yr: 0.06-0.09 mg/kg/hr = 1-1.5 mcg/kg/min (Harriet Lane 24e p.1271). No HL neonatal infusion." },
+      { min: 1.5, max: 2.5, unit: "mcg/kg/min", perKg: true, route: "IV infusion", label: "Continuous infusion — child/adolescent 1 yr and over (HL 0.09-0.15 mg/kg/hr)", minAgeMonths: 12, frequency: "Continuous IV infusion — titrate by TOF", notes: "HL over 1 yr: 0.09-0.15 mg/kg/hr = 1.5-2.5 mcg/kg/min (p.1271). Titrate by TOF." },
     ],
     warnings: [
       "Active 3-desacetyl metabolite accumulates in renal failure — prolonged block",
@@ -2285,8 +2271,8 @@ export const DRUGS: Drug[] = [
         perKg: true,
         route: "IV continuous infusion — central line preferred",
         frequency: "Continuous — titrate to response",
-        label: "Infusion — refractory shock / HRS, specialist protocol, all ages (labelled extrapolated dosing)",
-        notes: "Start at 2 mcg/kg/hr. Titrate by 2–4 mcg/kg/hr every 30–60 min to MAP target. Usual effective range: 4–12 mcg/kg/hr. Max: 20 mcg/kg/hr. Wean by 25–50% once haemodynamically stable. Dilute to 10–20 mcg/mL in NS.",
+        label: "Infusion — refractory shock ONLY, specialist protocol, all ages (labelled extrapolated dosing; NOT an HRS dose)",
+        notes: "Start at 2 mcg/kg/hr. Titrate by 2–4 mcg/kg/hr every 30–60 min to MAP target. Usual effective range: 4–12 mcg/kg/hr. Max: 20 mcg/kg/hr. Wean by 25–50% once haemodynamically stable. Dilute to 10–20 mcg/mL in NS. WARNING: published paediatric hepatorenal dosing is far lower than shock infusion rates — never use this shock rate for HRS; HRS dosing is hepatology/nephrology directed and is not encoded here.",
       },
     ],
     warnings: [
@@ -2379,8 +2365,8 @@ export const DRUGS: Drug[] = [
     doses: [
       { value: 10, unit: "mg/kg/dose", perKg: true, route: "IV over 60–90 min", frequency: "Interval by PMA/PNA table — see notes", label: "Neonate, 1 mo and under — bacteraemia (interval table, not calculated)", maxAgeMonths: 1, calculable: false, doseBasis: "non-calculable", notes: "Harriet Lane neonatal vancomycin: bacteraemia 10 mg/kg/dose, meningitis/pneumonia 15 mg/kg/dose, interval by postmenstrual age (PMA) and postnatal age (PNA): PMA 29 wk or under — 0-14 days q18h, over 14 days q12h; PMA 30-36 wk — 0-14 days q12h, over 14 days q8h; PMA 37-44 wk — 0-7 days q12h, over 7 days q8h; PMA 45 wk or over — q6h. The q6h child interval must never be applied to a neonate. AUC/TDM-guided." },
       { value: 15, unit: "mg/kg/dose", perKg: true, route: "IV over 60–90 min", frequency: "Interval by PMA/PNA table — see notes", label: "Neonate, 1 mo and under — meningitis/pneumonia (interval table, not calculated)", maxAgeMonths: 1, calculable: false, doseBasis: "non-calculable", notes: "15 mg/kg/dose with the PMA/PNA interval table in the bacteraemia row above (q6h only at PMA 45 wk or over). AUC/TDM-guided." },
-      { value: 15, unit: "mg/kg/dose", perKg: true, route: "IV over 60–90 min", maxDose: "2500 mg/dose", maxSingleDose_num: 2500, frequency: "Every 6 hr", label: "Standard dosing — infant over 1 mo and child", minAgeMonths: 1, minAgeExclusive: true, notes: "15 mg/kg/dose every 6 hours from 1 month (adolescents q6-8h), AUC-guided (AUC/MIC 400–600). Maximum 2.5 g per dose. Neonates use the PMA/PNA table rows above." },
-      { value: 20, unit: "mg/kg/dose", perKg: true, route: "IV over 60–90 min", maxDose: "2500 mg/dose", maxSingleDose_num: 2500, frequency: "Every 6 hr", label: "Meningitis / pneumonia (escalation) — infant over 1 mo and child", minAgeMonths: 1, minAgeExclusive: true, notes: "20 mg/kg/dose every 6 hours for meningitis/pneumonia from 1 month, AUC-guided. This is the escalation, not the standard dose." },
+      { value: 15, unit: "mg/kg/dose", perKg: true, route: "IV over 60–90 min", maxDose: "2500 mg/dose", maxSingleDose_num: 2500, frequency: "Q6 hr (1 mo-12 yr); adolescent over 12 yr Q6-8 hr, older adolescent Q8 hr", label: "Standard dosing — infant over 1 mo and child", minAgeMonths: 1, minAgeExclusive: true, notes: "15 mg/kg/dose every 6 hours from 1 month (adolescents q6-8h), AUC-guided (AUC/MIC 400–600). Maximum 2.5 g per dose. Neonates use the PMA/PNA table rows above." },
+      { value: 20, unit: "mg/kg/dose", perKg: true, route: "IV over 60–90 min", maxDose: "2500 mg/dose", maxSingleDose_num: 2500, frequency: "Q6 hr (1 mo-12 yr); adolescent over 12 yr Q6-8 hr, older adolescent Q8 hr", label: "Meningitis / pneumonia (escalation) — infant over 1 mo and child", minAgeMonths: 1, minAgeExclusive: true, notes: "20 mg/kg/dose every 6 hours for meningitis/pneumonia from 1 month, AUC-guided. This is the escalation, not the standard dose." },
     ],
     warnings: ["Red man syndrome with rapid infusion (histamine release) — slow to > 60 min", "Nephrotoxicity — especially with aminoglycosides", "AUC-guided monitoring preferred over trough-only; target AUC 400–600"],
     formulations: ["500 mg", "1 g vials (reconstitute to 5–10 mg/mL)"],
@@ -2525,16 +2511,8 @@ export const DRUGS: Drug[] = [
     category: "antiviral",
     indications: ["HSV encephalitis", "Neonatal HSV (systemic)", "Severe varicella zoster", "Immunocompromised VZV/HSV"],
     doses: [
-{
- "value": 20,
- "unit": "mg/kg/dose",
- "perKg": true,
- "route": "IV over 1 hr",
- "frequency": "Every 8 hours",
- "label": "Neonatal HSV — neonate/infant under 3 mo",
- "maxAgeMonths": 3, "maxAgeExclusive": true,
- "notes": "Neonatal HSV 20 mg/kg/dose every 8 hours under specialist care, with hydration and renal adjustment."
-},
+{ value: 20, unit: "mg/kg/dose", perKg: true, route: "IV over 1 hr", frequency: "Every 12 hours", label: "Neonatal HSV — neonate/infant under 3 mo (under 34 wk postmenstrual age; HL)", maxAgeMonths: 3, maxAgeExclusive: true, doseBasis: "per-dose", notes: "HL neonatal HSV under 34 wk postmenstrual age: 40 mg/kg/day divided Q12 hr = 20 mg/kg/dose Q12 hr. Specialist care, hydration, renal adjustment (Harriet Lane 24e p.844)." },
+      { value: 20, unit: "mg/kg/dose", perKg: true, route: "IV over 1 hr", frequency: "Every 8 hours", label: "Neonatal HSV — neonate/infant under 3 mo (34 wk postmenstrual age and over; HL)", maxAgeMonths: 3, maxAgeExclusive: true, doseBasis: "per-dose", notes: "HL neonatal HSV at 34 wk postmenstrual age and over: 60 mg/kg/day divided Q8 hr = 20 mg/kg/dose Q8 hr. Specialist care, hydration, renal adjustment (Harriet Lane 24e p.844)." },
 {
  "min": 10,
  "max": 15,
@@ -2648,7 +2626,7 @@ export const DRUGS: Drug[] = [
     indications: ["Status epilepticus (2nd line after BZD)", "Seizure maintenance therapy"],
     doses: [
       { min: 40, max: 60, unit: "mg/kg", perKg: true, route: "IV over 5–15 min", frequency: "Single IV loading dose (status epilepticus)", maxDose: "4500 mg", maxSingleDose_num: 4500, label: "Loading — infant/child/adolescent 1 mo and over, status epilepticus 2nd line (HL/PALS)", minAgeMonths: 1, notes: "Harriet Lane 24e: 40–60 mg/kg IV is now evidence-based loading dose" },
-      { min: 20, max: 60, unit: "mg/kg/day", perKg: true, route: "IV / PO", maxDose: "3000 mg/day", maxDailyDose_num: 3000, frequency: "Divided every 12 hr", label: "Maintenance — infant/child 1 mo and over, daily total (HL age bands in notes)", minAgeMonths: 1, notes: "Daily total 20–60 mg/kg/day divided every 12 hours, titrated to seizure control and tolerance." },
+      { min: 20, max: 60, unit: "mg/kg/day", perKg: true, route: "IV / PO", maxDose: "3000 mg/day", maxDailyDose_num: 3000, frequency: "Divided every 12 hr", label: "Maintenance — infant/child 1 mo and over, daily total (HL age bands in notes)", minAgeMonths: 1, notes: "HL partial-seizure bands (p.1073): 1-5 mo start 7 mg/kg/dose BID to recommended 21 mg/kg/dose BID (42 mg/kg/day); 6 mo-3 yr start 10 to 25 mg/kg/dose BID (50 mg/kg/day); 4-15 yr start 10 up to 30 mg/kg/dose BID or max 3000 mg/day; 16 yr and over fixed 500 mg BID up to 1500 mg BID. The 20-60 range shown spans these bands — the top of the range is NOT for infants; use the band for this child and neurology direction." },
     ],
     warnings: ["Behavioral side effects: agitation, aggression (especially in children)", "Few drug interactions — advantage over phenytoin"],
     formulations: ["100 mg/mL IV solution", "500 mg tablets", "100 mg/mL oral solution"],
@@ -2776,7 +2754,7 @@ export const DRUGS: Drug[] = [
     category: "antiepileptic",
     indications: ["Status epilepticus (2nd line)", "Seizure prophylaxis post-neurotrauma"],
     doses: [
-      { value: 20, unit: "mg PE/kg", perKg: true, route: "IV/IM (max IV rate 2 mg PE/kg/min, up to 150 mg PE/min)", maxDose: "1500 mg PE/dose", maxSingleDose_num: 1500, frequency: "Single loading dose (IV infusion at max 2 mg PE/kg/min, up to 150 mg PE/min; BP/ECG monitoring)", label: "Loading dose — all ages from birth, status epilepticus 2nd line (HL/PALS)", notes: "HL fosphenytoin (p.1014): neonate/child/adolescent see Phenytoin, 1 mg phenytoin = 1 mg PE; phenytoin loading all ages 20 mg/kg IV, max 1500 mg. Max IV infusion rate 2 mg PE/kg/min up to 150 mg PE/min; BP and ECG monitoring during IV loading. IM via 1-2 sites, not recommended in status epilepticus. Dosed in phenytoin equivalents (PE)." },
+      { value: 20, unit: "mg PE/kg", perKg: true, route: "IV/IM (max IV rate 2 mg PE/kg/min, up to 150 mg PE/min)", maxDose: "1500 mg PE/dose", maxSingleDose_num: 1500, frequency: "Single loading dose (IV infusion at max 2 mg PE/kg/min, up to 150 mg PE/min; BP/ECG monitoring)", label: "Loading dose — all ages from birth, status epilepticus 2nd line (HL/PALS)", notes: "HL fosphenytoin (p.1014): neonate/child/adolescent see Phenytoin, 1 mg phenytoin = 1 mg PE; phenytoin loading all ages 20 mg/kg IV, max 1500 mg. IV rate ceiling: 2 mg PE/kg/min (absolute ceiling 150 mg PE/min); BP and ECG monitoring during IV loading. IM via 1-2 sites, not recommended in status epilepticus. Dosed in phenytoin equivalents (PE)." },
       { min: 4, max: 8, unit: "mg PE/kg/day", perKg: true, route: "IV / IM", frequency: "Divided every 8-12 hr (daily total)", doseBasis: "per-day", label: "DAILY TOTAL — neonate under 1 mo, maintenance usual range divided Q8-12 hr (HL phenytoin band; NOT a single dose)", maxAgeMonths: 1, maxAgeExclusive: true, notes: "HL fosphenytoin: see Phenytoin (1 mg = 1 mg PE). HL phenytoin neonate maintenance: start 5 mg/kg/day PO/IV divided Q12 hr, usual 4-8 mg/kg/day divided Q8-12 hr, initiate 12 hr after loading dose (p.1165). Levels required." },
       { value: 5, unit: "mg PE/kg/day", perKg: true, route: "IV / IM", frequency: "Divided BID-TID (daily total)", doseBasis: "per-day", label: "DAILY TOTAL — infant 1 mo to under 6 mo, maintenance STARTING dose divided BID-TID (HL phenytoin start; usual bands from 6 mo below)", minAgeMonths: 1, maxAgeMonths: 6, maxAgeExclusive: true, notes: "HL phenytoin infant/child maintenance start 5 mg/kg/day PO/IV divided BID-TID; HL usual age bands start at 6 mo (6 mo-3 yr 8-10 mg/kg/day) — no HL usual band is stated under 6 mo, so this row is the starting dose only, titrated to levels (p.1165)." },
       { min: 8, max: 10, unit: "mg PE/kg/day", perKg: true, route: "IV / IM", frequency: "Divided BID-TID (daily total)", doseBasis: "per-day", label: "DAILY TOTAL — age 6 mo to under 4 yr, maintenance usual range divided BID-TID (HL phenytoin 6 mo-3 yr band; NOT a single dose)", minAgeMonths: 6, maxAgeMonths: 48, maxAgeExclusive: true, notes: "HL phenytoin usual maintenance 6 mo-3 yr: 8-10 mg/kg/day divided BID-TID (start 5 mg/kg/day); fosphenytoin 1 mg PE = 1 mg phenytoin (p.1014, p.1165). Levels required; HL states no child maximum." },
@@ -2816,7 +2794,8 @@ export const DRUGS: Drug[] = [
     indications: ["Refractory status epilepticus", "Seizure maintenance when oral route unavailable"],
     doses: [
       { value: 20, unit: "mg/kg", perKg: true, route: "IV over 5–10 min", maxDose: "3000 mg/dose", maxSingleDose_num: 3000, label: "Loading dose — child 2 yr and over, status epilepticus (hepatic risk under 2 yr)", minAgeMonths: 24, notes: "Load 20 mg/kg IV (maximum 3000 mg). Higher total loading is specialist-only and is not the initial dose.", adultMaxDose_num: 3000 },
-      { min: 10, max: 15, unit: "mg/kg", perKg: true, route: "IV", frequency: "Every 8 hr", label: "Maintenance — child 2 yr and over (hepatic risk under 2 yr)", minAgeMonths: 24, notes: "Maintenance 10–15 mg/kg/dose IV every 8 hours. A continuous valproate infusion is not standard maintenance." },
+      { min: 10, max: 15, unit: "mg/kg/day", perKg: true, route: "IV", frequency: "Daily total divided every 6 hr", label: "Initial daily total IV — child/adolescent 2 yr and over, NOT a single dose (HL: same daily dose as PO, divided Q6 hr)", minAgeMonths: 24, maxAgeMonths: 216, maxAgeExclusive: true, doseBasis: "per-day", notes: "HL seizures initial 10-15 mg/kg/DAY; IV route uses the same PO daily dose divided Q6 hr, only when PO is not possible (Harriet Lane 24e p.1263). The 10-15 mg/kg/dose Q8 hr figure in HL is the RECTAL maintenance, not IV." },
+      { min: 30, max: 60, unit: "mg/kg/day", perKg: true, route: "IV", frequency: "Daily total divided every 6 hr", label: "Maintenance daily total IV — child/adolescent 2 yr and over, NOT a single dose (HL; neurology-directed titration)", minAgeMonths: 24, maxAgeMonths: 216, maxAgeExclusive: true, doseBasis: "per-day", notes: "HL maintenance 30-60 mg/kg/day after weekly increments (max 60 mg/kg/day; higher only with interacting anticonvulsants under neurology); IV: give that daily amount in Q6 hr portions; return to the oral route once it is usable (p.1263). Levels, LFTs, platelets, ammonia." },
     ],
     contraindications: ["Mitochondrial disorders (POLG mutation)", "Hepatic failure", "Urea cycle disorders", "Pregnancy (teratogen)"],
     warnings: ["INCOMPATIBLE with Meropenem — meropenem dramatically reduces valproate levels (AVOID co-administration)", "Hepatotoxicity risk — monitor LFTs", "Hyperammonemia — check ammonia if encephalopathic"],
@@ -2980,7 +2959,8 @@ export const DRUGS: Drug[] = [
       { min: 0.15, max: 0.3, unit: "mg/kg", perKg: true, route: "Nebulized", maxDose: "10 mg", frequency: "Every 20 min × 3, then reassess", label: "Acute asthma — infant/child 1 mo and over, nebulised (WHO PF 2024)", minAgeMonths: 1, notes: "Mild: 2.5 mg (< 20 kg) or 5 mg (> 20 kg); Severe: 0.3 mg/kg q20min continuous" },
       { min: 0.3, max: 0.5, unit: "mg/kg/hr", perKg: true, route: "Nebulized (continuous)", maxDose: "15 mg/hr", maxSingleDose_num: 15, frequency: "Continuous nebulization", label: "Severe/critical asthma — infant/child 1 mo and over, continuous nebulization (WHO PF 2024)", minAgeMonths: 1 },
       { min: 4, max: 10, unit: "puffs", perKg: false, route: "MDI + spacer", frequency: "Single administration via spacer, then reassess", label: "Inhaler (MDI + spacer) — from 1 mo, technique-dependent (WHO PF 2024; not a neonatal dose)", notes: "WHO PF 2024: 4 puffs mild, 8-10 puffs moderate/severe via MDI + spacer, as effective as nebulizer. Neonates: use nebulized row / neonatal protocol, not MDI puffs." , minAgeMonths: 1, maxAgeMonths: 216 },
-      { value: 15, unit: "mcg/kg", perKg: true, route: "IV over 10 min", maxDose: "500 mcg", maxSingleDose_num: 500, frequency: "Single slow IV bolus over 10 min", label: "IV bolus — infant/child 1 mo and over, severe asthma, ICU only (BTS/BNFc)", minAgeMonths: 1, notes: "Single slow IV bolus under ECG/BP monitoring (BTS/BNF for Children); follow with infusion if needed." },
+      { value: 5, unit: "mcg/kg", perKg: true, route: "IV over 5-10 min", frequency: "Single slow IV dose", label: "IV bolus severe asthma — child 12 mo to under 2 yr, ICU only (BNFc)", minAgeMonths: 12, maxAgeMonths: 24, maxAgeExclusive: true, notes: "BNF for Children: 12-23 months 5 micrograms/kg for 1 dose over 5-10 minutes. ECG/BP monitoring; no BNFc IV bolus band under 12 months." },
+      { value: 15, unit: "mcg/kg", perKg: true, route: "IV over 5-10 min", maxDose: "250 mcg", maxSingleDose_num: 250, frequency: "Single slow IV dose", label: "IV bolus severe asthma — child/adolescent 2-17 yr, ICU only (BNFc)", minAgeMonths: 24, maxAgeMonths: 216, maxAgeExclusive: true, notes: "BNF for Children: 2-17 years 15 micrograms/kg for 1 dose, maximum 250 micrograms, over 5-10 minutes. ECG/BP and potassium monitoring." },
       { min: 1, max: 2, unit: "mcg/kg/min", perKg: true, route: "IV infusion (ICU only)", frequency: "Continuous IV infusion (titrate to response)", label: "IV infusion — infant/child 1 mo and over, life-threatening asthma (BTS/BNFc)", minAgeMonths: 1, notes: "Start 1 mcg/kg/min and titrate to response under ECG/BP and potassium monitoring (BTS/BNF for Children)." },
     ],
     warnings: ["WHO 2024: MDI + spacer equally effective as nebulizer for mild–moderate asthma", "Hypokalemia, tachycardia, tremor", "Lactic acidosis with high-dose IV salbutamol"],
@@ -3061,7 +3041,7 @@ export const DRUGS: Drug[] = [
     indications: ["Neonatal RDS (prophylaxis/rescue)", "NICU ventilated preterm"],
     doses: [
       { value: 100, unit: "mg/kg (Beractant)", perKg: true, route: "Intratracheal (instilled)", frequency: "May repeat every 6 hr up to 4 doses", label: "Beractant (Survanta) — neonate, 4 mL/kg", maxAgeMonths: 1, maxAgeExclusive: true, notes: "Divide dose into 4 aliquots; position neonate in different positions" },
-      { value: 100, unit: "mg/kg (Poractant)", perKg: true, route: "Intratracheal (bolus)", frequency: "May repeat 100 mg/kg at 6 & 12 hr", label: "Poractant (Curosurf) initial — neonate, 1.25 mL/kg (100 mg/kg; severe RDS initial up to 200 mg/kg in notes)", maxAgeMonths: 1, maxAgeExclusive: true, notes: "Faster instillation; 200 mg/kg initial dose in severe RDS" },
+      { value: 200, unit: "mg/kg (Poractant)", perKg: true, route: "Intratracheal (bolus)", frequency: "Single initial dose; may repeat 100 mg/kg (1.25 mL/kg) every 12 hr x 2 as needed", label: "Poractant (Curosurf) rescue initial — neonate, 2.5 mL/kg (HL)", maxAgeMonths: 1, maxAgeExclusive: true, notes: "HL poractant alfa 80 mg/mL: rescue 2.5 mL/kg (=200 mg/kg, birth weight) x 1; may give 1.25 mL/kg (=100 mg/kg) Q12 hr x 2 as needed, maximum total 5 mL/kg (Harriet Lane 24e, Surfactant pulmonary/poractant alfa). 100 mg/kg is the repeat dose, not the initial rescue dose." },
     ],
     warnings: ["SpO₂ may transiently drop during instillation — monitor closely", "Endotracheal tube must be confirmed in correct position", "Prophylaxis: < 27 wk within 30 min of birth"],
     formulations: ["Beractant 25 mg/mL (4 mL/kg)", "Poractant 80 mg/mL (1.25 mL/kg)"],
@@ -3645,7 +3625,7 @@ export const DRUGS: Drug[] = [
     category: "fluid",
     indications: ["Hyperkalemia with ECG changes (transcellular shift — temporary)"],
     doses: [
-      { min: 0.5, max: 1, unit: "g/kg glucose", perKg: true, route: "IV over 30 min", frequency: "Single IV infusion over 30 min (recheck potassium and glucose; repeat only on specialist advice)", label: "Glucose component (D25 or D10) — neonate/infant/child/adolescent, all ages (named hyperkalaemia protocol; no HL monograph)", notes: "Named hyperkalaemia protocol (no Harriet Lane 24e monograph for this combination): combine with insulin 0.1 units/kg regular insulin (max 10 units) given separately or mixed. Temporary transcellular shift only — recheck potassium/glucose and treat the cause." },
+      { value: 0.5, unit: "g/kg glucose", perKg: true, route: "IV over 30 min", frequency: "Single IV infusion over 30 min (recheck potassium and glucose; repeat only on specialist advice)", label: "Glucose component — neonate/infant/child/adolescent, all ages (HL front card; D10 in neonates)", maxDose: "25 g", maxSingleDose_num: 25, notes: "HL 24e front card: regular insulin 0.1 units/kg IV/IO (max 5 units) with dextrose 0.5 g/kg; dextrose maximum single dose 25 g. Use D10 in neonates/small infants (0.5 g/kg = 5 mL/kg D10); avoid concentrated dextrose peripherally. Temporary transcellular shift only — recheck potassium/glucose and treat the cause. Some protocols cap insulin at 10 units; this row follows HL 5 units." },
     ],
     warnings: ["Onset 30–60 min; duration 4–6 hr — temporary measure only", "Monitor glucose every 30 min — risk of hypoglycemia", "Must treat underlying cause concurrently"],
     formulations: ["D10W or D25W + Regular Insulin (Actrapid) 1 unit/10 mL D10"],
@@ -3787,8 +3767,8 @@ export const DRUGS: Drug[] = [
     category: "antifungal",
     indications: ["Invasive aspergillosis (2nd line)", "Invasive candidiasis", "Empirical antifungal in febrile neutropenia"],
     doses: [
-      { value: 70, unit: "mg/m² (Day 1 loading)", perKg: false, route: "IV over 60 min", maxDose: "70 mg", label: "BSA-based dose (mg/m2) — calculate from body surface area" , calculable: false, doseBasis: "bsa", notes: "This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
-      { value: 50, unit: "mg/m² (maintenance)", perKg: false, route: "IV over 60 min", maxDose: "70 mg", frequency: "Once daily from Day 2", label: "BSA-based dose (mg/m2) — calculate from body surface area" , calculable: false, doseBasis: "bsa", notes: "This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
+      { value: 70, unit: "mg/m² (Day 1 loading)", perKg: false, route: "IV over 60 min", maxDose: "70 mg", label: "3 mo to 17 yr ONLY — BSA loading (HL; under 3 mo is a different, lower regimen — see notes)" , calculable: false, doseBasis: "bsa", notes: "HL 3 mo-17 yr: 70 mg/m2 day 1, then 50 mg/m2 once daily, maximum 70 mg/dose. Preterm neonate to under 3 mo is NOT this figure (HL 25 mg/m2 once daily, or weight-based specialist regimen). This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
+      { value: 50, unit: "mg/m² (maintenance)", perKg: false, route: "IV over 60 min", maxDose: "70 mg", frequency: "Once daily from Day 2", label: "3 mo to 17 yr ONLY — BSA maintenance (HL; under 3 mo is a different, lower regimen — see notes)" , calculable: false, doseBasis: "bsa", notes: "HL 3 mo-17 yr maintenance 50 mg/m2 once daily (may rise to 70 mg/m2 for inadequate response/enzyme inducers), maximum 70 mg/dose. Under 3 mo is a different regimen. This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." },
     ],
     warnings: ["Dose by BSA in children (not weight)", "Hepatic dose adjustment required"],
     formulations: ["50 mg", "70 mg vials"],
@@ -3809,8 +3789,11 @@ export const DRUGS: Drug[] = [
     category: "vitamin",
     indications: ["Vitamin K deficiency bleeding (VKDB)", "Oral anticoagulant reversal", "Neonatal prophylaxis"],
     doses: [
-      { value: 1, unit: "mg", perKg: false, route: "IM", label: "Neonatal prophylaxis — newborn", notes: "All neonates: 1 mg IM at birth (WHO 2024)" , maxAgeMonths: 1, maxAgeExclusive: true },
-      { value: 0.3, unit: "mg/kg", perKg: true, route: "IV slow (over 20 min) / IM", maxDose: "10 mg", label: "VKDB / anticoagulant reversal — neonate/infant/child/adolescent, all ages", notes: "IV must be slow — risk of anaphylaxis; IM preferred if non-emergency" },
+      { min: 0.3, max: 0.5, unit: "mg/kg", perKg: true, route: "IM", frequency: "Single dose within 6 hr of birth", label: "Neonatal prophylaxis single dose — newborn up to 1.5 kg (HL)", maxAgeMonths: 1, maxAgeExclusive: true, maxWeightKg: 1.5, notes: "HL VKDB prophylaxis IM within 6 hr after birth: 1.5 kg and under 0.3-0.5 mg/kg x 1 (Harriet Lane 24e p.1168). Do not give a flat 1 mg to a VLBW newborn." },
+      { value: 1, unit: "mg", perKg: false, route: "IM", frequency: "Single dose within 6 hr of birth", label: "Neonatal prophylaxis — newborn over 1.5 kg (HL)", maxAgeMonths: 1, maxAgeExclusive: true, minWeightKg: 1.5, minWeightExclusive: true, notes: "HL: over 1.5 kg 1 mg IM x 1 within 6 hr after birth (p.1168)." },
+      { min: 1, max: 2, unit: "mg/day", perKg: false, route: "IM/SC/IV slow", frequency: "Daily total", label: "VKDB treatment — neonate, daily total (HL; NOT warfarin reversal)", maxAgeMonths: 1, maxAgeExclusive: true, doseBasis: "per-day", notes: "HL vitamin K deficiency bleeding treatment: 1-2 mg/24 hr IM/SC/IV (p.1168). IV slow — anaphylaxis risk; haematology advice, blood products as indicated." },
+      { value: 0.03, unit: "mg/kg", perKg: true, route: "PO", frequency: "Single dose", label: "Warfarin, INR over 4.5 to under 10, high bleeding risk, single dose — infant/child 1 mo and over, under 40 kg (HL)", minAgeMonths: 1, maxWeightKg: 40, maxWeightExclusive: true, maxAgeMonths: 216, maxAgeExclusive: true, notes: "HL warfarin overdose, INR over 4.5 to under 10 with high bleeding risk, under 40 kg: 0.03 mg/kg PO x 1; 40 kg and over 1-2.5 mg PO x 1 (p.1168). Hold warfarin, monitor INR. Significant/life-threatening bleeding is a haematology emergency (IV vitamin K plus FFP/PCC per HL) — not this PO row." },
+      { value: 0.06, unit: "mg/kg", perKg: true, route: "PO", frequency: "Single dose, may repeat every 12-24 hr PRN", label: "Warfarin, INR 10 and over, single dose — infant/child 1 mo and over, under 40 kg (HL)", minAgeMonths: 1, maxWeightKg: 40, maxWeightExclusive: true, maxAgeMonths: 216, maxAgeExclusive: true, notes: "HL INR 10 and over, under 40 kg: 0.06 mg/kg PO x 1; 40 kg and over 5-10 mg PO x 1 (p.1168). Hold warfarin, INR Q12 hr." },
       { min: 2.5, max: 5, unit: "mg", perKg: false, route: "PO", frequency: "Daily", label: "Cholestatic liver disease prophylaxis — specialist dose, see notes", notes: "Water-soluble form (menadiol) or colloidal IV formulation if malabsorption This fixed figure applies only to the population in the monograph; it is not calculated here because that age/weight band is not encoded — confirm the band before prescribing." , calculable: false, doseBasis: "non-calculable" },
     ],
     warnings: ["IV anaphylaxis risk — always dilute and give slowly; have epinephrine ready", "Only partially corrects anticoagulant reversal — FFP/PCC for acute bleed"],
@@ -3886,7 +3869,11 @@ export const DRUGS: Drug[] = [
     category: "gastrointestinal",
     indications: ["Stress ulcer prophylaxis (FASTHUG protocol)", "Upper GI bleeding", "GERD / Erosive esophagitis when oral route unavailable"],
     doses: [
-      { value: 1, unit: "mg/kg/day", perKg: true, route: "IV over 15 min", maxDose: "40 mg/day", frequency: "Once daily", label: "DAILY TOTAL — infant/child 3 mo and over, IV GERD/stress-ulcer prophylaxis, NOT a single dose (HL IV from 3 mo, weight-banded in notes)", minAgeMonths: 3, notes: "HL IV GERD with erosive esophagitis is weight-banded from 3 mo: 3 mo to under 1 yr under 12.5 kg 0.8 mg/kg once daily, 12.5 kg and over 10 mg; 1-17 yr 10 mg (15 kg and under), 20 mg (over 15-40 kg), 40 mg (over 40 kg) once daily — prefer the HL band over this per-kg approximation (Harriet Lane 24e p.1153). Reconstitute ONLY with NS (10 mL); infuse over minimum 15 min; do not use D5W.", adultMaxDose_num: 40, maxDailyDose_num: 40 },
+      { value: 0.8, unit: "mg/kg", perKg: true, route: "IV over 15 min", frequency: "Once daily", label: "IV GERD with erosive esophagitis — infant 3 mo to under 1 yr, under 12.5 kg (HL weight band)", minAgeMonths: 3, maxAgeMonths: 12, maxAgeExclusive: true, maxWeightKg: 12.5, maxWeightExclusive: true, notes: "HL IV GERD with erosive esophagitis, 3 mo to under 1 yr and under 12.5 kg: 0.8 mg/kg once daily (Harriet Lane 24e p.1153). Only while the oral route cannot be used; switch back to PO once it can. This is not a stress-ulcer prophylaxis dose." },
+      { value: 10, unit: "mg", perKg: false, route: "IV over 15 min", frequency: "Once daily", label: "IV GERD with erosive esophagitis — infant 3 mo to under 1 yr, 12.5 kg and over (HL weight band)", minAgeMonths: 3, maxAgeMonths: 12, maxAgeExclusive: true, minWeightKg: 12.5, notes: "HL: 3 mo to under 1 yr, 12.5 kg and over: 10 mg IV once daily (p.1153-1154)." },
+      { value: 10, unit: "mg", perKg: false, route: "IV over 15 min", frequency: "Once daily", label: "IV GERD with erosive esophagitis — child/adolescent 1-17 yr, up to 15 kg (HL weight band)", minAgeMonths: 12, maxAgeMonths: 216, maxAgeExclusive: true, maxWeightKg: 15, notes: "HL 1-17 yr, 15 kg and under: 10 mg IV once daily (p.1154)." },
+      { value: 20, unit: "mg", perKg: false, route: "IV over 15 min", frequency: "Once daily", label: "IV GERD with erosive esophagitis — child/adolescent 1-17 yr, over 15 to 40 kg (HL weight band)", minAgeMonths: 12, maxAgeMonths: 216, maxAgeExclusive: true, minWeightKg: 15, minWeightExclusive: true, maxWeightKg: 40, notes: "HL 1-17 yr, over 15 to 40 kg: 20 mg IV once daily (p.1154)." },
+      { value: 40, unit: "mg", perKg: false, route: "IV over 15 min", frequency: "Once daily", label: "IV GERD with erosive esophagitis — child/adolescent 1-17 yr, over 40 kg (HL weight band)", minAgeMonths: 12, maxAgeMonths: 216, maxAgeExclusive: true, minWeightKg: 40, minWeightExclusive: true, notes: "HL 1-17 yr, over 40 kg: 40 mg IV once daily (p.1154). Reconstitute only with NS; infuse over minimum 15 min." },
     ],
     warnings: ["INCOMPATIBLE with Midazolam and Zinc-containing solutions — use separate IV line and flush", "Reconstitute with NS ONLY — precipitates with D5W", "Risk of hypomagnesemia with prolonged use (> 1 month)"],
     monitoring: ["Magnesium levels (weekly with prolonged use)", "GI symptoms", "pH if monitoring gastric acid suppression"],
@@ -3927,7 +3914,7 @@ export const DRUGS: Drug[] = [
     category: "other",
     indications: ["Secretions reduction prior to ketamine", "NMBD reversal adjunct (with neostigmine)", "Excessive drooling", "Bradycardia prophylaxis"],
     doses: [
-      { min: 5, max: 10, unit: "mcg/kg", perKg: true, route: "IV", maxDose: "200 mcg", maxSingleDose_num: 200, frequency: "Single IV dose before ketamine (HL antisecretory IM/IV TID-QID PRN)", label: "Pre-ketamine / antisecretory — infant/child/adolescent 1 mo and over (HL child figure)", minAgeMonths: 1, notes: "HL respiratory antisecretory IM/IV child 0.004-0.01 mg/kg/dose TID-QID, max 0.2 mg/dose or 0.8 mg/24 hr (Harriet Lane 24e p.1021). Give 2-3 min before ketamine to prevent excessive secretions; preferred over atropine (no CNS effects). The 200 mcg cap belongs to THIS antisecretory row, not to reversal.", adultMaxDose_num: 200 },
+      { min: 4, max: 10, unit: "mcg/kg", perKg: true, route: "IV", maxDose: "200 mcg", maxSingleDose_num: 200, frequency: "Single IV dose before ketamine (HL antisecretory IM/IV TID-QID PRN)", label: "Pre-ketamine / antisecretory — infant/child/adolescent 1 mo and over (HL child figure)", minAgeMonths: 1, notes: "HL respiratory antisecretory IM/IV child 0.004-0.01 mg/kg/dose TID-QID, max 0.2 mg/dose or 0.8 mg/24 hr (Harriet Lane 24e p.1021). Give 2-3 min before ketamine to prevent excessive secretions; preferred over atropine (no CNS effects). The 200 mcg cap belongs to THIS antisecretory row, not to reversal.", adultMaxDose_num: 200 },
       { value: 10, unit: "mcg/kg", perKg: true, route: "IV", maxDose: "1000 mcg", maxSingleDose_num: 1000, frequency: "Single IV dose with neostigmine (repeat only with repeat neostigmine, anaesthesia advice)", label: "With neostigmine (NMBD reversal) — infant/child/adolescent 1 mo and over (HL child/adult)", minAgeMonths: 1, notes: "HL reversal is ratio-based: glycopyrrolate 0.2 mg IV for every 1 mg neostigmine (Harriet Lane 24e p.1021-1022), so 10 mcg/kg pairs with neostigmine 50 mcg/kg; if neostigmine 70 mcg/kg is used the ratio gives glycopyrrolate 14 mcg/kg. Cap is DERIVED from the pairing: neostigmine reversal max 5 mg/dose (p.1126) x 0.2 = glycopyrrolate max 1 mg (1000 mcg) at the maximum pairing - there is no 200 mcg reversal cap. Give simultaneously with neostigmine." },
     ],
     monitoring: ["Heart rate (watch for tachycardia)", "Secretions", "BP"],
@@ -3971,7 +3958,7 @@ export const DRUGS: Drug[] = [
       { value: 75, unit: "units/kg", perKg: true, route: "IV bolus over 10 min", frequency: "Single IV loading dose, then continuous infusion (aPTT 4 hr after loading; omit loading if stroke or significant bleeding risk)", maxDose: "8000 units", label: "Loading dose (therapeutic) — neonate/infant/child, all ages (HL)", maxSingleDose_num: 8000, notes: "Followed immediately by maintenance infusion; adjust based on APTT/Anti-Xa. HL: do not give loading dose with stroke or significant bleeding risk; obtain aPTT 4 hr after loading (p.1026)." },
       { value: 28, unit: "units/kg/hr", perKg: true, route: "IV infusion", frequency: "Continuous IV infusion, titrate to aPTT/anti-Xa", label: "Maintenance — neonate/infant under 1 yr (HL neonate and infant under 1 yr)", notes: "Infants under 1 year: start 28 units/kg/hr; titrate to target APTT 60–85 sec or Anti-Xa 0.3–0.7 units/mL" , maxAgeMonths: 12, maxAgeExclusive: true },
       { value: 20, unit: "units/kg/hr", perKg: true, route: "IV infusion", frequency: "Continuous IV infusion, titrate to aPTT/anti-Xa", maxDose: "1650 units/hr", maxSingleDose_num: 1650, label: "Maintenance — child 1 yr and over, initial rate (HL 1-18 yr; max initial 1650 units/hr)", notes: "HL child 1-18 yr: initial 20 units/kg/hr, MAXIMUM INITIAL rate 1650 units/hr (p.1026) — the calculator caps the initial rate there; higher rates only on specialist/haematology advice after aPTT/anti-Xa. Titrate to anti-Xa 0.3-0.7 units/mL (aPTT target reagent-specific)." , minAgeMonths: 12 },
-      { min: 0.5, max: 1, unit: "units/mL in line fluid", perKg: false, route: "In TPN / arterial-line fluid", frequency: "Continuous in line fluid (concentration, not a per-kg rate) — not calculated", calculable: false, doseBasis: "non-calculable", label: "Line patency concentration — neonate/infant/child/adolescent, all ages (HL 0.5-1 units/mL in TPN/arterial-line fluid; NOT units/kg/hr, not calculated)", notes: "HL heparin flush (p.1026): TPN (central line) and arterial line - add heparin to make a final concentration of 0.5-1 units/mL. This is a fluid CONCENTRATION, never a units/kg/hr infusion rate. Older child/adult flush: peripheral IV 1-2 mL of 10 units/mL Q4 hr; central lines 0.5-3 mL of 10 units/mL Q24 hr and PRN; younger children need lower doses to avoid systemic heparinization. Local line protocol governs." },
+      { min: 0.5, max: 1, unit: "units/mL in line fluid", perKg: false, route: "In TPN / arterial-line fluid", frequency: "Continuous in line fluid (concentration, not a per-kg rate) — not calculated", calculable: false, doseBasis: "non-calculable", label: "Line patency concentration — neonate/infant/child/adolescent, all ages (HL 0.5-1 units/mL in TPN/arterial-line fluid; NOT units/kg/hr, not calculated)", notes: "HL heparin flush (p.1026): For TPN via a central line, and for arterial-line fluid, the heparin concentration in the finished fluid is 0.5-1 units/mL. This is a fluid CONCENTRATION, never a units/kg/hr infusion rate. Older child/adult flush: peripheral IV 1-2 mL of 10 units/mL Q4 hr; central lines 0.5-3 mL of 10 units/mL Q24 hr and PRN; younger children need lower doses to avoid systemic heparinization. Local line protocol governs." },
     ],
     contraindications: ["Active major bleeding", "Heparin-induced thrombocytopenia (HIT)", "Severe thrombocytopenia (platelets < 20×10⁹/L)"],
     warnings: ["HIGH ALERT — double-check dose calculations; use weight-based protocol", "HIT: suspect if platelets fall > 50% after day 5–10 of therapy — stop immediately, use alternative anticoagulant", "Protamine sulfate antidote: 1 mg per 100 units heparin given in last 2 hr"],
@@ -4054,7 +4041,7 @@ export const DRUGS: Drug[] = [
     highAlert: true,
     indications: ["Complicated parapneumonic effusion / empyema — intrapleural fibrinolysis (local protocol only)"],
     doses: [
-      { value: 10000, unit: "units/kg", perKg: true, route: "Intrapleural via chest drain", frequency: "Once daily × 3 days (local protocol)", label: "Local protocol — neonate/infant under 1 year (standing local-protocol decision)", maxAgeMonths: 12, maxAgeExclusive: true, maxDose: "250000 units/dose", maxSingleDose_num: 250000, notes: "LOCAL PROTOCOL dose kept by unit decision, within the unit sheet range 15,000–25,000 units/kg intrapleural with maximum 250,000 units/dose. Not a Harriet Lane dose. Specialist decision only." },
+      { value: 10000, unit: "units/kg", perKg: true, route: "Intrapleural via chest drain", frequency: "Once daily × 3 days (local protocol)", label: "Local protocol — neonate/infant under 1 year (standing local-protocol decision)", maxAgeMonths: 12, maxAgeExclusive: true, maxDose: "250000 units/dose", maxSingleDose_num: 250000, notes: "LOCAL PROTOCOL dose kept by unit decision. NOTE: this under-1-year figure is BELOW the unit sheet range 15,000–25,000 units/kg intrapleural (maximum 250,000 units/dose) — confirm with the consultant before use. Not a Harriet Lane dose. Specialist decision only." },
       { value: 20000, unit: "units/kg", perKg: true, route: "Intrapleural via chest drain", frequency: "Once daily × 3 days (local protocol)", label: "Local protocol — age 1 year and older", minAgeMonths: 12, maxDose: "250000 units/dose", maxSingleDose_num: 250000, notes: "LOCAL PROTOCOL dose kept by unit decision, within the unit sheet range 15,000–25,000 units/kg intrapleural with maximum 250,000 units/dose; the age split is local practice. Not a Harriet Lane dose. Specialist decision only." },
     ],
     warnings: ["Bleeding risk — check coagulation and drain output", "Fever/allergic reaction possible; streptokinase is antigenic", "Evidence and dosing regimens vary — confirm against current local protocol before every use"],

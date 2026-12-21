@@ -24,9 +24,18 @@ import { useHistory } from "@/context/HistoryContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { lasaPartner } from "@/lib/lasa";
 import { StarButton } from "@/components/StarButton";
+import { PatientStrip } from "@/components/PatientStrip";
 import { highAlertInfo } from "@/lib/highAlert";
 import { renalCaution } from "@/lib/renal";
 import { isPlausibleWeightKg, weightImplausibleWarning } from "@/lib/plausibility";
+import {
+  DOSE_ORDER_HINT,
+  NO_MATCHING_DOSE_ROW,
+  STREPTOKINASE_LOCAL_PROTOCOL_ID,
+  STREPTOKINASE_LOCAL_PROTOCOL_WARNING,
+  otherBandsLabel,
+  partitionDoseRows,
+} from "@/lib/doseOrdering";
 
 /** Human label for a dose row's basis (Domain A data) — shown on every
  *  dose row so a per-day total / infusion rate / non-calculable regimen
@@ -59,10 +68,14 @@ export default function DrugDetailScreen() {
   const { textScale, highAlertConfirm } = usePreferences();
   const drug = DRUGS.find((d) => d.id === id);
   const [doseRevealed, setDoseRevealed] = useState(false);
-  useEffect(() => { setDoseRevealed(false); }, [drug?.id]);
+  // M1: other age/weight bands start collapsed, and re-collapse for
+  // every new drug / new patient — an expanded wrong-band section
+  // must never carry over to the next child.
+  const [showOtherBands, setShowOtherBands] = useState(false);
+  useEffect(() => { setDoseRevealed(false); setShowOtherBands(false); }, [drug?.id]);
   // Census (loop10-2 M3): high-alert reveal is per-patient — typing
   // the next child on this page re-arms the confirm.
-  usePatientChangeReset(() => setDoseRevealed(false));
+  usePatientChangeReset(() => { setDoseRevealed(false); setShowOtherBands(false); });
   const lasaOther = drug ? lasaPartner(drug.id) : null;
   // weightConfirmed adoption (reaudit-loop7-1 Misleading 3): an
   // entered-but-implausible weight must not compute/share/history.
@@ -103,7 +116,10 @@ export default function DrugDetailScreen() {
   // ── History (P10): log this calculation (drug + weight + headline dose).
   useEffect(() => {
     if (!drug || !weightValid) return;
-    const first = drug.doses[0];
+    // M1: history headline is the first row matching the entered
+    // age/weight — doses[0] is often a neonate band for an older
+    // child, and that label must not enter history as their dose.
+    const first = partitionDoseRows(drug.doses, calcWeight, ageMonths).primary[0]?.row ?? drug.doses[0];
     if (!first) return;
     // Debounced (loop10-2 m4): intermediate typed weights (1 kg on
     // the way to 10 kg) never enter history; age change re-logs.
@@ -122,10 +138,21 @@ export default function DrugDetailScreen() {
 
   if (!drug) {
     return (
-      <View style={[styles.container, { backgroundColor: isDark ? "#06231D" : "#F0F9FF", justifyContent: "center", alignItems: "center" }]}>
-        <Text style={{ color: isDark ? "#FFFFFF" : "#0D1B2A", fontFamily: "Inter_500Medium", fontSize: 16 }}>
+      <View style={[styles.container, { backgroundColor: isDark ? "#06231D" : "#F0F9FF", justifyContent: "center", alignItems: "center", padding: 28, gap: 10 }]}>
+        <Feather name="search" size={34} color={isDark ? "#83ACA1" : "#5B6B7C"} />
+        <Text style={{ color: isDark ? "#FFFFFF" : "#0D1B2A", fontFamily: "Inter_700Bold", fontSize: 18, textAlign: "center" }}>
           Drug not found
         </Text>
+        <Text style={{ color: isDark ? "#83ACA1" : "#5B6B7C", fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19, textAlign: "center" }}>
+          This entry may have been removed in a data update. Search for the drug by name instead.
+        </Text>
+        <Pressable
+          onPress={() => goBack(router)}
+          accessibilityRole="button"
+          style={{ marginTop: 8, minHeight: 52, paddingHorizontal: 22, borderRadius: 12, backgroundColor: "#0D9488", alignItems: "center", justifyContent: "center" }}
+        >
+          <Text style={{ color: "#FFFFFF", fontFamily: "Inter_700Bold", fontSize: 15 }}>Go back</Text>
+        </Pressable>
       </View>
     );
   }
@@ -145,6 +172,17 @@ export default function DrugDetailScreen() {
   // ── High-alert (extra batch): badge + double-check banner. Display only.
   const ha = highAlertInfo(drug);
   const renal = renalCaution(drug);
+  // M1 display order only (lib/doseOrdering): rows matching the
+  // entered age/weight first, definitively-outside bands collapsed
+  // below. No figure, cap or engine call changes.
+  const doseRows = partitionDoseRows(drug.doses, calcWeight, ageMonths);
+  const isStreptokinaseLocalProtocol = drug.id === STREPTOKINASE_LOCAL_PROTOCOL_ID;
+  // O2: blank strings are not content. An entry whose formulations /
+  // indications were emptied in the data must lose the whole section,
+  // not show an empty card with a heading (display filter only — no
+  // data is changed and no real line can be dropped by a trim test).
+  const formulations = (drug.formulations ?? []).filter((x) => x && x.trim());
+  const indications = (drug.indications ?? []).filter((x) => x && x.trim());
 
   // ── Weight plausibility (extra batch): a valid-but-unusual weight gets a
   // verify banner. Calculations are NOT blocked or changed.
@@ -171,7 +209,11 @@ export default function DrugDetailScreen() {
       `Patient: ${weightValid ? `${weight} kg` : "weight not confirmed — doses not calculated"}${ageConfirmed ? `, age ${ageInput} ${ageUnit}` : ", age not set"}`
     );
     if (ha.high) lines.push(`⚠ HIGH ALERT${ha.reason ? ` — ${ha.reason}` : ""}: double-check before giving.`);
-    drug.doses.forEach((dose) => {
+    if (isStreptokinaseLocalProtocol) lines.push(`⚠ ${STREPTOKINASE_LOCAL_PROTOCOL_WARNING}`);
+    // M1: same order as the screen — this patient's rows first, other
+    // bands last under an explicit not-this-patient heading, so a
+    // pasted handover can never lead with a wrong-band row.
+    const pushDoseLine = (dose: (typeof drug.doses)[number]) => {
       const calc = calculateDose(dose, calcWeight, ageMonths);
       const basis = doseBasisLabel(dose);
       let line = `• ${dose.label ? dose.label + " · " : ""}${dose.route}: ${calc.dose} ${calc.range}${basis ? " [" + basis + "]" : ""}`;
@@ -179,7 +221,13 @@ export default function DrugDetailScreen() {
       if (dose.maxDose) line += ` (Max: ${dose.maxDose})`;
       if (calc.exceedsAdultMax && calc.adultMaxLabel) line += ` ⚠ ${calc.adultMaxLabel}`;
       lines.push(line);
-    });
+    };
+    if (doseRows.primary.length === 0) lines.push(`⚠ ${NO_MATCHING_DOSE_ROW}`);
+    doseRows.primary.forEach(({ row }) => pushDoseLine(row));
+    if (doseRows.otherBands.length > 0) {
+      lines.push(`${otherBandsLabel(doseRows.otherBands.length)} — NOT for this patient:`);
+      doseRows.otherBands.forEach(({ row }) => pushDoseLine(row));
+    }
     if (drug.formulations && drug.formulations.length > 0) {
       lines.push(`Preparation: ${drug.formulations.join("; ")}`);
     }
@@ -204,6 +252,108 @@ export default function DrugDetailScreen() {
     try {
       await Share.share({ message: text, title: `${drug.name} dose summary` });
     } catch {}
+  };
+
+
+  // M1: one renderer for both groups — the primary and other-band
+  // cards are byte-for-byte the same block/engine call as before,
+  // only the order (and the divider position) differs. `i` stays the
+  // original data index so React keys follow the row, not the slot.
+  const renderDoseBlock = (dose: (typeof drug.doses)[number], i: number, pos: number) => {
+    const calc = calculateDose(dose, calcWeight, ageMonths);
+    return (
+      <View
+        key={i}
+        style={[
+          styles.doseBlock,
+          {
+            borderTopWidth: pos === 0 ? 0 : 1,
+            borderTopColor: isDark ? "#041B16" : "#EBF5FB",
+          },
+        ]}
+      >
+        {dose.label ? (
+          <Text style={{ color: isDark ? "#FFFFFF" : "#0D1B2A", fontFamily: "Inter_700Bold", fontSize: Math.round(14 * textScale), marginBottom: 6 }}>
+            {dose.label}
+          </Text>
+        ) : null}
+        {doseBasisLabel(dose) ? (
+          <View style={{ alignSelf: "flex-start", backgroundColor: dose.calculable === false || dose.doseBasis === "per-day" || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "#FEF3C7" : accent + "18", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 8 }}>
+            <Text style={{ color: dose.calculable === false || dose.doseBasis === "per-day" || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "#92400E" : accent, fontFamily: "Inter_700Bold", fontSize: Math.round(11 * textScale) }}>
+              {doseBasisLabel(dose)}
+            </Text>
+          </View>
+        ) : null}
+        <View style={styles.doseTop}>
+          <View style={[styles.routeBadge, { backgroundColor: accent + "22" }]}>
+            <Feather name="arrow-right-circle" size={12} color={accent} />
+            <Text style={[styles.routeText, { color: accent, fontFamily: "Inter_600SemiBold" }]}>
+              {dose.route}
+            </Text>
+          </View>
+          {dose.frequency && (
+            <Text style={[styles.freqText, { color: isDark ? "#A8B8DC" : "#5B6B7C", fontFamily: "Inter_400Regular" }]}>
+              {dose.frequency}
+            </Text>
+          )}
+        </View>
+        <View style={styles.doseCalcRow}>
+          <View>
+            <Text style={[styles.calcLabel, { color: isDark ? "#A8B8DC" : "#5B6B7C", fontFamily: "Inter_400Regular" }]}>
+              {dose.calculable === false || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "Not calculated — see notes" : dose.doseBasis === "per-day" ? "Calculated Daily Total" : "Calculated Dose"}
+            </Text>
+            <Text style={[styles.calcValue, { color: accent, fontFamily: "Inter_700Bold", fontSize: Math.round(28 * textScale), lineHeight: Math.round(34 * textScale) }]}>
+              {calc.dose}
+            </Text>
+            <Text style={[styles.perKgText, { color: isDark ? "#A8B8DC" : "#5B6B7C", fontFamily: "Inter_400Regular", fontSize: Math.round(11 * textScale) }]}>
+              {calc.range}
+            </Text>
+          </View>
+          {dose.maxDose && (
+            <View style={[styles.maxDoseBox, { backgroundColor: danger + "15" }]}>
+              <Text style={[styles.maxDoseLabel, { color: danger, fontFamily: "Inter_500Medium" }]}>
+                Max Dose
+              </Text>
+              <Text style={[styles.maxDoseValue, { color: danger, fontFamily: "Inter_700Bold", fontSize: Math.round(14 * textScale) }]}>
+                {dose.maxDose}
+              </Text>
+            </View>
+          )}
+        </View>
+        {calc.exceedsAdultMax && calc.adultMaxLabel && (
+          <View style={styles.maxDoseWarning}>
+            <Feather name="alert-octagon" size={15} color="#FFFFFF" />
+            <Text style={[styles.maxDoseWarningText, { fontFamily: "Inter_700Bold" }]}>
+              {calc.adultMaxLabel}
+            </Text>
+          </View>
+        )}
+        {!calc.exceedsAdultMax && calc.nearCap && calc.doseCap !== undefined && (
+          <View style={styles.nearCapWarning}>
+            <Feather name="alert-triangle" size={14} color="#FFFFFF" />
+            <Text style={[styles.maxDoseWarningText, { fontFamily: "Inter_600SemiBold" }]}>
+              Close to the maximum dose ({calc.doseCap} {calc.doseCapUnit}) — verify the weight and the prescribed dose.
+            </Text>
+          </View>
+        )}
+        {dose.notes && (
+          <View style={[styles.noteBox, { backgroundColor: isDark ? "#041B16" : "#F4F9FC" }]}>
+            <Feather name="info" size={12} color={isDark ? "#A8B8DC" : "#5B6B7C"} />
+            <Text style={[styles.noteText, { color: isDark ? "#A8B8DC" : "#4A5568", fontFamily: "Inter_400Regular", fontSize: Math.round(12 * textScale), lineHeight: Math.round(17 * textScale) }]}>
+              {dose.notes}
+            </Text>
+          </View>
+        )}
+        {calc.compatibilityMessage && (
+          <View style={[styles.noteBox, { backgroundColor: isDark ? "#041B16" : "#F4F9FC" }]}>
+            <Feather name="droplet" size={12} color={isDark ? "#A8B8DC" : "#5B6B7C"} />
+            <Text style={[styles.noteText, { color: isDark ? "#A8B8DC" : "#4A5568", fontFamily: "Inter_400Regular", fontSize: Math.round(12 * textScale), lineHeight: Math.round(17 * textScale) }]}>
+              {calc.compatibilityMessage}
+            </Text>
+          </View>
+        )}
+      </View>
+    );
   };
 
   return (
@@ -278,6 +428,10 @@ export default function DrugDetailScreen() {
             </Text>
           )}
         </View>
+        {/* O2: fixed in the header, so the weight/age behind every
+            figure stays on screen however far the page is scrolled.
+            The editable card below is unchanged. */}
+        <PatientStrip />
       </View>
 
       <ScrollView
@@ -328,11 +482,11 @@ export default function DrugDetailScreen() {
             >
               {weightValid ? "Calculated for this patient" : "Weight invalid — calculations disabled"}
             </Text>
-            <Feather name="edit-2" size={12} color={isDark ? "#A8B8DC" : "#8A9BB0"} />
+            <Feather name="edit-2" size={12} color={isDark ? "#A8B8DC" : "#5B6B7C"} />
           </View>
           <View style={styles.patientRow}>
             <View style={styles.patientField}>
-              <Text style={[styles.patientLabel, { color: isDark ? "#A8B8DC" : "#8A9BB0", fontFamily: "Inter_500Medium" }]}>
+              <Text style={[styles.patientLabel, { color: isDark ? "#A8B8DC" : "#5B6B7C", fontFamily: "Inter_500Medium" }]}>
                 Weight ({weightUnit})
               </Text>
               <TextInput
@@ -352,7 +506,7 @@ export default function DrugDetailScreen() {
               />
             </View>
             <View style={styles.patientField}>
-              <Text style={[styles.patientLabel, { color: isDark ? "#A8B8DC" : "#8A9BB0", fontFamily: "Inter_500Medium" }]}>
+              <Text style={[styles.patientLabel, { color: isDark ? "#A8B8DC" : "#5B6B7C", fontFamily: "Inter_500Medium" }]}>
                 Age
               </Text>
               <View style={styles.ageRow}>
@@ -371,7 +525,7 @@ export default function DrugDetailScreen() {
                   onChangeText={(txt) => setAgeInput(txt.replace(",", "."))}
                   keyboardType="decimal-pad"
                   placeholder="—"
-                  placeholderTextColor={isDark ? "#3A5070" : "#B0BEC5"}
+                  placeholderTextColor={isDark ? "#83ACA1" : "#B0BEC5"}
                   selectTextOnFocus
                 />
                 <Pressable
@@ -389,7 +543,7 @@ export default function DrugDetailScreen() {
               </View>
             </View>
           </View>
-          <Text style={[styles.patientHint, { color: isDark ? "#5B6B8C" : "#A0AEC0", fontFamily: "Inter_400Regular" }]}>
+          <Text style={[styles.patientHint, { color: isDark ? "#83ACA1" : "#5B6B7C", fontFamily: "Inter_400Regular" }]}>
             Tap a value to change it — typing applies immediately across the whole app.
           </Text>
         </View>
@@ -414,6 +568,18 @@ export default function DrugDetailScreen() {
             <Feather name="alert-octagon" size={15} color="#FFFFFF" />
             <Text style={[styles.invalidWeightText, { fontFamily: "Inter_600SemiBold" }]}>
               HIGH ALERT{ha.reason ? ` — ${ha.reason}` : ""}. Double-check the dose, concentration and calculation with a second nurse before giving.
+            </Text>
+          </View>
+        )}
+
+        {/* M1: streptokinase unit protocol, figures unchanged — the
+            not-a-published-reference warning sits above the high-alert
+            reveal gate so it is seen before any figure can be. */}
+        {isStreptokinaseLocalProtocol && (
+          <View style={[styles.highAlertBanner, { alignItems: "flex-start" }]}>
+            <Feather name="alert-octagon" size={15} color="#FFFFFF" />
+            <Text style={[styles.invalidWeightText, { fontFamily: "Inter_700Bold" }]}>
+              {STREPTOKINASE_LOCAL_PROTOCOL_WARNING}
             </Text>
           </View>
         )}
@@ -446,104 +612,43 @@ export default function DrugDetailScreen() {
           <>
         {/* Doses */}
         <SectionHeader title="Dosing" icon="activity" color={accent} isDark={isDark} />
-        <View style={[styles.card, { backgroundColor: isDark ? "#0B352B" : "#FFFFFF" }]}>
-          {drug.doses.map((dose, i) => {
-            const calc = calculateDose(dose, calcWeight, ageMonths);
-            return (
-              <View
-                key={i}
-                style={[
-                  styles.doseBlock,
-                  {
-                    borderTopWidth: i === 0 ? 0 : 1,
-                    borderTopColor: isDark ? "#041B16" : "#EBF5FB",
-                  },
-                ]}
-              >
-                {dose.label ? (
-                  <Text style={{ color: isDark ? "#FFFFFF" : "#0D1B2A", fontFamily: "Inter_700Bold", fontSize: Math.round(14 * textScale), marginBottom: 6 }}>
-                    {dose.label}
-                  </Text>
-                ) : null}
-                {doseBasisLabel(dose) ? (
-                  <View style={{ alignSelf: "flex-start", backgroundColor: dose.calculable === false || dose.doseBasis === "per-day" || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "#FEF3C7" : accent + "18", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 8 }}>
-                    <Text style={{ color: dose.calculable === false || dose.doseBasis === "per-day" || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "#92400E" : accent, fontFamily: "Inter_700Bold", fontSize: Math.round(11 * textScale) }}>
-                      {doseBasisLabel(dose)}
-                    </Text>
-                  </View>
-                ) : null}
-                <View style={styles.doseTop}>
-                  <View style={[styles.routeBadge, { backgroundColor: accent + "22" }]}>
-                    <Feather name="arrow-right-circle" size={12} color={accent} />
-                    <Text style={[styles.routeText, { color: accent, fontFamily: "Inter_600SemiBold" }]}>
-                      {dose.route}
-                    </Text>
-                  </View>
-                  {dose.frequency && (
-                    <Text style={[styles.freqText, { color: isDark ? "#A8B8DC" : "#8A9BB0", fontFamily: "Inter_400Regular" }]}>
-                      {dose.frequency}
-                    </Text>
-                  )}
-                </View>
-                <View style={styles.doseCalcRow}>
-                  <View>
-                    <Text style={[styles.calcLabel, { color: isDark ? "#A8B8DC" : "#8A9BB0", fontFamily: "Inter_400Regular" }]}>
-                      {dose.calculable === false || dose.doseBasis === "bsa" || dose.doseBasis === "non-calculable" ? "Not calculated — see notes" : dose.doseBasis === "per-day" ? "Calculated Daily Total" : "Calculated Dose"}
-                    </Text>
-                    <Text style={[styles.calcValue, { color: accent, fontFamily: "Inter_700Bold", fontSize: Math.round(24 * textScale) }]}>
-                      {calc.dose}
-                    </Text>
-                    <Text style={[styles.perKgText, { color: isDark ? "#A8B8DC" : "#8A9BB0", fontFamily: "Inter_400Regular", fontSize: Math.round(11 * textScale) }]}>
-                      {calc.range}
-                    </Text>
-                  </View>
-                  {dose.maxDose && (
-                    <View style={[styles.maxDoseBox, { backgroundColor: danger + "15" }]}>
-                      <Text style={[styles.maxDoseLabel, { color: danger, fontFamily: "Inter_500Medium" }]}>
-                        Max Dose
-                      </Text>
-                      <Text style={[styles.maxDoseValue, { color: danger, fontFamily: "Inter_700Bold", fontSize: Math.round(14 * textScale) }]}>
-                        {dose.maxDose}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                {calc.exceedsAdultMax && calc.adultMaxLabel && (
-                  <View style={styles.maxDoseWarning}>
-                    <Feather name="alert-octagon" size={15} color="#FFFFFF" />
-                    <Text style={[styles.maxDoseWarningText, { fontFamily: "Inter_700Bold" }]}>
-                      {calc.adultMaxLabel}
-                    </Text>
-                  </View>
-                )}
-                {!calc.exceedsAdultMax && calc.nearCap && calc.doseCap !== undefined && (
-                  <View style={styles.nearCapWarning}>
-                    <Feather name="alert-triangle" size={14} color="#FFFFFF" />
-                    <Text style={[styles.maxDoseWarningText, { fontFamily: "Inter_600SemiBold" }]}>
-                      Close to the maximum dose ({calc.doseCap} {calc.doseCapUnit}) — verify the weight and the prescribed dose.
-                    </Text>
-                  </View>
-                )}
-                {dose.notes && (
-                  <View style={[styles.noteBox, { backgroundColor: isDark ? "#041B16" : "#F4F9FC" }]}>
-                    <Feather name="info" size={12} color={isDark ? "#A8B8DC" : "#8A9BB0"} />
-                    <Text style={[styles.noteText, { color: isDark ? "#A8B8DC" : "#4A5568", fontFamily: "Inter_400Regular", fontSize: Math.round(12 * textScale), lineHeight: Math.round(17 * textScale) }]}>
-                      {dose.notes}
-                    </Text>
-                  </View>
-                )}
-                {calc.compatibilityMessage && (
-                  <View style={[styles.noteBox, { backgroundColor: isDark ? "#041B16" : "#F4F9FC" }]}>
-                    <Feather name="droplet" size={12} color={isDark ? "#A8B8DC" : "#8A9BB0"} />
-                    <Text style={[styles.noteText, { color: isDark ? "#A8B8DC" : "#4A5568", fontFamily: "Inter_400Regular", fontSize: Math.round(12 * textScale), lineHeight: Math.round(17 * textScale) }]}>
-                      {calc.compatibilityMessage}
-                    </Text>
-                  </View>
-                )}
+        {doseRows.otherBands.length > 0 && doseRows.primary.length > 0 && (
+          <Text style={{ color: isDark ? "#A8B8DC" : "#4A5568", fontFamily: "Inter_500Medium", fontSize: 12, lineHeight: 17, paddingHorizontal: 4, marginBottom: 6 }}>
+            {DOSE_ORDER_HINT}
+          </Text>
+        )}
+        {doseRows.primary.length === 0 ? (
+          <View style={[styles.weightWarningNotice, { alignItems: "flex-start" }]}>
+            <Feather name="alert-triangle" size={14} color="#FFFFFF" />
+            <Text style={[styles.invalidWeightText, { fontFamily: "Inter_600SemiBold" }]}>
+              {NO_MATCHING_DOSE_ROW}
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.card, { backgroundColor: isDark ? "#0B352B" : "#FFFFFF" }]}>
+            {doseRows.primary.map(({ row, index }, pos) => renderDoseBlock(row, index, pos))}
+          </View>
+        )}
+        {doseRows.otherBands.length > 0 && (
+          <>
+            <Pressable
+              onPress={() => setShowOtherBands((v) => !v)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showOtherBands }}
+              style={{ flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderStyle: "dashed", borderColor: isDark ? "#83ACA1" : "#B0BEC5", borderRadius: 12, padding: 12, marginTop: 10 }}
+            >
+              <Feather name={showOtherBands ? "chevron-up" : "chevron-down"} size={16} color={isDark ? "#A8B8DC" : "#4A5568"} />
+              <Text style={{ flex: 1, color: isDark ? "#A8B8DC" : "#4A5568", fontFamily: "Inter_700Bold", fontSize: 12.5, lineHeight: 17 }}>
+                {otherBandsLabel(doseRows.otherBands.length)} — not for this patient. {showOtherBands ? "Tap to hide." : "Tap to show."}
+              </Text>
+            </Pressable>
+            {showOtherBands && (
+              <View style={[styles.card, { backgroundColor: isDark ? "#0B352B" : "#FFFFFF", borderWidth: 1, borderStyle: "dashed", borderColor: isDark ? "#83ACA1" : "#B0BEC5", marginTop: 8 }]}>
+                {doseRows.otherBands.map(({ row, index }, pos) => renderDoseBlock(row, index, pos))}
               </View>
-            );
-          })}
-        </View>
+            )}
+          </>
+        )}
 
           </>
         )}
@@ -608,15 +713,17 @@ export default function DrugDetailScreen() {
                   Open full infusion setup →
                 </Text>
               </View>
-              <Feather name="chevron-right" size={18} color={isDark ? "#3A5070" : "#CBD5E0"} />
+              <Feather name="chevron-right" size={18} color={isDark ? "#83ACA1" : "#CBD5E0"} />
             </Pressable>
           </>
         )}
 
-        {/* Indications */}
+        {/* Indications — hidden entirely when none are recorded (O2) */}
+        {indications.length > 0 && (
+        <>
         <SectionHeader title="Indications" icon="check-circle" color={accent} isDark={isDark} />
         <View style={[styles.card, { backgroundColor: isDark ? "#0B352B" : "#FFFFFF" }]}>
-          {drug.indications.map((ind, i) => (
+          {indications.map((ind, i) => (
             <View key={i} style={[styles.listRow, { borderTopWidth: i === 0 ? 0 : 1, borderTopColor: isDark ? "#041B16" : "#EBF5FB" }]}>
               <View style={[styles.listDot, { backgroundColor: accent }]} />
               <Text style={[styles.listText, { color: isDark ? "#C9E8DF" : "#0D1B2A", fontFamily: "Inter_400Regular" }]}>
@@ -625,6 +732,8 @@ export default function DrugDetailScreen() {
             </View>
           ))}
         </View>
+        </>
+        )}
 
         {/* Contraindications */}
         {drug.contraindications && drug.contraindications.length > 0 && (
@@ -661,12 +770,12 @@ export default function DrugDetailScreen() {
         )}
 
         {/* Formulations */}
-        {drug.formulations && drug.formulations.length > 0 && (
+        {formulations.length > 0 && (
           <>
-            <SectionHeader title="Formulations" icon="package" color={isDark ? "#A8B8DC" : "#8A9BB0"} isDark={isDark} />
+            <SectionHeader title="Formulations" icon="package" color={isDark ? "#A8B8DC" : "#5B6B7C"} isDark={isDark} />
             <View style={[styles.card, { backgroundColor: isDark ? "#0B352B" : "#FFFFFF" }]}>
               <View style={styles.formulationsRow}>
-                {drug.formulations.map((f, i) => (
+                {formulations.map((f, i) => (
                   <View key={i} style={[styles.formulationTag, { backgroundColor: isDark ? "#041B16" : "#EBF5FB" }]}>
                     <Text style={[styles.formulationText, { color: isDark ? "#A8B8DC" : "#4A5568", fontFamily: "Inter_400Regular" }]}>
                       {f}
@@ -728,15 +837,15 @@ export default function DrugDetailScreen() {
 
         {/* Reference */}
         <View style={styles.referenceRow}>
-          <Feather name="shield" size={12} color={isDark ? "#A8B8DC" : "#8A9BB0"} />
-          <Text style={[styles.referenceText, { color: isDark ? "#A8B8DC" : "#8A9BB0", fontFamily: "Inter_400Regular" }]}>
-            Dataset references: Harriet Lane 24e · Nelson — verified Oct–Nov 2026
+          <Feather name="shield" size={12} color={isDark ? "#A8B8DC" : "#5B6B7C"} />
+          <Text style={[styles.referenceText, { color: isDark ? "#A8B8DC" : "#5B6B7C", fontFamily: "Inter_400Regular" }]}>
+            The reference for this entry is shown above — check it against your local formulary
           </Text>
         </View>
         {drug.reference && (
           <View style={styles.referenceRow}>
-            <Feather name="book-open" size={12} color={isDark ? "#A8B8DC" : "#8A9BB0"} />
-            <Text style={[styles.referenceText, { color: isDark ? "#A8B8DC" : "#8A9BB0", fontFamily: "Inter_400Regular" }]}>
+            <Feather name="book-open" size={12} color={isDark ? "#A8B8DC" : "#5B6B7C"} />
+            <Text style={[styles.referenceText, { color: isDark ? "#A8B8DC" : "#5B6B7C", fontFamily: "Inter_400Regular" }]}>
               {drug.reference}
             </Text>
           </View>
@@ -788,11 +897,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   backBtn: {
-    width: 38,
-    height: 38,
+    width: 48,
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 19,
+    borderRadius: 24,
     backgroundColor: "rgba(0,0,0,0.15)",
   },
   headerContent: { paddingHorizontal: 20, gap: 4 },
@@ -825,18 +934,20 @@ const styles = StyleSheet.create({
   patientHead: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 },
   patientHeadText: { fontSize: 13, flex: 1 },
   patientRow: { flexDirection: "row", gap: 12 },
-  patientField: { flex: 1 },
+  patientField: { flex: 1, minWidth: 0 }, // K3: web TextInput intrinsic width pushed yrs/mo off-screen
   patientLabel: { fontSize: 11.5, marginBottom: 5 },
   patientInput: {
+    minWidth: 0,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
+    minHeight: 52,
     fontSize: 17,
   },
   ageRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  ageInput: { flex: 1 },
-  unitChip: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 8 },
+  ageInput: { flex: 1, minWidth: 0 },
+  unitChip: { borderRadius: 8, paddingHorizontal: 12, minHeight: 48, alignItems: "center", justifyContent: "center" },
   patientHint: { fontSize: 11, marginTop: 9 },
   infusionCard: { flexDirection: "row", alignItems: "center", gap: 12 },
   infusionIcon: {
@@ -919,11 +1030,15 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   routeText: { fontSize: 12 },
-  freqText: { fontSize: 12 },
+  freqText: { fontSize: 12.5, flex: 1, minWidth: 0, lineHeight: 17 },
   doseCalcRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-end",
+    // O2: a long figure + max-dose box wrap instead of squeezing
+    // the dose into a narrow column.
+    flexWrap: "wrap",
+    gap: 10,
   },
   calcLabel: { fontSize: 11, marginBottom: 2 },
   calcValue: { fontSize: 24, letterSpacing: -0.5 },

@@ -31,6 +31,7 @@ import { ProfessionalFooter } from "@/components/ProfessionalFooter";
 import { DRUGS } from "@/constants/allDrugs";
 import { LESIONS } from "@/constants/lesionPathways";
 import { matchesDrugQuery } from "@/lib/search";
+import { STREPTOKINASE_LOCAL_PROTOCOL_WARNING } from "@/lib/doseOrdering";
 import { scorePhoenix, PHOENIX_WARNING } from "@/lib/phoenix";
 import { checkPreparedDose } from "@/lib/doseCheck";
 import { bigScore as calcBigScore, bigMortality, BIG_NOTE, visScore as calcVisScore, VIS_NOTE, nutritionClass, SAM_NOTE } from "@/lib/scores";
@@ -58,6 +59,7 @@ import { BackupTool } from "@/components/features/BackupTool";
 import { LibraryTool } from "@/components/features/LibraryTool";
 import { VentCalcTool } from "@/components/features/VentCalcTool";
 import { VialCheckTool } from "@/components/features/VialCheckTool";
+import { AI_PHOTO_FEATURES_ENABLED, LAB_TOOL_TITLE } from "@/constants/features";
 import { MyNotesTool } from "@/components/features/MyNotesTool";
 import { StudyHub } from "@/components/study/StudyHub";
 import { PatientSafetyHub } from "@/components/safety/PatientSafetyHub";
@@ -110,7 +112,7 @@ function estimatePercentile(val: number, refs: [number,number,number,number,numb
   else if (val<p50){label="15th–50th percentile";color="#16A34A";note="Low-normal range";band=2;}
   else if (val<p85){label="50th–85th percentile";color="#16A34A";note="Normal range";band=3;}
   else if (val<p97){label="85th–97th percentile";color="#D97706";note="Above average — assess for obesity risk";band=4;}
-  else{label=">97th percentile";color="#DC2626";note="Obese range — clinical review recommended";band=5;}
+  else{label=">97th percentile";color="#DC2626";note="Well above expected weight-for-age — weight-for-age does not define obesity; assess BMI-for-age";band=5;}
   return{label,color,note,zscore:zRounded,nutritionStatus,nutritionColor,samAlert,band};
 }
 
@@ -151,31 +153,8 @@ const VITALS_TABLE = [
   {age:"Adolescent (≥12 yr)",hr:"60–100",sbp:"100–135",rr:"12–16",map:"70–90"},
 ];
 
-// ─── Renal / Hepatic ──────────────────────────────────────────────────────────
-const RENAL_DRUGS = [
-  {drug:"Amikacin",adj:"Extend interval: CrCl 10–50 → q36h; CrCl <10 → q48h. Monitor troughs.",alert:"high"},
-  {drug:"Gentamicin",adj:"Extend interval: CrCl 10–50 → q36h; CrCl <10 → q48h. Monitor levels.",alert:"high"},
-  {drug:"Vancomycin",adj:"CrCl 10–50: q24–48h. CrCl <10: q48–96h. AUC/MIC monitoring preferred.",alert:"high"},
-  {drug:"Meropenem",adj:"CrCl 26–50: normal dose q12h. CrCl 10–25: ½ dose q12h. CrCl <10: ½ dose q24h.",alert:"moderate"},
-  {drug:"Ceftazidime",adj:"CrCl 10–50: 50% dose q12h. CrCl <10: 50% dose q24h.",alert:"moderate"},
-  {drug:"Metronidazole",adj:"Severe renal failure: monitor for neurotoxicity. No dose change routinely.",alert:"low"},
-  {drug:"Acyclovir",adj:"CrCl 10–50: reduce dose 50%. CrCl <10: reduce dose 75%. Ensure adequate hydration.",alert:"moderate"},
-  {drug:"Furosemide",adj:"May need higher doses in renal failure. Avoid in anuria. Monitor electrolytes.",alert:"moderate"},
-  {drug:"Midazolam",adj:"Metabolite accumulates in renal failure. Reduce dose and monitor CNS depression.",alert:"moderate"},
-  {drug:"Morphine",adj:"Active metabolite (M6G) accumulates. Avoid or reduce dose by 50% in CrCl <30.",alert:"high"},
-  {drug:"Fentanyl",adj:"Preferred opioid in renal failure — minimal active metabolites. Titrate carefully.",alert:"low"},
-  {drug:"Omeprazole",adj:"No significant renal adjustment required for standard doses. (Ranitidine removed — withdrawn in many markets, no HL24e formulary entry.)",alert:"low"},
-];
-const HEPATIC_DRUGS = [
-  {drug:"Midazolam",adj:"Hepatic metabolism impaired — reduce dose 30–50%. Prolonged sedation risk.",alert:"high"},
-  {drug:"Fentanyl",adj:"Use with caution; hepatic metabolism — monitor for accumulation.",alert:"moderate"},
-  {drug:"Morphine",adj:"Reduce dose in hepatic failure. Risk of encephalopathy.",alert:"high"},
-  {drug:"Metronidazole",adj:"Severe hepatic failure: reduce dose by 50%. Risk of encephalopathy.",alert:"moderate"},
-  {drug:"Paracetamol",adj:"Avoid or reduce dose significantly in severe hepatic failure. Hepatotoxic in overdose.",alert:"high"},
-  {drug:"Amiodarone",adj:"Use with caution — hepatotoxic. Monitor LFTs regularly.",alert:"moderate"},
-  {drug:"Carbamazepine",adj:"May worsen hepatic failure. Monitor LFTs.",alert:"moderate"},
-  {drug:"Fluconazole",adj:"Use with caution — hepatotoxic in high doses. Reduce dose in severe dysfunction.",alert:"moderate"},
-];
+// Renal/hepatic drug tables removed 2026-12-20 (J6/J7): abbreviated unverified
+// summaries must not sit beside a calculator — each drug's monograph/pharmacy.
 function crclSeverity(v: number) {
   // CKD G-categories (KDIGO) — a category is NOT a CKD diagnosis: CKD also
   // needs chronicity (>3 months) and cause/albuminuria assessment. eGFR is
@@ -267,174 +246,41 @@ const WAT1_CALM_TIME = [
 // ─── Tool metadata ─────────────────────────────────────────────────────────────
 // ─── Pain & Sedation scales (verified content — see nursing-scales-research.md) ──
 // FLACC — Merkel et al., Pediatr Nurs 1997. Each category scored 0–2; total 0–10.
+// Descriptors below are short own-word bedside prompts for the cited
+// published scales, not the instruments' original text. Score against
+// your unit's official chart where one is in use.
 const FLACC_ITEMS: {name:string;options:string[]}[] = [
-  {name:"Face",options:["No particular expression or smile","Occasional grimace or frown, withdrawn, disinterested","Frequent to constant quivering chin, clenched jaw"]},
-  {name:"Legs",options:["Normal position or relaxed","Uneasy, restless, tense","Kicking, or legs drawn up"]},
-  {name:"Activity",options:["Lying quietly, normal position, moves easily","Squirming, shifting back and forth, tense","Arched, rigid or jerking"]},
-  {name:"Cry",options:["No cry (awake or asleep)","Moans or whimpers; occasional complaint","Crying steadily, screams or sobs, frequent complaints"]},
-  {name:"Consolability",options:["Content, relaxed","Reassured by occasional touching, hugging or being talked to, distractible","Difficult to console or comfort"]},
+  {name:"Face",options:["Settled, or smiling","Grimaces or frowns at times; looks withdrawn","Chin trembling or jaw clenched, often or constantly"]},
+  {name:"Legs",options:["Relaxed, usual posture","Tense or restless","Kicking, or pulled up"]},
+  {name:"Activity",options:["Quiet, moves easily","Squirming, tense, shifting about","Arched, stiff or jerking"]},
+  {name:"Cry",options:["Not crying","Whimpering or moaning, odd complaint","Steady crying, screams or sobs"]},
+  {name:"Consolability",options:["Content and relaxed","Settles with touch, cuddle or talking","Hard to comfort"]},
 ];
-// COMFORT-B — Ista et al., Pediatr Crit Care Med 2005 (audit S-9 citation fix). Six items scored 1–5 after a
+// COMFORT-B — Ista et al., Pediatr Crit Care Med 2005. Six items 1–5 after a
 // 2-minute observation; total 6–30. Only ONE of Respiratory response / Crying is scored.
 const COMFORTB_FIXED: {name:string;options:string[]}[] = [
-  {name:"Alertness",options:["Deeply asleep","Lightly asleep","Drowsy","Fully awake and alert","Hyperalert"]},
-  {name:"Calmness / Agitation",options:["Calm","Slightly anxious","Anxious","Very anxious","Panicky"]},
+  {name:"Alertness",options:["Fast asleep","Light sleep","Sleepy","Awake and alert","Over-alert"]},
+  {name:"Calmness / Agitation",options:["Settled","A little anxious","Anxious","Very anxious","Panicky"]},
 ];
-const COMFORTB_RESP: string[] = ["No coughing and no spontaneous respiration","Spontaneous respiration with little or no response to ventilation","Occasional cough or resistance to ventilator","Actively breathes against ventilator or coughs regularly","Fights ventilator, cough or choking"];
-const COMFORTB_CRYING: string[] = ["Quiet breathing, no crying","Sobbing or gasping","Moaning","Crying","Screaming"];
+const COMFORTB_RESP: string[] = ["No cough, no own breathing effort","Breathes, barely reacts to the ventilator","Coughs now and then, or some resistance","Often coughs or breathes against it","Fighting it, coughing or choking"];
+const COMFORTB_CRYING: string[] = ["Breathing quietly","Sobs or gasps","Moans","Cries","Screams"];
 const COMFORTB_REST: {name:string;options:string[]}[] = [
-  {name:"Physical movement",options:["No movement","Occasional, slight movements","Frequent, slight movements","Vigorous movement limited to extremities","Vigorous movements including torso and head"]},
-  {name:"Muscle tone",options:["Muscles totally relaxed, no muscle tone","Reduced muscle tone","Normal muscle tone","Increased muscle tone and flexion of fingers and toes","Extreme muscle rigidity and flexion of fingers and toes"]},
-  {name:"Facial tension",options:["Facial muscle totally relaxed","Facial muscle tone normal; no facial muscle tension evident","Tension evident in some facial muscles","Tension evident throughout facial muscles","Facial muscles contorted and grimacing"]},
+  {name:"Physical movement",options:["Still","Small movements now and then","Small movements often","Strong limb movements","Strong movements, trunk and head too"]},
+  {name:"Muscle tone",options:["Floppy","Tone reduced","Tone normal","Tone up; fingers and toes flexed","Rigid; fingers and toes flexed"]},
+  {name:"Facial tension",options:["Face fully relaxed","Face normal, no tension","Some facial tension","Tension across the face","Face screwed up, grimacing"]},
 ];
-// SAS — Riker Sedation-Agitation Scale, Riker et al., Crit Care Med 1999. Plain 1–7.
+// SAS — Riker et al., Crit Care Med 1999. Plain 1–7.
 const SAS_LEVELS: {score:number;level:string;desc:string}[] = [
-  {score:7,level:"Dangerous agitation",desc:"Pulling at ET tube, trying to remove catheters, climbing over bedrails, striking at staff, thrashing side-to-side"},
-  {score:6,level:"Very agitated",desc:"Does not calm despite frequent verbal reminding of limits, requires physical restraints, may bite the ETT"},
-  {score:5,level:"Agitated",desc:"Anxious or mildly agitated, attempts to sit up, calms down to verbal instructions"},
-  {score:4,level:"Calm and cooperative",desc:"Calm, awakens easily, follows commands"},
-  {score:3,level:"Sedated",desc:"Difficult to arouse; awakens to verbal stimuli or gentle shaking but drifts off again; follows simple commands"},
-  {score:2,level:"Very sedated",desc:"Arouses to physical stimuli but does not communicate or follow commands"},
-  {score:1,level:"Unarousable",desc:"Minimal or no response to noxious stimuli, does not communicate or follow commands"},
+  {score:7,level:"Dangerous agitation",desc:"Grabbing at tube or lines, climbing rails, thrashing, striking out"},
+  {score:6,level:"Very agitated",desc:"Will not settle despite repeated reminders; restraint needed; may bite the tube"},
+  {score:5,level:"Agitated",desc:"Anxious, tries to sit up, but settles when spoken to"},
+  {score:4,level:"Calm and cooperative",desc:"Settled, wakes easily, does as asked"},
+  {score:3,level:"Sedated",desc:"Hard to wake; responds to voice or gentle shake, then drifts off"},
+  {score:2,level:"Very sedated",desc:"Responds to touch only; no communication or commands"},
+  {score:1,level:"Unarousable",desc:"Little or no response even to a painful stimulus"},
 ];
-// Wong-Baker FACES — Wong & Baker 1988. Self-report faces scale, usually age ≥3 years.
-// Six faces scored 0,2,4,6,8,10. Faces are drawn with react-native-svg (flat design).
-const WONGBAKER_FACES: {score:number;label:string;band:string;hint:string;color:string}[] = [
-  {score:0,label:"No hurt",band:"No pain",hint:"Routine reassessment",color:"#16A34A"},
-  {score:2,label:"Hurts a little bit",band:"Mild pain",hint:"Comfort measures, reassess",color:"#65A30D"},
-  {score:4,label:"Hurts a little more",band:"Mild pain",hint:"Comfort measures, reassess",color:"#D97706"},
-  {score:6,label:"Hurts even more",band:"Moderate pain",hint:"Analgesia per orders, reassess",color:"#EA580C"},
-  {score:8,label:"Hurts a whole lot",band:"Severe pain",hint:"Urgent analgesia, notify prescriber, close reassessment",color:"#DC2626"},
-  {score:10,label:"Hurts worst",band:"Severe pain",hint:"Urgent analgesia, notify prescriber, close reassessment",color:"#DC2626"},
-];
-// Face artwork per score: head fill grades green → yellow → orange → red; the mouth
-// curve flattens from a smile into a deep frown; 8 adds downturned brows, 10 adds
-// raised inner brows + tears (crying).
-const WB_FACE_ART: Record<number,{fill:string;stroke:string;mouth:string;brows?:string[];tears?:boolean}> = {
-  0:{fill:"#4ADE80",stroke:"#16A34A",mouth:"M 30 60 Q 50 82 70 60"},
-  2:{fill:"#A3E635",stroke:"#65A30D",mouth:"M 32 63 Q 50 76 68 63"},
-  4:{fill:"#FACC15",stroke:"#CA8A04",mouth:"M 33 66 Q 50 71 67 66"},
-  6:{fill:"#FB923C",stroke:"#EA580C",mouth:"M 33 69 Q 50 65 67 69"},
-  8:{fill:"#F97316",stroke:"#C2410C",mouth:"M 30 68 Q 40 61 50 68 Q 60 75 70 68",brows:["M 26 34 L 44 38","M 74 34 L 56 38"]},
-  10:{fill:"#EF4444",stroke:"#B91C1C",mouth:"M 30 77 Q 50 57 70 77",brows:["M 26 37 L 44 30","M 74 37 L 56 30"],tears:true},
-};
-function WongBakerFace({score,size}:{score:number;size:number}) {
-  const art = WB_FACE_ART[score];
-  const feature = "#1F2937";
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Circle cx={50} cy={50} r={46} fill={art.fill} stroke={art.stroke} strokeWidth={2.5}/>
-      {art.brows?.map((d,i)=>(
-        <Path key={i} d={d} stroke={feature} strokeWidth={3.5} strokeLinecap="round" fill="none"/>
-      ))}
-      <Circle cx={35} cy={44} r={4.2} fill={feature}/>
-      <Circle cx={65} cy={44} r={4.2} fill={feature}/>
-      {art.tears&&(<>
-        <Ellipse cx={35} cy={58} rx={3.4} ry={6} fill="#38BDF8"/>
-        <Ellipse cx={65} cy={58} rx={3.4} ry={6} fill="#38BDF8"/>
-      </>)}
-      <Path d={art.mouth} stroke={feature} strokeWidth={4} strokeLinecap="round" fill="none"/>
-    </Svg>
-  );
-}
-// ─── Braden Q & Humpty Dumpty (verified content — see nursing-scales-supplement.md) ──
-// Braden Q — Curley et al., Nurs Res 2003. Seven subscales, each scored 1–4
-// (1 = most impaired); total 7–28; ≤16 = at risk. Albumin printed in g/dL.
-const BRADENQ_SUBSCALES: {name:string;options:string[]}[] = [
-  {name:"Mobility",options:[
-    "Completely immobile: does not make even slight changes in body or extremity position without assistance",
-    "Very limited: makes occasional slight changes in body or extremity position but unable to completely turn self",
-    "Slightly limited: makes frequent though slight changes in body or extremity position independently",
-    "No limitations: makes major and frequent changes in position without assistance"]},
-  {name:"Activity",options:[
-    "Bedfast: confined to bed",
-    "Chair fast: ability to walk severely limited or nonexistent; cannot bear own weight and/or must be assisted into chair or wheelchair",
-    "Walks occasionally: walks occasionally during day, but for very short distances, with or without assistance; spends majority of each shift in bed or chair",
-    "Walks frequently: all patients too young to ambulate OR walks outside the room at least twice a day and inside room at least once every 2 hours during waking hours"]},
-  {name:"Sensory Perception",options:[
-    "Completely limited: unresponsive (does not moan, flinch, or grasp) to painful stimuli due to diminished level of consciousness or sedation, OR limited ability to feel pain over most of body surface",
-    "Very limited: responds only to painful stimuli; cannot communicate discomfort except by moaning or restlessness, OR has a sensory impairment which limits the ability to feel pain or discomfort over ½ of body",
-    "Slightly limited: responds to verbal commands, but cannot always communicate discomfort or need to be turned, OR has some sensory impairment which limits ability to feel pain or discomfort in 1 or 2 extremities",
-    "No impairment: responds to verbal commands; has no sensory deficit which limits ability to feel or communicate pain or discomfort"]},
-  {name:"Moisture",options:[
-    "Constantly moist: skin kept moist almost constantly by perspiration, urine, drainage etc.; dampness detected every time patient is moved or turned",
-    "Very moist: skin often, but not always, moist; linen must be changed at least every 8 hours",
-    "Occasionally moist: skin occasionally moist, requiring a linen change every 12 hours",
-    "Rarely moist: skin usually dry; routine diaper changes; linen only requires changing every 24 hours"]},
-  {name:"Friction–Shear",options:[
-    "Significant problem: spasticity, contracture, itching or agitation leads to almost constant thrashing and friction; requires moderate to maximum assistance in moving; complete lifting without sliding against sheets is impossible; frequently slides down in bed or chair, requiring frequent repositioning with maximum assistance",
-    "Problem: moves feebly or requires minimum assistance; during a move skin probably slides to some extent against sheets, chair, restraints or other devices; maintains relatively good position in chair or bed most of the time but occasionally slides down",
-    "Potential problem: moves in bed and in chair independently and has sufficient muscle strength to lift up completely during a move; maintains good position in bed or chair at all times",
-    "No apparent problem: moves in bed and chair independently and can be lifted completely during a position change; maintains good position at all times"]},
-  {name:"Nutrition",options:[
-    "Very poor: NPO and/or maintained on clear liquids or IVs for more than 5 days, OR albumin <2.5 g/dL, OR never eats a complete meal; rarely eats more than ½ of any food offered; protein intake includes only 2 servings of meat or dairy products per day; takes fluids poorly; does not take a liquid dietary supplement",
-    "Inadequate: is on liquid diet or tube feedings/TPN which provide inadequate calories and minerals for age, OR albumin <3 g/dL, OR rarely eats a complete meal and generally eats only about ½ of any food offered; protein intake includes only 3 servings of meat or dairy products per day; occasionally will take a dietary supplement",
-    "Adequate: is on tube feedings or TPN which provide adequate calories and minerals for age, OR eats over half of most meals; eats a total of 4 servings of protein (meat, dairy products) each day; occasionally will refuse a meal but will usually take a supplement if offered",
-    "Excellent: is on a normal diet providing adequate calories for age (e.g., eats/drinks most of every meal/feeding); never refuses a meal; usually eats a total of 4 or more servings of meat and dairy products; occasionally eats between meals; does not require supplementation"]},
-  {name:"Tissue Perfusion & Oxygenation",options:[
-    "Extremely compromised: hypotensive (MAP <50 mmHg; <40 in a newborn) OR the patient does not physiologically tolerate position changes",
-    "Compromised: normotensive; oxygen saturation may be <95% OR hemoglobin may be <10 g/dL OR capillary refill may be >2 seconds; serum pH is <7.40",
-    "Adequate: normotensive; oxygen saturation may be <95% OR hemoglobin may be <10 g/dL OR capillary refill may be >2 seconds; serum pH is normal",
-    "Excellent: normotensive; oxygen saturation >95%; normal hemoglobin; capillary refill <2 seconds"]},
-];
-const BRADENQ_PREVENTION: string[] = [
-  "Follow a regular repositioning schedule",
-  "Use an appropriate support surface",
-  "Inspect skin regularly, including under devices",
-  "Check device sites — tubes, masks, leads, splints",
-  "Review nutrition and hydration",
-];
-// Humpty Dumpty Falls Scale — Hill-Rodriguez et al., J Spec Pediatr Nurs 2009.
-// Seven parameters, pick ONE criterion each; total 7–23; ≥12 = high risk.
-const HDFS_PARAMS: {name:string;options:{label:string;points:number}[]}[] = [
-  {name:"Age",options:[
-    {label:"<3 years",points:4},{label:"3 to <7 years",points:3},{label:"7 to <13 years",points:2},{label:"≥13 years",points:1}]},
-  {name:"Gender",options:[
-    {label:"Male",points:2},{label:"Female",points:1}]},
-  {name:"Diagnosis",options:[
-    {label:"Neurological diagnosis",points:4},
-    {label:"Alterations in oxygenation (respiratory diagnosis, dehydration, anemia, anorexia, syncope, dizziness, etc.)",points:3},
-    {label:"Psych / behavioral disorders",points:2},
-    {label:"Other diagnosis",points:1}]},
-  {name:"Cognitive Impairments",options:[
-    {label:"Not aware of limitations",points:3},{label:"Forgets limitations",points:2},{label:"Oriented to own ability",points:1}]},
-  {name:"Environmental Factors",options:[
-    {label:"History of falls, OR infant-toddler placed in bed",points:4},
-    {label:"Patient uses assistive devices, OR infant-toddler in crib / furniture / lighting",points:3},
-    {label:"Patient placed in bed",points:2},
-    {label:"Outpatient area",points:1}]},
-  {name:"Response to Surgery / Sedation / Anesthesia",options:[
-    {label:"Within 24 hours",points:3},{label:"Within 48 hours",points:2},{label:"More than 48 hours / none",points:1}]},
-  {name:"Medication Usage",options:[
-    {label:"Multiple (2 or more) of: sedatives (excluding ICU patients sedated and paralyzed), hypnotics, barbiturates, phenothiazines, antidepressants, laxatives/diuretics, narcotics",points:3},
-    {label:"One of the medications listed above",points:2},
-    {label:"Other medications / none",points:1}]},
-];
-const HDFS_LOW_RISK: string[] = [
-  "Orient patient to the room",
-  "Bed in low position, brakes on",
-  "Side rails ×2 or ×4 up — assess gaps for entrapment",
-  "Non-skid footwear for ambulating patients; appropriate-size clothing",
-  "Assess elimination needs and assist as needed",
-  "Call light within reach — educate patient/family on its use",
-  "Environment clear of unused equipment and hazards; furniture in place",
-  "Assess lighting; leave nightlight on",
-  "Patient & family education available",
-  "Document fall-prevention teaching in the plan of care",
-];
-const HDFS_HIGH_RISK: string[] = [
-  "Identify patient with a “Humpty Dumpty” armband (if ambulatory) and a sign at head of bed/crib",
-  "Educate patient/parents on falls-protocol precautions",
-  "Check patient at minimum every 1 hour",
-  "Accompany patient with ambulation",
-  "Place patient in a developmentally appropriate bed",
-  "Consider moving the patient closer to the nurses' station",
-  "Assess need for 1:1 supervision",
-  "Evaluate medication administration times",
-  "Remove all unused equipment from the room",
-  "Keep bed in the lowest position",
-  "Document in the education record / high-risk care plan",
-];
+// Licensed instruments without a licence (faces pain scale, Braden Q,
+// Humpty Dumpty) were removed for v1 — see J3 copyright report.
 
 // ─── Fluid Balance (I/O chart) ────────────────────────────────────────────────
 const IO_INTAKE_TYPES: string[] = ["IV fluids","Enteral feed","Oral","IV meds & flushes","Blood products"];
@@ -442,7 +288,7 @@ const IO_OUTPUT_TYPES: string[] = ["Urine","NG aspirate","Drain","Stool","Vomitu
 interface IOEntry { id:string; kind:"in"|"out"; type:string; volume:number; time:string }
 
 const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:string}> = {
-  growth:{title:"Growth Charts",icon:"bar-chart-2",color:"#0D9488",subtitle:"WHO Child Growth Standards"},
+  growth:{title:"Growth Charts",icon:"bar-chart-2",color:"#0D9488",subtitle:"Approximate weight-for-age guide — not WHO LMS"},
   vis:{title:"VIS / Cardiac",icon:"heart",color:"#E53E3E",subtitle:"Vasoactive-Inotropic Score"},
   bundles:{title:"PICU Care Bundles",icon:"check-square",color:"#7C3AED",subtitle:"ICU daily checklists"},
   fluids:{title:"IV Fluids",icon:"droplet",color:"#14B8A6",subtitle:"Holliday-Segar · Dehydration · DKA"},
@@ -451,44 +297,42 @@ const TOOL_META: Record<string,{title:string;icon:string;color:string;subtitle:s
   scores:{title:"ICU Scores",icon:"activity",color:"#FF4C60",subtitle:"FOUR · OSI · SIPA · WAT-1"},
   renal:{title:"Renal & Hepatic",icon:"shield",color:"#DC2626",subtitle:"Dose adjustments by organ function"},
   pews:{title:"PEWS Score",icon:"activity",color:"#FF4C60",subtitle:"Brighton PEWS · age-banded HR/RR · standard escalation"},
-  apgar:{title:"APGAR Score",icon:"heart",color:"#EC4899",subtitle:"Neonatal assessment at 1 & 5 min"},
+  apgar:{title:"APGAR Score",icon:"heart",color:"#EC4899",subtitle:"1 & 5 min · colour bands are a convention, resuscitate the baby not the score"},
   // ── New: Clinical Calculators ──────────────────────────────────────────────
   gir:{title:"GIR Calculator",icon:"droplet",color:"#14B8A6",subtitle:"Glucose Infusion Rate · mg/kg/min"},
   "big-score":{title:"BIG Score",icon:"trending-up",color:"#DC2626",subtitle:"Pediatric Trauma Mortality Prediction"},
   "phoenix-sepsis":{title:"Phoenix Sepsis Score 2024",icon:"activity",color:"#7C3AED",subtitle:"Schlapbach et al. JAMA 2024 Criteria"},
   // ── New: ICU Protocols ─────────────────────────────────────────────────────
-  "streptokinase-empyema":{title:"Streptokinase — Empyema",icon:"shield",color:"#0D9488",subtitle:"Intrapleural Fibrinolysis Protocol"},
-  // ── Ventilator & ABG Management ────────────────────────────────────────────
-  "ventilator":{title:"Ventilator & ABG Management",icon:"wind",color:"#2563EB",subtitle:"PALICC 2023 · Harriet Lane · Hamilton C3"},
-  "lab-scan":{title:"Lab Scan — Report Reader",icon:"file-text",color:"#0891B2",subtitle:"Photo or typed values · confirm → flags · history · calcs · X-Ray + ECG"},
+  "streptokinase-empyema":{title:"Streptokinase — Empyema",icon:"shield",color:"#0D9488",subtitle:"Intrapleural fibrinolysis · LOCAL/UNIT protocol — not a published reference"},
+  // ── Ventilator & ABG Reference ────────────────────────────────────────────
+  "ventilator":{title:"Ventilator & ABG Reference",icon:"wind",color:"#2563EB",subtitle:"Lung-protective ventilation · ABG · modes · references shown inside"},
+  "lab-scan":{title:LAB_TOOL_TITLE,icon:"file-text",color:"#0891B2",subtitle:AI_PHOTO_FEATURES_ENABLED?"Photo or typed values · confirm → flags · history · calcs · X-Ray + ECG":"Typed values · confirm → flags · history · calcs · X-Ray + ECG"},
   "ai-assistant":{title:"PeadsCal Assistant",icon:"message-circle",color:"#7C3AED",subtitle:"App data answers · dose verify · gap list"},
   "dose-chart":{title:"Patient Dose Chart",icon:"file-text",color:"#0D9488",subtitle:"One patient · emergency drugs + infusions · share/print"},
   "quiz":{title:"Quiz Mode",icon:"help-circle",color:"#7C3AED",subtitle:"MCQs built from the formulary · offline practice"},
   "syringe-timer":{title:"Syringe Timer",icon:"clock",color:"#0891B2",subtitle:"How long the syringe will last — in-app estimate"},
-  "vent-starter":{title:"Vent Starter Card",icon:"wind",color:"#2563EB",subtitle:"Vt · rate guide · PEEP start · Harriet Lane 24e"},
+  "vent-starter":{title:"Vent Starter Card",icon:"wind",color:"#2563EB",subtitle:"Vt · rate guide · PEEP start"},
   "vent-calc":{title:"Vent Calculations",icon:"wind",color:"#2563EB",subtitle:"Every ventilator formula · computed live · sources shown"},
   "ward-summary":{title:"Ward Handover Summary",icon:"clipboard",color:"#059669",subtitle:"Saved patients on one shareable sheet"},
-  "vial-check":{title:"Vial Photo Check",icon:"camera",color:"#D97706",subtitle:"Read the label · confirm · compare with the formulary"},
+  ...(AI_PHOTO_FEATURES_ENABLED ? {"vial-check":{title:"Vial Photo Check",icon:"camera",color:"#D97706",subtitle:"Read the label · confirm · compare with the formulary"},} : {}),
   "my-notes":{title:"My Notes",icon:"edit-3",color:"#DB2777",subtitle:"Your notes · on this device only"},
   "backup":{title:"Data Backup",icon:"save",color:"#64748B",subtitle:"Profiles + lab history · export / import"},
   "library":{title:"My Library",icon:"book",color:"#64748B",subtitle:"Built-in documents · your bookmarks"},
   // ── New: Nursing batch ─────────────────────────────────────────────────────
-  "pain-sedation":{title:"Pain & Sedation Scores",icon:"thermometer",color:"#DB2777",subtitle:"FLACC · COMFORT-B · SAS (Riker) · Faces"},
+  "pain-sedation":{title:"Pain & Sedation Scores",icon:"thermometer",color:"#DB2777",subtitle:"FLACC · COMFORT-B · SAS (Riker)"},
   "fluid-balance":{title:"Fluid Balance — I/O Chart",icon:"clipboard",color:"#0369A1",subtitle:"Intake & Output · Urine mL/kg/hr"},
-  "braden-q":{title:"Braden Q — Pressure Injury Risk",icon:"layers",color:"#B45309",subtitle:"7 subscales · Total 7–28 · ≤16 at risk"},
-  "humpty-dumpty":{title:"Humpty Dumpty — Falls Risk",icon:"alert-triangle",color:"#65A30D",subtitle:"Score 7–23 · ≥12 high risk · Falls prevention (AOP.02.00)"},
   // ── PCICU / Cardiac Surgery batch ──────────────────────────────────────────
-  pcicu:{title:"PCICU · Cardiac Surgery",icon:"heart",color:"#E53E3E",subtitle:"Post-op cardiac hub · ICU Cardiac Information Folder"},
-  "lesion-pathways":{title:"Lesion Post-Op Pathways",icon:"heart",color:"#E53E3E",subtitle:`${LESIONS.length} operations · SpO2 targets · ICU Cardiac Information Folder`},
+  pcicu:{title:"PCICU · Cardiac Surgery",icon:"heart",color:"#E53E3E",subtitle:"Post-op cardiac hub · pathways in PeadsCal's own words, problem cards labelled per card"},
+  "lesion-pathways":{title:"Lesion Post-Op Pathways",icon:"heart",color:"#E53E3E",subtitle:`${LESIONS.length} operations · SpO2 targets · PeadsCal's own words, Nelson 22e / Harriet Lane 24e reference`},
   handover:{title:"STICH Handover",icon:"repeat",color:"#0D9488",subtitle:"Theatre → ICU handover · S.T.I.C.H. protocol"},
   jet:{title:"JET Protocol",icon:"activity",color:"#DC2626",subtitle:"Junctional ectopic tachycardia · post-op"},
   lcos:{title:"Low Cardiac Output (LCOS)",icon:"trending-down",color:"#EA580C",subtitle:"CO = HR × SV · recognise & first steps"},
   "postop-htn":{title:"Post-Op Hypertension",icon:"trending-up",color:"#B45309",subtitle:"BP limits · esmolol & SNP titration"},
   "pht-crisis":{title:"Pulmonary Hypertension Crisis",icon:"wind",color:"#7C3AED",subtitle:"Crisis signs & immediate actions"},
   pacing:{title:"Epicardial Pacing Helper",icon:"zap",color:"#0369A1",subtitle:"Modes · hourly record · threshold checks"},
-  "drain-tracker":{title:"Chest Drain Tracker",icon:"clipboard",color:"#0369A1",subtitle:"Drain losses mL/kg · removal analgesia"},
+  "drain-tracker":{title:"Chest Drain Tracker",icon:"clipboard",color:"#0369A1",subtitle:"Drain losses mL/kg · thresholds are LOCAL protocol, not book figures"},
   "open-chest":{title:"Open Chest & Closure",icon:"unlock",color:"#B91C1C",subtitle:"Open-chest care · PICU chest closure"},
-  "blood-products":{title:"Post-Bypass Blood Products",icon:"droplet",color:"#B91C1C",subtitle:"PRBC · FFP · platelets · cryoprecipitate"},
+  "blood-products":{title:"Post-Bypass Blood Products",icon:"droplet",color:"#B91C1C",subtitle:"UNIT PRACTICE (written unit source pending) · PRBC · FFP · platelets · cryoprecipitate"},
   // ── Dose verification (was missing — header fell back to generic "Tool") ──
   "dose-check":{title:"Dose Double-Check",icon:"check-circle",color:"#059669",subtitle:"Verify a prepared dose · weight-based range check"},
   // ── v14 hubs ───────────────────────────────────────────────────────────────
@@ -977,7 +821,7 @@ export default function ToolDetailScreen() {
   const apgarTotal = apgarComplete ? (apgarA??0)+(apgarP??0)+(apgarG??0)+(apgarAc??0)+(apgarR??0) : null;
   const apgarItems = [
     {key:"Appearance",setter:setApgarA,value:apgarA,options:[{score:0,label:"Pale / Blue"},{score:1,label:"Pink body, Blue extremities"},{score:2,label:"Completely Pink"}]},
-    {key:"Pulse",setter:setApgarP,value:apgarP,options:[{score:0,label:"Absent"},{score:1,label:"< 100 bpm"},{score:2,label:"> 100 bpm"}]},
+    {key:"Pulse",setter:setApgarP,value:apgarP,options:[{score:0,label:"Absent"},{score:1,label:"< 100 bpm"},{score:2,label:"≥ 100 bpm"}]},
     {key:"Grimace",setter:setApgarG,value:apgarG,options:[{score:0,label:"No response"},{score:1,label:"Grimace / feeble cry"},{score:2,label:"Cry, sneeze, cough"}]},
     {key:"Activity",setter:setApgarAc,value:apgarAc,options:[{score:0,label:"Flaccid / Limp"},{score:1,label:"Some flexion"},{score:2,label:"Active movement"}]},
     {key:"Respiration",setter:setApgarR,value:apgarR,options:[{score:0,label:"Absent"},{score:1,label:"Weak / irregular / gasping"},{score:2,label:"Good, strong cry"}]},
@@ -1050,7 +894,7 @@ export default function ToolDetailScreen() {
   });
 
   // ── Pain & Sedation state ─────────────────────────────────────────────────
-  const [psTab,setPsTab] = useState<"flacc"|"comfortb"|"sas"|"faces">("flacc");
+  const [psTab,setPsTab] = useState<"flacc"|"comfortb"|"sas">("flacc");
   const [flacc,setFlacc] = useState<(number|null)[]>([null,null,null,null,null]);
   const flaccTotal = flacc.every(v=>v!==null) ? flacc.reduce((a,b)=>a+(b??0),0) : null;
   const flaccResult = flaccTotal===null?null:flaccTotal===0?{label:"Relaxed and comfortable",sub:"Routine reassessment",color:"#16A34A"}:flaccTotal<=3?{label:"Mild discomfort",sub:"Comfort measures, reassess",color:"#F59E0B"}:flaccTotal<=6?{label:"Moderate pain",sub:"Analgesic intervention per protocol, reassess",color:"#EA580C"}:{label:"Severe pain / discomfort",sub:"Prompt analgesia, notify prescriber, close reassessment",color:"#DC2626"};
@@ -1065,16 +909,7 @@ export default function ToolDetailScreen() {
   const comfortResult = comfortTotal===null?null:comfortTotal<=10?{label:"Possible over-sedation",sub:"Review sedation depth and infusion rates",color:"#D97706"}:comfortTotal<=22?{label:"Indeterminate (grey zone)",sub:"Interpret with clinical judgement (NISS) alongside the score",color:"#0284C7"}:{label:"Possible under-sedation",sub:"Assess pain / distress and review the sedation plan",color:"#DC2626"};
   const [sasLevel,setSasLevel] = useState<number|null>(null);
   const sasSelected = sasLevel!==null ? SAS_LEVELS.find(l=>l.score===sasLevel) : undefined;
-  const [facesScore,setFacesScore] = useState<number|null>(null);
-  const facesSelected = facesScore!==null ? WONGBAKER_FACES.find(f=>f.score===facesScore) : undefined;
 
-  // ── Braden Q & Humpty Dumpty state ────────────────────────────────────────
-  const [braden,setBraden] = useState<(number|null)[]>([null,null,null,null,null,null,null]);
-  const bradenTotal = braden.every(v=>v!==null) ? braden.reduce((a,b)=>a+(b??0),0) : null;
-  const bradenAtRisk = bradenTotal!==null&&bradenTotal<=16;
-  const [hdfs,setHdfs] = useState<(number|null)[]>(HDFS_PARAMS.map(()=>null));
-  const hdfsTotal = hdfs.every(v=>v!==null) ? hdfs.reduce((a,b)=>a+(b??0),0) : null;
-  const hdfsHigh = hdfsTotal!==null&&hdfsTotal>=12;
   // Streptokinase (local protocol) inputs
   const [strepAge,setStrepAge] = useState("");
   const [strepWt,setStrepWt] = useState(weightConfirmed?weight.toString():"");
@@ -1120,8 +955,7 @@ export default function ToolDetailScreen() {
     setPhxLactate(""); setPhxMAP(""); setPhxPlatelets(""); setPhxINR("");
     setPhxDDimer(""); setPhxFibrinogen(""); setPhxGCS(""); setPhxPupilsFixed(null);
     setFlacc([null,null,null,null,null]); setComfortVent(null);
-    setComfort([null,null,null,null,null,null]); setSasLevel(null); setFacesScore(null);
-    setBraden([null,null,null,null,null,null,null]); setHdfs(HDFS_PARAMS.map(()=>null));
+    setComfort([null,null,null,null,null,null]); setSasLevel(null);
     setStrepAge(ageTxt);
   });
   const strepTotalRaw = strepPerKg!==null&&isPlausibleWeightKg(strepWtNum) ? strepPerKg*strepWtNum : null;
@@ -1536,7 +1370,7 @@ export default function ToolDetailScreen() {
                     ))}
                   </View>
                 )}
-                <Text style={c.ref}>Reference: PeadsCal dataset — Harriet Lane 24e / Nelson. This is only a check; the final decision always rests on clinical judgement and a second nurse's verification.</Text>
+                <Text style={c.ref}>Reference: PeadsCal dataset — Harriet Lane 24e / Nelson. This checks against THIS APP'S OWN dataset, not an independent source - a dataset error would pass. Only a check; the final decision always rests on clinical judgement and a second nurse's verification.</Text>
               </View>
             )}
           </View>
@@ -1546,12 +1380,12 @@ export default function ToolDetailScreen() {
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>WHO Child Growth Standards</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Nelson's Pediatrics 22e · Harriet Lane 24e</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Approximate weight-for-age guide — NOT WHO LMS</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Reference: Nelson Pediatrics 22e · Harriet Lane 24e</Text>
             </View>
             <StarButton isFav={isFav("tool-growth")} onToggle={()=>toggleFav({id:"tool-growth",type:"tool",label:"Growth Charts",color:"#0D9488"})} size={18} color="#0D9488"/>
           </View>
-          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Weight-for-Age · Z-score (SD) · Nutritional Status Classification</Text>
+          <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic"}}>Anchor-table approximation, not WHO LMS z-scores. WHO weight-for-age stops at 10 years — over 10 yr these anchors are not WHO; use BMI-for-age. Do not use for dosing or nutrition diagnosis.</Text>
 
           <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm}}>Sex (select — not assumed)</Text>
           <View style={{flexDirection:"row",gap:8}}>
@@ -1682,7 +1516,7 @@ export default function ToolDetailScreen() {
               </View>
             ))}
           </View>
-        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: VIS formula — Gaies et al., Crit Care Med 2010 · Normal vitals by age — PALS 2025 / Harriet Lane 24e</Text>
+        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: VIS formula — Gaies et al., Crit Care Med 2010 · Normal vitals by age - COMPOSITE guide bands, no single exact table; confirm against PALS / Harriet Lane 24e and the child in front of you</Text>
         </View>
       );
 
@@ -1791,7 +1625,7 @@ export default function ToolDetailScreen() {
                 <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Birth weight (g)</Text><TextInput style={inputStyle} value={neoBirthWt} onChangeText={setNeoBirthWt} keyboardType="decimal-pad" placeholder="e.g. 1200" placeholderTextColor={tm}/></View>
               </View>
               {neoEnteredInvalid&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Day of life must be 1–28 and birth weight 300–6000 g — entered values outside this are not used; no neonatal estimate is shown.</Text>}
-              {neoRange&&<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tp,fontWeight:"700"}}>HL Table 18.3 estimate: {neoRange.lo}–{neoRange.hi} mL/kg/day{neoWtConsistent?` = ${Math.round(neoRange.lo*neoWtKg)}–${Math.round(neoRange.hi*neoWtKg)} mL/day at ${neoWtKg} kg`:""} (adjust for insensible losses, gestation, humidity, feeds and local neonatal protocol)</Text>}
+              {neoRange&&<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tp,fontWeight:"700"}}>HL Table 18.3 ESTIMATE (cell-for-cell re-audit pending): {neoRange.lo}–{neoRange.hi} mL/kg/day{neoWtConsistent?` = ${Math.round(neoRange.lo*neoWtKg)}–${Math.round(neoRange.hi*neoWtKg)} mL/day at ${neoWtKg} kg`:""} (adjust for insensible losses, gestation, humidity, feeds and local neonatal protocol)</Text>}
               {neoRange&&!neoWtConsistent&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ No mL/day total: patient weight {fluidWt.trim() === "" ? "is blank" : `${fluidWtNum} kg`} is implausible or contradicts birth weight {neoBirthWtNum} g (expected current weight roughly {+(neoBirthKg*0.7).toFixed(2)}–{+(neoBirthKg*1.6).toFixed(2)} kg) — re-check both weights (kg vs grams). Use the mL/kg/day range only until they agree.</Text>}
             </View>
           )}
@@ -2010,7 +1844,7 @@ export default function ToolDetailScreen() {
               <View style={{backgroundColor:isDark?"#1C0A0A":"#FFF1F1",borderColor:isDark?"#4A1A1A":"#FCA5A5",borderWidth:1.5,borderRadius:12,padding:14}}>
                 <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#DC2626",marginBottom:4}}>Schwartz eGFR (Paediatric)</Text>
                 <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginBottom:10,fontStyle:"italic"}}>eGFR = 0.413 × Height(cm) / Serum Creatinine(mg/dL) — k=0.413 only for ENZYMATIC creatinine, ages 1–16 yr (HL Ch.19; HL prefers CKiD U25 for CKD ages 1–25). Use with caution in AKI, abnormal muscle mass, liver disease or prematurity — eGFR assumes steady state.</Text>
-                <Text style={{fontSize: Math.round(11.5 * activeTextScale),color:"#DC2626",fontWeight:"700",marginBottom:10}}>⚠ eGFR is indexed (mL/min/1.73m²) and is NOT absolute CrCl (mL/min). The drug table below is written in CrCl thresholds — do not plug this eGFR straight into it; convert/confirm with pharmacy, especially at extremes of size.</Text>
+                <Text style={{fontSize: Math.round(11.5 * activeTextScale),color:"#DC2626",fontWeight:"700",marginBottom:10}}>⚠ eGFR is indexed (mL/min/1.73m²) and is NOT absolute CrCl (mL/min). Many monographs use CrCl thresholds — do not plug this eGFR straight into them; convert/confirm with pharmacy, especially at extremes of size.</Text>
                 <View style={{flexDirection:"row",gap:8}}>
                   <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Height (cm)</Text><TextInput style={inputStyle} value={crclHt} onChangeText={setCrclHt} keyboardType="decimal-pad" placeholder="e.g. 90" placeholderTextColor={tm}/></View>
                   <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Creatinine (mg/dL)</Text><TextInput style={inputStyle} value={crclCr} onChangeText={setCrclCr} keyboardType="decimal-pad" placeholder="e.g. 0.5" placeholderTextColor={tm}/></View>
@@ -2018,18 +1852,7 @@ export default function ToolDetailScreen() {
                 {(crclCr.trim()!==""||crclHt.trim()!=="")&&!schwartzPlausible&&<Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"700"}}>⚠ Enter height 30–210 cm and creatinine 0.1–15 mg/dL — implausible entries are not calculated.</Text>}
                 {schwartz!==null&&<View style={{backgroundColor:crclSeverity(schwartz).color+"15",borderColor:crclSeverity(schwartz).color+"40",borderWidth:1.5,borderRadius:10,padding:12,alignItems:"center",marginTop:8}}><Text style={{fontSize: Math.round(18 * activeTextScale),fontWeight:"900",color:crclSeverity(schwartz).color}}>eGFR = {schwartz} mL/min/1.73m²</Text><Text style={{fontSize: Math.round(13 * activeTextScale),color:tm,marginTop:4}}>{crclSeverity(schwartz).label}</Text></View>}
               </View>
-              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:tp,marginTop:4}}>Drug Adjustments in Renal Failure (abbreviated — UNVERIFIED summary, confirm in formulary/pharmacy)</Text>
-              {RENAL_DRUGS.map(d=>(
-                <View key={d.drug} style={{borderLeftWidth:3,borderLeftColor:d.alert==="high"?"#DC2626":d.alert==="moderate"?"#D97706":"#16A34A",backgroundColor:isDark?"#041B16":"#F8FAFC",borderRadius:8,padding:12,marginBottom:4}}>
-                  <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:4}}>
-                    <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>{d.drug}</Text>
-                    <View style={{backgroundColor:d.alert==="high"?"#DC262620":d.alert==="moderate"?"#D9770620":"#16A34A20",borderRadius:6,paddingHorizontal:8,paddingVertical:3}}>
-                      <Text style={{fontSize: Math.round(10 * activeTextScale),fontWeight:"700",color:d.alert==="high"?"#DC2626":d.alert==="moderate"?"#D97706":"#16A34A"}}>{d.alert==="high"?"HIGH RISK":d.alert==="moderate"?"CAUTION":"LOW RISK"}</Text>
-                    </View>
-                  </View>
-                  <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,lineHeight:18}}>{d.adj}</Text>
-                </View>
-              ))}
+              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,lineHeight:18,marginTop:6}}>No abbreviated adjustment table is shown: renal/hepatic changes are drug-, indication- and function-specific. Check each drug in the current formulary monograph and confirm with pharmacy.</Text>
             </>
           )}
           {renalTab==="hepatic"&&(
@@ -2038,21 +1861,10 @@ export default function ToolDetailScreen() {
                 <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:"#D97706",marginBottom:6}}>Hepatic Failure — General Principles</Text>
                 <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,lineHeight:20}}>{"• Most sedatives, opioids, and antimicrobials are hepatically metabolised\n• Child-Pugh score guides severity: A (5–6), B (7–9), C (10–15)\n• Avoid nephrotoxic drugs — hepatorenal syndrome risk\n• Monitor coagulation (PT/INR) and ammonia regularly\n• Anticipate prolonged drug effect — titrate slowly"}</Text>
               </View>
-              <Text style={{fontSize: Math.round(14 * activeTextScale),fontWeight:"700",color:tp,marginTop:4}}>Drug Adjustments in Hepatic Failure (abbreviated — UNVERIFIED summary, confirm in formulary/pharmacy)</Text>
-              {HEPATIC_DRUGS.map(d=>(
-                <View key={d.drug} style={{borderLeftWidth:3,borderLeftColor:d.alert==="high"?"#DC2626":"#D97706",backgroundColor:isDark?"#041B16":"#F8FAFC",borderRadius:8,padding:12,marginBottom:4}}>
-                  <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginBottom:4}}>
-                    <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp}}>{d.drug}</Text>
-                    <View style={{backgroundColor:d.alert==="high"?"#DC262620":"#D9770620",borderRadius:6,paddingHorizontal:8,paddingVertical:3}}>
-                      <Text style={{fontSize: Math.round(10 * activeTextScale),fontWeight:"700",color:d.alert==="high"?"#DC2626":"#D97706"}}>{d.alert==="high"?"HIGH RISK":"CAUTION"}</Text>
-                    </View>
-                  </View>
-                  <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,lineHeight:18}}>{d.adj}</Text>
-                </View>
-              ))}
+              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,lineHeight:18,marginTop:6}}>No abbreviated adjustment table is shown: renal/hepatic changes are drug-, indication- and function-specific. Check each drug in the current formulary monograph and confirm with pharmacy.</Text>
             </>
           )}
-        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: eGFR — Harriet Lane 24e Ch.19 (Schwartz k=0.413 enzymatic, ages 1–16; CKiD U25 preferred in CKD) · Renal/hepatic table below is an abbreviated unverified summary — verify each drug in the formulary</Text>
+        <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center",marginTop:10}}>Ref: eGFR — Harriet Lane 24e Ch.19 (Schwartz k=0.413 enzymatic, ages 1–16; CKiD U25 preferred in CKD) · Drug adjustments: current monograph + pharmacy, not an abbreviated table</Text>
         </View>
       );
 
@@ -2177,11 +1989,6 @@ export default function ToolDetailScreen() {
             </View>
           )}
 
-          {/* TPN / GIR Reference (ported verbatim from Protocols/Calcs) */}
-          <View style={{backgroundColor:"#05966910",borderColor:"#05966930",borderWidth:1,borderRadius:10,padding:12}}>
-            <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"800",color:"#059669",marginBottom:6}}>TPN / GIR Reference — UNVERIFIED summary (not HL-verified; confirm with dietitian/local TPN protocol)</Text>
-            <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,lineHeight:20}}>{"• Neonates: start GIR 4–6, increase by 1–2 mg/kg/min/day\n• PICU: target GIR 3–5; avoid >8 mg/kg/min (risk of hepatic steatosis)\n• Amino acids: neonates 3–4 g/kg/day; PICU 1.5–2 g/kg/day\n• Lipids (20%): 1–3 g/kg/day; start low and increase\n• Monitor glucose q4–6h; target 5–8 mmol/L (90–145 mg/dL)"}</Text>
-          </View>
 
           {/* Reference ranges */}
           <View style={{backgroundColor:isDark?"#0B352B":"#F8FAFC",borderRadius:10,padding:12,gap:5}}>
@@ -2198,7 +2005,7 @@ export default function ToolDetailScreen() {
               </View>
             ))}
           </View>
-          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Harriet Lane 24e Ch.18 (neonatal GIR only); TPN box above is an unverified summary</Text>
+          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Harriet Lane 24e Ch.18 (neonatal GIR only). TPN amino-acid/lipid targets are not shown here — use the dietitian/local TPN protocol.</Text>
         </View>
       );
 
@@ -2413,7 +2220,7 @@ export default function ToolDetailScreen() {
             <View style={{flex:1}}>
               <View style={{flexDirection:"row",alignItems:"center",gap:6,marginBottom:2}}>
                 <View style={{backgroundColor:"#0D948820",borderRadius:6,paddingHorizontal:8,paddingVertical:2}}>
-                  <Text style={{fontSize: Math.round(10 * activeTextScale),fontWeight:"800",color:"#0D9488"}}>ICU PROTOCOL</Text>
+                  <Text style={{fontSize: Math.round(10 * activeTextScale),fontWeight:"800",color:"#0D9488"}}>LOCAL / UNIT PROTOCOL — NOT A PUBLISHED REFERENCE</Text>
                 </View>
               </View>
               <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm}}>Intrapleural Fibrinolysis — Empyema Thoracis</Text>
@@ -2425,7 +2232,7 @@ export default function ToolDetailScreen() {
           <View style={{backgroundColor:"#0D948812",borderColor:"#0D948840",borderWidth:1.5,borderRadius:12,padding:14}}>
             <Text style={{fontSize: Math.round(15 * activeTextScale),fontWeight:"800",color:"#0D9488",marginBottom:4}}>Streptokinase (Intrapleural)</Text>
             <Text style={{fontSize: Math.round(12 * activeTextScale),color:tp,lineHeight:18}}>Thrombolytic agent — degrades fibrin septa within loculated empyema to improve ICD drainage and accelerate resolution.</Text>
-            <Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"800",marginTop:8}}>⚠ LOCAL PROTOCOL — UNVERIFIED against Harriet Lane 24e (no streptokinase entry) or Nelson 22e. Doses below are kept per local practice and differ from some published protocols; prescribe only under consultant/surgical direction and your written unit protocol.</Text>
+            <Text style={{fontSize: Math.round(12 * activeTextScale),color:"#DC2626",fontWeight:"800",marginTop:8}}>⚠ {STREPTOKINASE_LOCAL_PROTOCOL_WARNING}</Text>
             <View style={{flexDirection:"row",gap:8,marginTop:10}}>
               <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Age (years)</Text><TextInput style={inputStyle} value={strepAge} onChangeText={setStrepAge} keyboardType="decimal-pad" placeholder="e.g. 0.5 or 3" placeholderTextColor={tm}/></View>
               <View style={{flex:1}}><Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:tm,marginBottom:6}}>Weight (kg)</Text><TextInput style={inputStyle} value={strepWt} onChangeText={setStrepWt} keyboardType="decimal-pad" placeholder="kg" placeholderTextColor={tm}/></View>
@@ -2547,7 +2354,7 @@ export default function ToolDetailScreen() {
           {/* Protocol disclaimer */}
           <View style={{backgroundColor:isDark?"#1E293B":"#F8FAFC",borderRadius:10,padding:12,borderWidth:1,borderColor:isDark?"#334155":"#E2E8F0"}}>
             <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,fontStyle:"italic",lineHeight:16}}>
-              LOCAL PROTOCOL ONLY — not verified against Harriet Lane 24e (silent on streptokinase) or Nelson 22e; the previous IAP/HL attribution was removed as unconfirmed (audit C-11). Cap 250,000 units from the unit sheet. Confirm the written unit protocol before prescribing.
+              LOCAL / UNIT PROTOCOL ONLY — not a published reference regimen and not verified against Harriet Lane 24e (silent on streptokinase) or Nelson 22e; the previous IAP/HL attribution was removed as unconfirmed (audit C-11). Cap 250,000 units from the unit sheet. Senior (consultant/surgical) confirmation and your institution's written unit protocol are mandatory before prescribing.
             </Text>
           </View>
         </View>
@@ -2561,7 +2368,7 @@ export default function ToolDetailScreen() {
             <StarButton isFav={isFav("tool-pain-sedation")} onToggle={()=>toggleFav({id:"tool-pain-sedation",type:"tool",label:"Pain & Sedation Scores",color:"#DB2777"})} size={18} color="#DB2777"/>
           </View>
           <View style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>
-            {[{key:"flacc",label:"FLACC — Pain"},{key:"comfortb",label:"COMFORT-B — Sedation"},{key:"sas",label:"SAS (Riker)"},{key:"faces",label:"Faces — Self-report"}].map(s=>(
+            {[{key:"flacc",label:"FLACC — Pain"},{key:"comfortb",label:"COMFORT-B — Sedation"},{key:"sas",label:"SAS (Riker)"}].map(s=>(
               <Chip key={s.key} label={s.label} color="#DB2777" selected={psTab===s.key as any} onPress={()=>setPsTab(s.key as any)} isDark={isDark}/>
             ))}
           </View>
@@ -2666,34 +2473,6 @@ export default function ToolDetailScreen() {
             </>
           )}
 
-          {psTab==="faces"&&(
-            <>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Wong-Baker FACES — the child points to the face that matches how much it hurts. Self-report scale.</Text>
-              <View style={{flexDirection:"row",flexWrap:"wrap",gap:8,justifyContent:"space-between"}}>
-                {WONGBAKER_FACES.map(f=>{
-                  const sel = facesScore===f.score;
-                  return (
-                    <TouchableOpacity key={f.score} onPress={()=>setFacesScore(f.score)} style={{width:"31%",alignItems:"center",paddingVertical:10,paddingHorizontal:4,borderRadius:12,borderWidth:1.5,backgroundColor:sel?f.color+"20":isDark?"#0F1F2E":"#F8FAFC",borderColor:sel?f.color:border}}>
-                      <WongBakerFace score={f.score} size={64}/>
-                      <Text style={{fontSize: Math.round(17 * activeTextScale),fontWeight:"900",color:f.color,marginTop:6}}>{f.score}</Text>
-                      <Text style={{fontSize: Math.round(10.5 * activeTextScale),color:tm,textAlign:"center",marginTop:1}}>{f.label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              {facesSelected&&(
-                <View style={{backgroundColor:facesSelected.color+"15",borderColor:facesSelected.color+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
-                  <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:facesSelected.color}}>Score {facesSelected.score}/10 — {facesSelected.label}</Text>
-                  <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:facesSelected.color,marginTop:4}}>{facesSelected.band}</Text>
-                  <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>{facesSelected.hint}</Text>
-                </View>
-              )}
-              <TouchableOpacity onPress={()=>setFacesScore(null)} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
-                <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset Faces</Text>
-              </TouchableOpacity>
-              <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Wong &amp; Baker, 1988 · Self-report — usually age ≥ 3 years</Text>
-            </>
-          )}
         </View>
       );
 
@@ -2772,7 +2551,7 @@ export default function ToolDetailScreen() {
               <View style={{flex:1,borderRadius:12,padding:12,borderWidth:1.5,backgroundColor:(ioUop!==null&&ioUop<1)?"#DC262615":isDark?"#0B352B":"#F0FDF4",borderColor:(ioUop!==null&&ioUop<1)?"#DC2626":border}}>
                 <Text style={{fontSize: Math.round(10.5 * activeTextScale),fontWeight:"700",color:tm}}>URINE OUTPUT {ioVerdictAllowed?"(LIVE)":"(NOT SHOWN — unbound/stale chart)"}</Text>
                 <Text style={{fontSize: Math.round(19 * activeTextScale),fontWeight:"900",color:(ioUop!==null&&ioUop<1)?"#DC2626":tp}}>{ioUop!==null?`${ioUop} mL/kg/hr`:"—"}</Text>
-                <Text style={{fontSize: Math.round(10.5 * activeTextScale),color:tm}}>{ioUop===null?(!ioVerdictAllowed?"bind/confirm the chart above first — stale or unbound entries never print a live verdict":ioHasUrineEntry||ioNoUrineConfirmed?"needs plausible weight + hours":"no urine entry charted — not measured zero; chart urine or confirm no urine"):ioUop<1?"Oliguria range (< 1) — KDIGO":"≥ 1 mL/kg/hr"}</Text>
+                <Text style={{fontSize: Math.round(10.5 * activeTextScale),color:tm}}>{ioUop===null?(!ioVerdictAllowed?"bind/confirm the chart above first — stale or unbound entries never print a live verdict":ioHasUrineEntry||ioNoUrineConfirmed?"needs plausible weight + hours":"no urine entry charted — not measured zero; chart urine or confirm no urine"):ioUop<1?"Oliguria range (< 1 mL/kg/hr; KDIGO staging is age/duration/context dependent - not a stage)":"≥ 1 mL/kg/hr"}</Text>
               </View>
               <View style={{flex:1,borderRadius:12,padding:12,borderWidth:1.5,backgroundColor:isDark?"#0B352B":"#F8FAFC",borderColor:border}}>
                 <Text style={{fontSize: Math.round(10.5 * activeTextScale),fontWeight:"700",color:tm}}>NET BALANCE {ioVerdictAllowed?"(LIVE)":"(unbound/stale chart)"}</Text>
@@ -2830,124 +2609,13 @@ export default function ToolDetailScreen() {
         </View>
       );
 
-      // ── BRADEN Q — PRESSURE INJURY RISK ───────────────────────────────────
-      case "braden-q": return (
-        <View style={{gap:10}}>
-          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
-            <Text style={{fontSize: Math.round(12 * activeTextScale),color:"#B45309",fontWeight:"700"}}>Pressure-injury risk assessment</Text>
-            <StarButton isFav={isFav("tool-braden-q")} onToggle={()=>toggleFav({id:"tool-braden-q",type:"tool",label:"Braden Q — Pressure Injury Risk",color:"#B45309"})} size={18} color="#B45309"/>
-          </View>
-          <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Score each of the 7 subscales 1–4 (1 = most impaired). Total 7–28 — the lower the score, the higher the risk. ≤16 = at risk.</Text>
-          {BRADENQ_SUBSCALES.map((item,idx)=>(
-            <View key={item.name}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{item.name} — selected: {braden[idx]??"—"}</Text>
-              <View style={{gap:6,marginBottom:8}}>
-                {item.options.map((opt,i)=>{
-                  const val = i+1;
-                  return (
-                    <TouchableOpacity key={val} onPress={()=>setBraden(prev=>prev.map((v,j)=>j===idx?val:v))} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,borderRadius:10,borderWidth:1.5,backgroundColor:braden[idx]===val?"#B4530920":isDark?"#0F1F2E":"#F8FAFC",borderColor:braden[idx]===val?"#B45309":border}}>
-                      <View style={{width:24,height:24,borderRadius:8,justifyContent:"center",alignItems:"center",backgroundColor:braden[idx]===val?"#B45309":isDark?"#1D5243":"#E2E8F0"}}>
-                        <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"800",color:braden[idx]===val?"#FFFFFF":tm}}>{val}</Text>
-                      </View>
-                      <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:isDark?"#CBD5E1":"#334155"}}>{opt}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          ))}
-          {bradenTotal!==null?(
-          <View style={{backgroundColor:(bradenAtRisk?"#DC2626":"#16A34A")+"15",borderColor:(bradenAtRisk?"#DC2626":"#16A34A")+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
-            <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:bradenAtRisk?"#DC2626":"#16A34A"}}>Braden Q = {bradenTotal} / 28</Text>
-            <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:bradenAtRisk?"#DC2626":"#16A34A",marginTop:4}}>{bradenAtRisk?"⚠ AT RISK — score ≤16":"Above the at-risk cutoff (>16)"}</Text>
-            <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>{bradenAtRisk?"Start / continue pressure-injury prevention measures below":"Continue routine skin surveillance and reassess per unit protocol"}</Text>
-          </View>
-          ):<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Score all 7 subscales — an unassessed child is not shown as lowest risk.</Text>}
-          {bradenAtRisk&&(
-            <View style={{backgroundColor:isDark?"#0F1F2E":"#FFFBEB",borderColor:"#B4530940",borderWidth:1.5,borderRadius:12,padding:12,gap:6}}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"800",color:"#B45309"}}>Pressure-injury prevention</Text>
-              {BRADENQ_PREVENTION.map(item=>(
-                <View key={item} style={{flexDirection:"row",alignItems:"flex-start",gap:8}}>
-                  <Feather name="check" size={13} color="#B45309" style={{marginTop:2}}/>
-                  <Text style={{flex:1,fontSize: Math.round(12.5 * activeTextScale),color:isDark?"#CBD5E1":"#334155"}}>{item}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-          <TouchableOpacity onPress={()=>setBraden([null,null,null,null,null,null,null])} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
-            <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset Braden Q</Text>
-          </TouchableOpacity>
-          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Curley et al., Nurs Res 2003</Text>
-        </View>
-      );
-
-      // ── HUMPTY DUMPTY — FALLS RISK ────────────────────────────────────────
-      case "humpty-dumpty": return (
-        <View style={{gap:10}}>
-          <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
-            <Text style={{fontSize: Math.round(12 * activeTextScale),color:"#65A30D",fontWeight:"700"}}>Inpatient falls-risk assessment</Text>
-            <StarButton isFav={isFav("tool-humpty-dumpty")} onToggle={()=>toggleFav({id:"tool-humpty-dumpty",type:"tool",label:"Humpty Dumpty — Falls Risk",color:"#65A30D"})} size={18} color="#65A30D"/>
-          </View>
-          <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,fontStyle:"italic"}}>Pick ONE criterion per parameter. Total 7–23: 7–11 = low risk, ≥12 = high risk.</Text>
-          {HDFS_PARAMS.map((param,idx)=>(
-            <View key={param.name}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:tp,marginBottom:6}}>{param.name} — selected: {hdfs[idx]??"—"}</Text>
-              <View style={{gap:6,marginBottom:8}}>
-                {param.options.map(o=>(
-                  <TouchableOpacity key={o.label} onPress={()=>setHdfs(prev=>prev.map((v,j)=>j===idx?o.points:v))} style={{flexDirection:"row",alignItems:"center",gap:10,padding:10,borderRadius:10,borderWidth:1.5,backgroundColor:hdfs[idx]===o.points?"#65A30D20":isDark?"#0F1F2E":"#F8FAFC",borderColor:hdfs[idx]===o.points?"#65A30D":border}}>
-                    <View style={{width:24,height:24,borderRadius:8,justifyContent:"center",alignItems:"center",backgroundColor:hdfs[idx]===o.points?"#65A30D":isDark?"#1D5243":"#E2E8F0"}}>
-                      <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"800",color:hdfs[idx]===o.points?"#FFFFFF":tm}}>{o.points}</Text>
-                    </View>
-                    <Text style={{flex:1,fontSize: Math.round(13 * activeTextScale),color:isDark?"#CBD5E1":"#334155"}}>{o.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          ))}
-          {hdfsTotal!==null?(
-          <View style={{backgroundColor:(hdfsHigh?"#DC2626":"#16A34A")+"15",borderColor:(hdfsHigh?"#DC2626":"#16A34A")+"40",borderWidth:1.5,borderRadius:12,padding:14,alignItems:"center"}}>
-            <Text style={{fontSize: Math.round(22 * activeTextScale),fontWeight:"900",color:hdfsHigh?"#DC2626":"#16A34A"}}>Humpty Dumpty = {hdfsTotal} / 23</Text>
-            <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"700",color:hdfsHigh?"#DC2626":"#16A34A",marginTop:4}}>{hdfsHigh?"⚠ HIGH RISK — score ≥12":"Low risk (7–11)"}</Text>
-            <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm,marginTop:4,textAlign:"center"}}>{hdfsHigh?"Follow the high-risk falls protocol below":"Follow the low-risk standard protocol below"}</Text>
-          </View>
-          ):<Text style={{fontSize: Math.round(12.5 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Score all 7 parameters — an unassessed child is not shown as low risk.</Text>}
-          {hdfsTotal!==null&&!hdfsHigh&&(
-            <View style={{backgroundColor:isDark?"#0F1F2E":"#F0FDF4",borderColor:"#65A30D40",borderWidth:1.5,borderRadius:12,padding:12,gap:6}}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"800",color:"#65A30D"}}>Low-risk standard protocol</Text>
-              {HDFS_LOW_RISK.map(item=>(
-                <View key={item} style={{flexDirection:"row",alignItems:"flex-start",gap:8}}>
-                  <Feather name="check" size={13} color="#65A30D" style={{marginTop:2}}/>
-                  <Text style={{flex:1,fontSize: Math.round(12.5 * activeTextScale),color:isDark?"#CBD5E1":"#334155"}}>{item}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-          {hdfsHigh&&(
-            <View style={{backgroundColor:isDark?"#0F1F2E":"#FEF2F2",borderColor:"#DC262640",borderWidth:1.5,borderRadius:12,padding:12,gap:6}}>
-              <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"800",color:"#DC2626"}}>High-risk protocol — low-risk measures PLUS:</Text>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Low-risk summary: bed low with brakes on, side rails up, call light in reach and family taught, non-skid footwear, room clear with nightlight on, teaching documented.</Text>
-              {HDFS_HIGH_RISK.map(item=>(
-                <View key={item} style={{flexDirection:"row",alignItems:"flex-start",gap:8}}>
-                  <Feather name="check" size={13} color="#DC2626" style={{marginTop:2}}/>
-                  <Text style={{flex:1,fontSize: Math.round(12.5 * activeTextScale),color:isDark?"#CBD5E1":"#334155"}}>{item}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-          <TouchableOpacity onPress={()=>setHdfs(HDFS_PARAMS.map(()=>null))} style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:6,paddingVertical:10,borderRadius:10,backgroundColor:isDark?"#1E293B":"#F1F5F9"}}>
-            <Feather name="rotate-ccw" size={14} color={tm}/><Text style={{fontSize: Math.round(12 * activeTextScale),color:tm}}>Reset Humpty Dumpty</Text>
-          </TouchableOpacity>
-          <Text style={{fontSize: Math.round(10 * activeTextScale),color:tm,fontStyle:"italic",textAlign:"center"}}>Ref: Hill-Rodriguez et al., J Spec Pediatr Nurs 2009 · Falls prevention — JCI AOP.02.00 (8th ed.)</Text>
-        </View>
-      );
-
       // ── VENTILATOR & ABG MANAGEMENT ───────────────────────────────────────
       case "ventilator": return (
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>PALICC 2023 · Harriet Lane 24e</Text>
-              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Hamilton C3 · Lung-Protective Ventilation</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Reference: PALICC 2023 · Harriet Lane 24e</Text>
+              <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Lung-Protective Ventilation</Text>
             </View>
             <StarButton isFav={isFav("tool-ventilator")} onToggle={()=>toggleFav({id:"tool-ventilator",type:"tool",label:"Ventilator & ABG",color:"#0D9488"})} size={18} color="#0D9488"/>
           </View>
@@ -2986,10 +2654,10 @@ export default function ToolDetailScreen() {
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Harriet Lane 24e · Nelson</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Reference: Harriet Lane 24e · Nelson</Text>
               <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Ranges for every age band · confirm-before-results safety step</Text>
             </View>
-            <StarButton isFav={isFav("tool-lab-scan")} onToggle={()=>toggleFav({id:"tool-lab-scan",type:"tool",label:"Lab Scan — Report Reader",color:"#0D9488"})} size={18} color="#0D9488"/>
+            <StarButton isFav={isFav("tool-lab-scan")} onToggle={()=>toggleFav({id:"tool-lab-scan",type:"tool",label:LAB_TOOL_TITLE,color:"#0D9488"})} size={18} color="#0D9488"/>
           </View>
           <LabScanTool isDark={isDark}/>
         </View>
@@ -2999,7 +2667,7 @@ export default function ToolDetailScreen() {
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#7C3AED"}}>Harriet Lane 24e · App data</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#7C3AED"}}>Reference: the app's own entries, with their references</Text>
               <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Answers from the app's own data · dose verify by local calculation</Text>
             </View>
             <StarButton isFav={isFav("tool-ai-assistant")} onToggle={()=>toggleFav({id:"tool-ai-assistant",type:"tool",label:"PeadsCal Assistant",color:"#7C3AED"})} size={18} color="#7C3AED"/>
@@ -3012,7 +2680,7 @@ export default function ToolDetailScreen() {
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Harriet Lane 24e · calculated by the app itself</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#0D9488"}}>Calculated by the app itself · references shown per drug</Text>
               <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Emergency drugs + common infusions on one sheet</Text>
             </View>
             <StarButton isFav={isFav("tool-dose-chart")} onToggle={()=>toggleFav({id:"tool-dose-chart",type:"tool",label:"Patient Dose Chart",color:"#0D9488"})} size={18} color="#0D9488"/>
@@ -3051,7 +2719,7 @@ export default function ToolDetailScreen() {
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>
-              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#2563EB"}}>Harriet Lane 24e · PALICC 2023</Text>
+              <Text style={{fontSize: Math.round(12 * activeTextScale),fontWeight:"700",color:"#2563EB"}}>Reference: Harriet Lane 24e · PALICC 2023</Text>
               <Text style={{fontSize: Math.round(11 * activeTextScale),color:tm,marginTop:1}}>Starting settings only — then adjust to the blood gas</Text>
             </View>
             <StarButton isFav={isFav("tool-vent-starter")} onToggle={()=>toggleFav({id:"tool-vent-starter",type:"tool",label:"Vent Starter Card",color:"#2563EB"})} size={18} color="#2563EB"/>
@@ -3078,7 +2746,7 @@ export default function ToolDetailScreen() {
         </View>
       );
 
-      case "vial-check": return (
+      case "vial-check": if (!AI_PHOTO_FEATURES_ENABLED) return null; return (
         <View style={{gap:12}}>
           <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
             <View>

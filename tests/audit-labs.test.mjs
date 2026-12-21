@@ -280,18 +280,29 @@ test("unverified analytes are labelled; no range has crit inside reference", () 
     if (a.unverified) unverified++;
     if (!a.ranges) continue;
     for (const r of Object.values(a.ranges)) {
-      assert.ok(r.low < r.high, `${p.id}:${a.id}`);
+      assert.ok(r.low < r.high || (a.id === "csf-rbc" && r.low === 0 && r.high === 0), `${p.id}:${a.id}`); // K3: J6 normal CSF has no RBCs (0-0)
       if (r.critLow !== undefined) assert.ok(r.critLow < r.low, `${p.id}:${a.id} critLow`);
       if (r.critHigh !== undefined) assert.ok(r.critHigh > r.high, `${p.id}:${a.id} critHigh`);
       if (r.catHigh !== undefined) assert.ok(r.catHigh > r.high, `${p.id}:${a.id} catHigh`);
     }
   }
-  assert.ok(unverified >= 15, `unverified=${unverified}`);
+  assert.equal(unverified, 10 /* K3 J6 */, `unverified=${unverified}`);
 });
 
 /* server sanitiser */
 process.env.GEMINI_API_KEY = "test-key";
 const { handler } = require("../netlify/functions/lab-scan.js");
+// v1 2026-12-21: shipped default is OFF (410); engine tests below run
+// with the env explicitly enabled so the maths stays covered.
+delete process.env.AI_PHOTO_FEATURES_ENABLED;
+await atest("lab-scan DISABLED default -> 410 FEATURE_DISABLED, no fetch", async () => {
+  let calls = 0; global.fetch = async () => { calls++; throw new Error("must not fetch"); };
+  const r = await handler({ httpMethod: "POST", headers: {}, body: JSON.stringify({ image: "data:image/jpeg;base64,AAAA", panel: "cbc", analytes: [] }) });
+  assert.equal(r.statusCode, 410);
+  assert.equal(JSON.parse(r.body).code, "FEATURE_DISABLED");
+  assert.equal(calls, 0);
+});
+process.env.AI_PHOTO_FEATURES_ENABLED = "true";
 function mockFetch(text) {
   global.fetch = async () => ({
     status: 200, ok: true,
@@ -425,7 +436,7 @@ test("M5 action cards for previously card-less criticals; neonatal glucose title
 test("M6 censored flagging uses the guarantee, not the bound", () => {
   const cf = (pid, aid, band, v, c) => flagCensoredValue(analyte(pid, aid), band, v, c);
   assert.equal(cf("inflammatory", "pct", "child", 2, "<"), "censored");
-  assert.equal(cf("metabolic-crisis", "bhb", "child", 3, "<"), "censored");
+  assert.equal(cf("metabolic-crisis", "bhb", "child", 3, "<"), "none"); // K3: J6 unverified, flagging band
   assert.equal(cf("abg", "lactate", "child", 4, "<"), "censored");
   assert.equal(cf("electrolytes", "glucose", "child", 54, "<"), "critical-low");
   assert.equal(cf("electrolytes", "glucose", "neonate", 40, "<"), "critical-low");
@@ -508,8 +519,11 @@ test("L3/L4/L6/L7 voice, parse ambiguity, boundaries, BE noise", () => {
   assert.equal(parseLabInput("≤0.5").censored, "≤");
   assert.equal(flag("electrolytes", "glucose", "neonate", 40), "low");
   assert.equal(flag("electrolytes", "glucose", "neonate", 39), "critical-low");
-  assert.equal(flag("abg", "be", "neonate", 0), "normal");
-  assert.equal(flag("abg", "be", "infant", 0), "normal");
+  // G3 2026-12-20 Nelson 22e: neonate BE -10..-2, infant -7..-1,
+  // so 0 flags high (reference interval, not a treatment trigger).
+  assert.equal(flag("abg", "be", "neonate", 0), "high");
+  assert.equal(flag("abg", "be", "infant", 0), "high");
+  assert.equal(flag("abg", "be", "neonate", -5), "normal");
 });
 test("M11 scanAltUnits tells the model every conversion", () => {
   assert.ok(scanAltUnits("ddimer").includes("ng/mL FEU"));
@@ -1012,7 +1026,7 @@ test("4C-W6 missing-unit refusal for enzymes/differential/markers/urine cells", 
     ["alt", "U/L", 0.5], ["ast", "U/L", 0.5], ["alp", "U/L", 5], ["ggt", "U/L", 0.5],
     ["cpk", "U/L", 3], ["amylase", "U/L", 1], ["lipase", "U/L", 0.5], ["fluid-ada", "U/L", 0.5],
     ["neut", "%", 5], ["lymph", "%", 3], ["retic", "%", 0.05],
-    ["ca125", "U/mL", 35000], ["ca199", "U/mL", 37000], ["afp", "ng/mL", 10],
+    ["afp", "ng/mL", 10], // 2026-12-20: CA-125/CA 19-9/CEA/PSA analytes removed (adult markers, no book source)
     ["u-pus", "/HPF", 50], ["u-rbc", "/HPF", 50],
   ]) {
     assert.ok(hasUnitRisk(id), id);
@@ -1020,7 +1034,6 @@ test("4C-W6 missing-unit refusal for enzymes/differential/markers/urine cells", 
   }
   // exact conversions where they exist
   assert.ok(approx(convertScannedValue("alt", "U/L", 0.5, "µkat/L").primaryValue, 30, 0.01));
-  assert.ok(approx(convertScannedValue("ca125", "U/mL", 35000, "U/L").primaryValue, 35, 0.01));
   // non-convertible printed units refuse
   assert.equal(convertScannedValue("neut", "%", 5, "×10⁹/L").primaryValue, null);
   assert.equal(convertScannedValue("u-pus", "/HPF", 50, "/µL").primaryValue, null);
@@ -1149,8 +1162,6 @@ test("5C-W1 CK-MB activity units refuse; mass converts; census of enzyme family"
     const r = convertScannedValue(id, "U/L", 1, "µkat/L");
     assert.ok(approx(r.primaryValue, 60, 0.01), `${id} ${r.primaryValue}`);
   }
-  // CA-125/19-9 U/mL primary, U/L denominator conversion stays exact.
-  assert.ok(approx(convertScannedValue("ca125", "U/mL", 35000, "U/L").primaryValue, 35, 0.01));
 });
 test("5C-W2 neonatal Winter + delta gap follow HL equations as written", () => {
   const w = interpretGas({ ph: 7.25, pco2: 23, hco3: 10 }, "arterial", "neonate").join(" ");
@@ -1698,7 +1709,7 @@ test("6C-M7 plausibility coverage + voice dot-thousands + unit risk", () => {
   assert.equal(parseSpokenNumber("1.500", { ambiguousDotThousands: true }), null);
   assert.equal(parseSpokenNumber("1.500"), 1.5);
   assert.equal(parseSpokenNumber("1.000"), null);
-  for (const id of ["spo2", "scvo2", "tsat", "cystatin-c", "pct", "bnp", "ferritin", "tacrolimus", "cea", "psa"])
+  for (const id of ["spo2", "scvo2", "tsat", "cystatin-c", "pct", "bnp", "ferritin", "tacrolimus"])
     assert.ok(hasUnitRisk(id), id);
   assert.equal(convertScannedValue("spo2", "%", 0.98, null).primaryValue, null);
   assert.equal(convertScannedValue("cystatin-c", "mg/L", 0.1, "mg/dL").primaryValue, 1);
@@ -1742,8 +1753,6 @@ test("6C-m1/m2 spellings, speech censored words + caution order", () => {
   assert.equal(convertScannedValue("cortisol", "µg/dL", 10, "mcg/dL").primaryValue, 10);
   assert.equal(convertScannedValue("plt", "×10⁹/L", 250, "10⁹/L").primaryValue, 250);
   assert.equal(convertScannedValue("csf-wbc", "/µL", 5, "/mm3").primaryValue, 5);
-  assert.equal(convertScannedValue("ca125", "U/mL", 35, "kU/L").primaryValue, 35);
-  assert.equal(convertScannedValue("ca125", "U/mL", 35, "IU/mL").primaryValue, 35);
   assert.equal(convertScannedValue("pco2", "mmHg", 40, "torr").primaryValue, 40);
   assert.equal(convertScannedValue("osmolality", "mOsm/kg", 290, "mOsm/L").primaryValue, 290);
   const spoken = buildSpokenSummary({ panelTitle: "Electrolytes", rows: [
@@ -1776,13 +1785,13 @@ await atest("6C-m6 share cancel never copies; whatsapp failure surfaces", async 
 test("6C-u1 unverified census + confirm-grid gap label", () => {
   const unverified = [];
   for (const p of LAB_PANELS) for (const a of p.analytes) if (a.unverified) unverified.push(`${p.id}:${a.id}`);
-  assert.equal(unverified.length, 15, unverified.join(","));
+  assert.equal(unverified.length, 10 /* K3 J6 csf-rbc verified */, unverified.join(","));
   const tool = readSrc("artifacts/picu-drug-dose/components/lab/LabScanTool.tsx");
   assert.ok(/Ref verification pending · UNVERIFIED/.test(tool));
   const ranges = readSrc("artifacts/picu-drug-dose/constants/labRanges.ts");
-  assert.ok(/184 panel entries/.test(ranges));
+  assert.ok(/180 panel entries/.test(ranges));
   const entries = LAB_PANELS.reduce((n, p) => n + p.analytes.length, 0);
-  assert.equal(entries, 184);
+  assert.equal(entries, 180);
 });
 
 

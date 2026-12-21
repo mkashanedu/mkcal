@@ -54,6 +54,7 @@ import {
   saveHistoryEntryChecked, savePanelNotes,
 } from "@/lib/labStore";
 import { useWeight } from "@/context/WeightContext";
+import { AI_PHOTO_FEATURES_ENABLED } from "@/constants/features";
 import { drugHints } from "@/lib/labDrugHints";
 import {
   LabReminder, addReminderChecked, armAllReminders, loadRemindersResult,
@@ -1836,6 +1837,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
 
   const prepBusy = prepActive || !!(qualityWarn || redact || pdfPending);
   const runScan = (panel: LabPanel | null) => {
+    if (!AI_PHOTO_FEATURES_ENABLED) return; // v1: photo scanning off
     if (scanGate.current.busy || scanning || sendingId !== null) {
       setScanMsg("A scan is already reading — wait for it to open before starting another.");
       return;
@@ -2058,7 +2060,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     ) : null;
 
   const renderPending = () =>
-    pending.length > 0 ? (
+    AI_PHOTO_FEATURES_ENABLED && pending.length > 0 ? (
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color="#D97706">{lt(lang, "pendingTitle")} · {pending.length}</CTitle>
         {queueMsg ? (
@@ -2495,6 +2497,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
           </View>
         </CCard>
 
+        {AI_PHOTO_FEATURES_ENABLED ? (
         <TouchableOpacity
           onPress={() => runScan(null)}
           disabled={scanning || sendingId !== null || prepBusy}
@@ -2512,6 +2515,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
           </View>
           <Feather name="chevron-right" size={20} color="#FFF" />
         </TouchableOpacity>
+        ) : null}
         {renderQualityWarn()}
         {qualityWarnButtons()}
         {renderRedact()}
@@ -3061,6 +3065,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
           ) : null}
           {renderUnitNote(panel.id)}
           <View style={{ flexDirection: "row", gap: 8 }}>
+            {AI_PHOTO_FEATURES_ENABLED ? (
             <TouchableOpacity
               onPress={() => runScan(panel)}
               disabled={scanning || sendingId !== null || prepBusy}
@@ -3072,6 +3077,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
                 {scanning ? lt(lang, "reading") : lt(lang, "photoScan")}
               </Text>
             </TouchableOpacity>
+            ) : null}
             <View
               style={{
                 flex: 1, backgroundColor: p.chipBg, borderColor: p.border, borderWidth: 1, borderRadius: 12,
@@ -3138,7 +3144,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
                 unit={displayUnit(a)}
                 hasAltUnits={!!ANALYTE_ALT_UNITS[a.id]?.length}
                 onCycleUnit={() => cycleUnit(a)}
-                voiceOk={speechSupported()}
+                voiceOk={AI_PHOTO_FEATURES_ENABLED && speechSupported()}
                 listening={listeningId === a.id}
                 onVoice={() => startVoice(a)}
                 conflictValues={conflicts[a.id]}
