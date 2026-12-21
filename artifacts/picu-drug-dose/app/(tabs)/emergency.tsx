@@ -26,7 +26,7 @@ import { SamePatientCorrection } from "@/components/SamePatientCorrection";
 import { useDrawer } from "@/context/DrawerContext";
 import { ProfessionalFooter } from "@/components/ProfessionalFooter";
 import { StarButton } from "@/components/StarButton";
-import { cappedBolusMl, isPlausibleAgeYears, isPlausibleWeightKg, roundSmallDose, strictNumber } from "@/lib/plausibility";
+import { cappedBolusMl, cappedDextroseMl, isPlausibleAgeYears, isPlausibleWeightKg, roundSmallDose, strictNumber } from "@/lib/plausibility";
 import { recomputeEpiDeadline } from "@/lib/epiTimer";
 
 // ── CPR / Code Blue Timers ───────────────────────────────────────────────────────────────
@@ -290,7 +290,7 @@ const HsItems: HsTsItem[] = [
   { label: "Hypovolemia", action: "20 mL/kg NS/RL Bolus (max 1 L per bolus, reassess)" },
   { label: "Hypoxia", action: "100% O2, verify ET Tube / DOPE" },
   { label: "Hydrogen Ion (Acidosis)", action: "Ensure ventilation, consider NaBicarb" },
-  { label: "Hypoglycemia", action: "Check glucose — neonate: D10 2 mL/kg · infant/child: D10 5–10 mL/kg or D25 2–4 mL/kg IV (0.5–1 g/kg)" },
+  { label: "Hypoglycemia", action: "Check glucose — neonate: D10 2 mL/kg · infant/child: D10 5–10 mL/kg (D25 2–4 mL/kg ONLY at 5 kg and over) IV (0.5–1 g/kg, max single dose 25 g — HL)" },
   { label: "Hypo- / Hyperkalemia", action: "CaGluconate for HyperK, Insulin+Dextrose" },
   { label: "Hypothermia", action: "Active warming" },
 ];
@@ -466,7 +466,7 @@ export default function EmergencyScreen() {
         dose: calc.dose,
         doseSub: "(5 mg/kg · 1st max 300 mg)",
         route: "IV/IO bolus",
-        notes: `Rapid bolus during CPR — 5 mg/kg, FIRST dose max 300 mg, SUBSEQUENT doses max 150 mg each (this weight: ${Math.min(Math.round(5 * w), 150)} mg), up to 3 doses in arrest; max total 15 mg/kg/24 hr. With a pulse present, pretreat with IV calcium to prevent hypotension (HL24e).`,
+        notes: `Rapid bolus during CPR — 5 mg/kg, FIRST dose max 300 mg, SUBSEQUENT doses max 150 mg each (this weight: ${Math.min(Math.round(5 * w), 150)} mg), up to 3 doses in arrest; max total 15 mg/kg/24 hr OR 2200 mg/24 hr, whichever is reached first (HL front card). With a pulse present, pretreat with IV calcium to prevent hypotension (HL24e).`,
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
@@ -501,7 +501,7 @@ export default function EmergencyScreen() {
         dose: `${roundSmallDose(Math.min(0.1 * w, 6))} mg`,
         doseSub: "(0.1 mg/kg)",
         route: "IV rapid push + flush",
-        notes: "2nd dose: 0.2 mg/kg. Max 6 mg / 12 mg.",
+        notes: "Child: 2nd dose 0.2 mg/kg, then 0.3 mg/kg after 2 min if SVT persists (HL). Max first 6 mg, subsequent 12 mg. Neonate and 50 kg-and-over bands differ — see drug page.",
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
@@ -517,7 +517,7 @@ export default function EmergencyScreen() {
         dose: calc.dose,
         doseSub: "(1 mEq/kg)",
         route: "IV slow push",
-        notes: "NOT routine in arrest. Only for: severe metabolic acidosis with good ventilation, sodium-channel blocker toxicity, hyperkalemia. Over 5–10 min, after airway secured. Max 50 mEq.",
+        notes: "NOT routine in arrest. Only for: severe metabolic acidosis with good ventilation, sodium-channel blocker toxicity, hyperkalemia. Over 5–10 min, after airway secured. Max 50 mEq on this card (HL cap is stated in the hyperkalaemia context - other indications per senior/protocol).",
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
@@ -546,13 +546,13 @@ export default function EmergencyScreen() {
     // 7. Lidocaine (1 mg/kg, max 100 mg)
     const lido = DRUGS.find((d) => d.id === "lidocaine");
     if (lido) {
-      const calc = calculateDose(lido.doses[0], w);
+      const calc = calculateDose(lido.doses[0], w, ageMonths) // G1: age-gated row — age must be passed or the card is always blank;
       results.push({
         label: "Lidocaine (VT/VF alt)",
         dose: calc.dose,
         doseSub: "(1 mg/kg)",
         route: "IV/IO",
-        notes: "If amiodarone unavailable. Max 100 mg.",
+        notes: `If amiodarone unavailable. Max 100 mg/dose; HL antiarrhythmic bolus may repeat in 10-15 min x2, max total 3-5 mg/kg in the first hour. Infusion 20-50 mcg/kg/min, but do not exceed 20 mcg/kg/min with shock, CHF, hepatic disease or cardiac arrest.${calc.ageWarning ? " " + calc.ageWarning : ""}`,
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
@@ -560,8 +560,14 @@ export default function EmergencyScreen() {
     }
 
     // 8–9. Dextrose — by age band (PALS: 0.5–1 g/kg; NRP neonate: D10 2 mL/kg).
-    // No universal volume caps (audit P2). The D25 card is suppressed only
-    // for a KNOWN neonate (age entered and < 1 month).
+    // HL 24e front-card ceiling: maximum single dose 25 GRAMS
+    // (D10 250 mL / D25 100 mL), applied to every card below and
+    // named on screen whenever it cuts the figure. The D25 card is
+    // suppressed only for a KNOWN neonate (age entered and < 1 month).
+    const dexNeo = cappedDextroseMl(2, 2, w, 250);
+    const dexD10 = cappedDextroseMl(5, 10, w, 250);
+    const dexD25 = cappedDextroseMl(2, 4, w, 100);
+    const dexCap = (d: { capped: boolean }) => (d.capped ? " (max 25 g)" : "");
     const isKnownNeonate = ageMonths !== undefined && ageMonths < 1;
     const ageUnknown = ageMonths === undefined;
     if (ageUnknown) {
@@ -570,17 +576,17 @@ export default function EmergencyScreen() {
       // D10 2 mL/kg. Show BOTH bands, labelled, like the sheet.
       results.push({
         label: "Dextrose — AGE NOT SET, confirm age first",
-        dose: `Neonate: D10 ${roundSmallDose(2 * w)} mL · Infant/child: D10 ${roundSmallDose(5 * w)}–${roundSmallDose(10 * w)} mL or D25 ${roundSmallDose(2 * w)}–${roundSmallDose(4 * w)} mL`,
+        dose: `Neonate: D10 ${dexNeo.text} mL${dexCap(dexNeo)} · Infant/child: D10 ${dexD10.text} mL${dexCap(dexD10)} ${w >= 5 ? ` or D25 ${dexD25.text} mL${dexCap(dexD25)}` : " (under 5 kg: D10 only, no D25)"}`,
         doseSub: "(neonate D10 2 mL/kg = 0.2 g/kg · infant/child 0.5–1 g/kg)",
         route: "IV",
-        notes: "⚠ AGE NOT SET — confirm age before giving: neonate (<1 mo) D10 2 mL/kg; infant/child D10 5–10 mL/kg or D25 2–4 mL/kg. Do not assume infant/child at small weight. Check glucose 15 min after.",
+        notes: "⚠ AGE NOT SET — confirm age before giving: neonate (<1 mo) D10 2 mL/kg; infant/child D10 5–10 mL/kg or D25 2–4 mL/kg, max single dose 25 g (HL: D10 250 mL / D25 100 mL). Do not assume infant/child at small weight. Check glucose 15 min after.",
         color: "#DC2626",
         warning: true,
       });
     } else if (isKnownNeonate) {
       results.push({
         label: "Dextrose D10",
-        dose: `${roundSmallDose(2 * w)} mL`,
+        dose: `${dexNeo.text} mL${dexCap(dexNeo)}`,
         doseSub: "(2 mL/kg D10 = 0.2 g/kg)",
         route: "IV",
         notes: "Neonate (NRP / HL neonatal chapter): D10 2 mL/kg = 0.2 g/kg. Follow with a D10 maintenance infusion. Check glucose 15 min after. (HL resuscitation table gives 0.5–1 g/kg — this card follows the neonatal chapter.)",
@@ -589,18 +595,18 @@ export default function EmergencyScreen() {
     } else {
       results.push({
         label: "Dextrose D10",
-        dose: `${roundSmallDose(5 * w)}–${roundSmallDose(10 * w)} mL`,
+        dose: `${dexD10.text} mL${dexCap(dexD10)}`,
         doseSub: "(D10 5–10 mL/kg = 0.5–1 g/kg)",
         route: "IV",
-        notes: "Infant/child hypoglycemia: 0.5–1 g/kg. Check glucose 15 min after.",
+        notes: "Infant/child hypoglycemia: 0.5–1 g/kg, max single dose 25 g (HL front card — D10 250 mL; under 5 kg D10 is the HL weight band, no D25 card). Check glucose 15 min after.",
         color: "#0D9488",
       });
-      results.push({
+      if (w >= 5) results.push({
         label: "Dextrose D25",
-        dose: `${roundSmallDose(2 * w)}–${roundSmallDose(4 * w)} mL`,
+        dose: `${dexD25.text} mL${dexCap(dexD25)}`,
         doseSub: "(D25 2–4 mL/kg = 0.5–1 g/kg)",
         route: "IV",
-        notes: "Infant/child alternative to D10: 0.5–1 g/kg. Check glucose 15 min after.",
+        notes: "Infant/child alternative to D10: 0.5–1 g/kg, max single dose 25 g (HL front card — D25 100 mL). Check glucose 15 min after.",
         color: "#0D9488",
       });
     }
@@ -614,7 +620,7 @@ export default function EmergencyScreen() {
         dose: calc.dose,
         doseSub: "(0.1 mg/kg)",
         route: "IV/IM/IN",
-        notes: "Full reversal — opioid overdose. Repeat q2–3 min. Max 2 mg. For respiratory depression from THERAPEUTIC opioids, titrate instead: HL 0.001–0.005 mg/kg (1–5 mcg/kg, max 0.1 mg first dose); the formulary 0.01 mg/kg entry is 10 mcg/kg, above that range.",
+        notes: "Full reversal — opioid overdose. Repeat q2–3 min. Max 2 mg. For respiratory depression from THERAPEUTIC opioids, titrate instead: HL 0.001–0.005 mg/kg (1–5 mcg/kg, max 0.1 mg first dose) — not 0.01 mg/kg (10 mcg/kg, above that range).",
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
@@ -624,13 +630,13 @@ export default function EmergencyScreen() {
     // 11. Flumazenil (0.01 mg/kg, max 1 mg)
     const flum = DRUGS.find((d) => d.id === "flumazenil");
     if (flum) {
-      const calc = calculateDose(flum.doses[0], w);
+      const calc = calculateDose(flum.doses[0], w, ageMonths) // G1: age-gated row — age must be passed or the card is always blank;
       results.push({
         label: "Flumazenil (BZD reversal)",
         dose: calc.dose,
         doseSub: "(0.01 mg/kg)",
         route: "IV",
-        notes: "Max 1 mg total. Re-sedation common.",
+        notes: `Max 0.2 mg per dose, 1 mg total cumulative (HL child/adolescent). Re-sedation common.${calc.ageWarning ? " " + calc.ageWarning : ""}`,
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
@@ -640,13 +646,13 @@ export default function EmergencyScreen() {
     // 12. Magnesium Sulfate (25–50 mg/kg, max 2 g)
     const mgSo4 = DRUGS.find((d) => d.id === "magnesium-sulfate-emergency");
     if (mgSo4) {
-      const calc = calculateDose(mgSo4.doses[0], w);
+      const calc = calculateDose(mgSo4.doses[0], w, ageMonths) // G1: age-gated row — age must be passed or the card is always blank;
       results.push({
         label: "Magnesium Sulfate",
         dose: calc.dose,
         doseSub: "(25–50 mg/kg)",
         route: "IV over 10–20 min",
-        notes: "Torsades / severe asthma. Max 2000 mg.",
+        notes: `Indication matters: torsades (HL front card 50 mg/kg) vs severe asthma range differ - confirm indication/protocol. Max 2000 mg.${calc.ageWarning ? " " + calc.ageWarning : ""}`,
         color: "#6366F1",
         exceedsAdultMax: calc.exceedsAdultMax,
         adultMaxLabel: calc.adultMaxLabel,
@@ -687,19 +693,27 @@ export default function EmergencyScreen() {
       });
     }
 
-    // 15. Fentanyl IN (1–2 mcg/kg, max 100 mcg)
-    const fent = DRUGS.find((d) => d.id === "fentanyl");
-    if (fent) {
-      const calc = calculateDose(fent.doses[2], w);
+    // 15. Fentanyl IN — HL24e: >=1 yr-adolescent 1-2 mcg/kg/dose
+    // intranasally, max 100 mcg/dose. Computed directly, NOT by dataset
+    // row index: doses[2] was the neonate IV INFUSION row (E1 audit,
+    // 2026-12-20) and only the age gate stopped an infusion range
+    // printing as an intranasal dose. Age gate kept: under 1 yr or age
+    // unset shows no figure.
+    {
+      const fentAgeOk = ageMonths !== undefined && ageMonths >= 12;
+      const fentLow = Math.min(Math.round(1 * w), 100);
+      const fentHigh = Math.min(Math.round(2 * w), 100);
       results.push({
         label: "Fentanyl IN (Pain)",
-        dose: calc.dose,
-        doseSub: "(1–2 mcg/kg)",
+        dose: fentAgeOk ? (fentLow === fentHigh ? `${fentHigh} mcg` : `${fentLow}–${fentHigh} mcg`) : "— age ≥ 1 yr required",
+        doseSub: "(1–2 mcg/kg, HL24e ≥1 yr)",
         route: "Intranasal",
-        notes: "Maximum single dose 100 mcg. Max 0.5 mL per nostril.",
+        notes: fentAgeOk
+          ? "Maximum single dose 100 mcg. Max 0.5 mL per nostril."
+          : "HL24e intranasal fentanyl is for 1 yr and over — set/confirm age first; no figure is shown under 1 yr or with age unset.",
         color: "#6366F1",
-        exceedsAdultMax: calc.exceedsAdultMax,
-        adultMaxLabel: calc.adultMaxLabel,
+        exceedsAdultMax: fentAgeOk && 2 * w > 100,
+        adultMaxLabel: fentAgeOk && 2 * w > 100 ? "Max 100 mcg per dose — dose capped" : undefined,
       });
     }
 
@@ -714,7 +728,7 @@ export default function EmergencyScreen() {
       dose: `${anaMg} mg = ${anaMg} mL`,
       doseSub: "(0.01 mg/kg IM · 1 mg/mL)",
       route: "IM anterolateral thigh",
-      notes: `IM into the anterolateral thigh (vastus lateralis) — 1 mg/mL (1:1,000) solution; mg = mL. Repeat every 5 min if no improvement. (PALS/HL front-cover cap 0.5 mg; HL chapter text caps children at 0.3 mg/dose, adult-sized to 0.5 mg — observe 4–10 hr.) If hypotensive: fluid bolus 20 mL/kg NS/RL = ${cappedBolusMl(20, w)} mL (max 1 L per bolus), reassess. Call for help / escalate — prepare an adrenaline infusion if refractory.`,
+      notes: `IM into the anterolateral thigh (vastus lateralis) — 1 mg/mL (1:1,000) solution; mg = mL. Repeat every 5-15 min if no improvement (HL). (PALS/HL front-cover cap 0.5 mg; HL chapter text caps children at 0.3 mg/dose, adult-sized to 0.5 mg — observe 4–10 hr.) If hypotensive: fluid bolus 20 mL/kg NS/RL = ${cappedBolusMl(20, w)} mL (max 1 L per bolus), reassess. Call for help / escalate — prepare an adrenaline infusion if refractory.`,
       color: "#DC2626",
       warning: true,
       exceedsAdultMax: anaMgRaw > 0.5,
@@ -861,14 +875,14 @@ export default function EmergencyScreen() {
   return (
     <View style={[styles.container, { backgroundColor: isDark ? "#06231D" : "#F0F4F8" }]}>
       {/* Header */}
-      <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: "#6366F1" }]}>
+      <View style={[styles.header, { paddingTop: topPadding + 12, backgroundColor: "#B91C1C" }]}>
         <View style={styles.headerTop}>
           <View style={styles.headerRow}>
             <TouchableOpacity onPress={openDrawer} style={styles.hamburgerBtn} activeOpacity={0.7}>
               <Feather name="menu" size={20} color="rgba(255,255,255,0.9)" />
             </TouchableOpacity>
             <Feather name="alert-circle" size={22} color="#FFFFFF" />
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>PeadsCal</Text>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Emergency</Text>
           </View>
           <TouchableOpacity onPress={toggleDark} style={styles.nightToggle} activeOpacity={0.7}>
             <Feather name={isDark ? "sun" : "moon"} size={16} color={isDark ? "#FFD700" : "rgba(255,255,255,0.85)"} />
@@ -1232,10 +1246,11 @@ export default function EmergencyScreen() {
           </Text>
         </Pressable>
 
-        {/* ── PATHWAYS — AHA PALS 2025, step by step for this weight ── */}
+        {/* ── Resuscitation pathways, step by step for this weight ── */}
         {weightValid && (
           <View style={[styles.palsBanner, { backgroundColor: isDark ? "#041B16" : "#FFFFFF", borderColor: isDark ? "#1D5243" : "#E2E8F0" }]}>
-            <Text style={[styles.palsTitle, { color: "#DC2626", fontFamily: "Inter_700Bold" }]}>Pathways — AHA PALS 2025</Text>
+            <Text style={[styles.palsTitle, { color: "#DC2626", fontFamily: "Inter_700Bold" }]}>Resuscitation Pathways</Text>
+            <Text style={{ fontSize: Math.round(11 * textScale), color: isDark ? "#83ACA1" : "#64748B", marginBottom: 10 }}>Reference: aligned with current PALS guidance (2025) · not an AHA product · follow your local protocol</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
               {([
                 { k: "vf", l: "VF / pVT" },
@@ -1420,7 +1435,7 @@ export default function EmergencyScreen() {
                 <Text style={[styles.airwayBadgeValue, { color: isDark ? "#FFD700" : "#B45309" }]}>{lma === "—" ? "Enter weight" : `Size ${lma}`}</Text>
               </View>
             </View>
-            <Text style={{ fontSize: 11.5, color: isDark ? "#83ACA1" : "#64748B", marginTop: 8, lineHeight: 16 }}>{ettube.note} · Suction ≈1.5× ETT ID (Fr) · LMA by weight</Text>
+            <Text style={{ fontSize: 11.5, color: isDark ? "#83ACA1" : "#64748B", marginTop: 8, lineHeight: 16 }}>{ettube.note} · GUIDE ONLY: suction ≈1.5× ETT ID (Fr, bedside convention, not an HL table), blade by age, LMA by weight (manufacturer bands vary at boundaries), HR bands are broad composites, 1 L bolus cap is an app/protocol cap, 0.5-150 kg / 0-18 yr are app safety gates - anatomy, device and the child govern; keep ± sizes ready</Text>
             <View style={[styles.dopeStrip, { backgroundColor: isDark ? "#1A1F3D" : "#F0F4F8", borderColor: isDark ? "#3D4770" : "#E2E8F0" }]}>
               <Text style={[styles.dopeLabel, { color: isDark ? "#83ACA1" : "#64748B" }]}>DOPE Check</Text>
               <Text style={[styles.dopeText, { color: isDark ? "#83ACA1" : "#64748B" }]}>Displacement · Obstruction · Pneumothorax · Equipment failure</Text>
@@ -1593,7 +1608,7 @@ export default function EmergencyScreen() {
 
         {/* ── After ROSC targets ── */}
         <View style={[styles.palsBanner, { backgroundColor: isDark ? "#041B16" : "#FFFFFF", borderColor: isDark ? "#1D5243" : "#E2E8F0" }]}>
-          <Text style={[styles.palsTitle, { color: "#16A34A", fontFamily: "Inter_700Bold" }]}>After ROSC — Post-Arrest Targets (PALS 2025)</Text>
+          <Text style={[styles.palsTitle, { color: "#16A34A", fontFamily: "Inter_700Bold" }]}>After ROSC — Post-Arrest Targets</Text>
           <Text style={{ fontSize: Math.round(12.5 * textScale), lineHeight: 19, color: isDark ? "#C9E8DF" : "#0D1B2A", fontFamily: "Inter_400Regular" }}>
             SpO2 94–98% — avoid hypoxia AND hyperoxia.{"\n"}
             Blood pressure: keep SBP and MAP above the 10th percentile for age (AHA 2025 post-arrest target) — {ageInputIsValid ? `the PALS hypotension threshold for this age is ${targetVitals.minSBP} mmHg; treat below it.` : "AGE NOT ENTERED — no single threshold applies: PALS hypotension is SBP <60 neonate (<1 mo) · <70 infant (1–12 mo) · <70 + 2×age in years (1–10 yr) · <90 (>10 yr). Enter the age above for this child's threshold."} Continuous arterial BP monitoring if available.{"\n"}
@@ -1612,12 +1627,12 @@ export default function EmergencyScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  hamburgerBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", flexShrink: 0, marginRight: 4, backgroundColor: "rgba(255,255,255,0.15)" },
+  hamburgerBtn: { width: 48, height: 48, borderRadius: 18, alignItems: "center", justifyContent: "center", flexShrink: 0, marginRight: 4, backgroundColor: "rgba(255,255,255,0.15)" },
   header: { paddingHorizontal: 16, paddingBottom: 14 },
   headerTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
   headerTitle: { fontSize: 20, color: "#FFFFFF", letterSpacing: -0.5 },
-  nightToggle: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(0,0,0,0.25)", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 },
+  nightToggle: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(0,0,0,0.25)", borderRadius: 16, paddingHorizontal: 12, minHeight: 48 },
   nightToggleText: { fontSize: 12, color: "rgba(255,255,255,0.85)" },
   headerSubtitle: { fontSize: 13, color: "rgba(255,255,255,0.75)", marginBottom: 10 },
   warningBanner: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(0,0,0,0.25)", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },

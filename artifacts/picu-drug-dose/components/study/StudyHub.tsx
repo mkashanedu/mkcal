@@ -3,9 +3,9 @@
  * flashcards, practice MCQ blocks and the daily pearl.
  *
  * Lesion topic content comes from constants/studyTopics.ts, derived
- * only from the verified entries in constants/lesionPathways.ts.
- * Patient Safety topics (also in studyTopics.ts) quote the official
- * JCI standard statements verbatim from the free standards-only list
+ * only from the entries in constants/lesionPathways.ts.
+ * Patient Safety topics (also in studyTopics.ts) list codes/topics, not official text:
+ codes/topics only; official JCI wording not reproduced (J3).
  * of the JCI Accreditation Standards for Hospitals, 8th Edition
  * (2025), shown in a quoted block with the source line; all teaching
  * text around the quotes is our own wording. Most lesion diagrams
@@ -646,10 +646,10 @@ function StandardQuote({ code, text, isDark }: { code: string; text: string; isD
       }}
     >
       <Text style={{ fontSize: Math.round(11 * ts), fontWeight: "800", color: SAFETY_ACCENT, marginBottom: 4 }}>
-        {`OFFICIAL STANDARD — ${code}`}
+        {`STANDARD CODE & TOPIC — ${code}`}
       </Text>
       <Text style={{ fontSize: Math.round(13.5 * ts), lineHeight: Math.round(19 * ts), fontStyle: "italic", color: p.tp }}>
-        {`"${text}"`}
+        {text}
       </Text>
     </View>
   );
@@ -665,13 +665,13 @@ interface Flashcard {
   back: string;
 }
 
-// Lesion topics prepend centre-specific-practice disclaimers to
+// Lesion topics prepend general-guidance/study-summary disclaimers to
 // keyPoints (studyTopics lesionTopic). A "key point" flashcard must
 // teach a clinical key point, not the disclaimer (loop 5D): the first
 // non-disclaimer point is the answer, disclaimers ride along as a
 // secondary note.
 const DISCLAIMER_KEYPOINT_RE =
-  /^(Centre-specific practice:|Fluid rates quoted per kg are starting rates)/;
+  /^(General guidance:|Study summaries:)/;
 
 function keyPointCardBack(keyPoints: string[]): string | null {
   const clinical = keyPoints.find((k) => !DISCLAIMER_KEYPOINT_RE.test(k));
@@ -1275,7 +1275,7 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
         diagramCaption: t.diagram ? "Teaching schematic (in app) — our own diagram." : undefined,
         imageCredit: t.diagram ? "Our own schematic drawing (PeadsCal)." : undefined,
         sections: [
-          { heading: "The standard, in JCI's own words", points: t.standards.map((x) => `${x.code} — ${x.text}`) },
+          { heading: "Standard codes covered (official wording via the JCI Library link)", points: t.standards.map((x) => `${x.code} — ${x.text}`) },
           ...t.sections.map((sec) => ({ heading: sec.heading, points: sec.points })),
         ],
         reference: `${t.reference} ${JCI_ATTRIBUTION}`,
@@ -1430,7 +1430,7 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={SAFETY_ACCENT}>JCI Chapter Overviews</CTitle>
         <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, marginBottom: 10 }}>
-          {JCI_CHAPTER_COVERAGE_NOTE} Care of patients, access, anaesthesia &amp; surgery, patient-centred care, staff, facilities, information and governance — headline standards quoted verbatim from the free standards-only list, teaching points in our words.
+          {JCI_CHAPTER_COVERAGE_NOTE} Care of patients, access, anaesthesia &amp; surgery, patient-centred care, staff, facilities, information and governance — standard codes and topics only (official wording via the JCI Library link), teaching points in our words.
         </Text>
         <View style={{ gap: 8 }}>
           {JCI_CHAPTER_TOPICS.map((t) => (
@@ -1538,7 +1538,7 @@ export function StudyHub({ isDark }: { isDark: boolean }) {
       </CCard>
 
       <CRef isDark={isDark}>
-        Lesion topic content is taken from the app&apos;s cardiac surgery pathways; formulary quiz questions are generated from the app&apos;s formulary data. Patient Safety topics quote the official standards from the {JCI_SOURCE_LINE}; all explanations are our own teaching wording. {JCI_ATTRIBUTION} No hospital name is used in this hub.
+        Lesion topic content is taken from the app&apos;s cardiac surgery pathways; formulary quiz questions are generated from the app&apos;s formulary data. Patient Safety topics list codes/topics, not official text: standards from the {JCI_SOURCE_LINE}; all explanations are our own teaching wording. {JCI_ATTRIBUTION} No hospital name is used in this hub.
       </CRef>
     </View>
   );

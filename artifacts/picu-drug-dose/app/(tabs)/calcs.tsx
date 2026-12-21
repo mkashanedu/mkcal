@@ -220,7 +220,7 @@ function interpretABG(
   // ── Oxygenation (PaO₂ / FiO₂) ────────────────────────────────────────────
   if (inPlausibleRange(pao2, 10, 700) && inPlausibleRange(fio2, 21, 100)) {
     pfRatio = Math.round(pao2 / (fio2 / 100));
-    pfLabel = (pfRatio > 300 ? "Normal oxygenation" : pfRatio >= 200 ? "Mild impairment" : pfRatio >= 100 ? "Moderate impairment" : "Severe impairment") + " (P/F bands assume PEEP/ARDS context — interpret with mean airway pressure, e.g. OI/OSI in PARDS)";
+    pfLabel = (pfRatio > 300 ? "Normal oxygenation" : pfRatio >= 200 ? "Mild impairment" : pfRatio >= 100 ? "Moderate impairment" : "Severe impairment") + " (ADULT Berlin P/F bands, PEEP context — NOT a PARDS diagnosis; children: OI/OSI per PALICC/local protocol)";
     if (source === "arterial") {
       const PAO2 = (fio2 / 100) * (760 - 47) - pco2 / 0.8;
       aaGradient = +(PAO2 - pao2).toFixed(1);
@@ -235,7 +235,7 @@ function interpretABG(
   // ── Lactate ──────────────────────────────────────────────────────────────
   if (inPlausibleRange(lactate, 0.1, 40)) {
     lactateValue = lactate;
-    if (lactate < 2) { lactateLabel = "Normal"; lactateColor = "#16A34A"; }
+    if (lactate < 2) { lactateLabel = "Below 2 (context threshold, not a diagnosis - trend + perfusion)"; lactateColor = "#16A34A"; }
     else if (lactate <= 4) { lactateLabel = "Elevated — raised, sepsis/hypoperfusion check"; lactateColor = "#D97706"; }
     else { lactateLabel = "High — severe, urgent review"; lactateColor = "#DC2626"; }
   }
@@ -354,7 +354,7 @@ function interpretABG(
     primary = "Values inconsistent (Henderson–Hasselbalch) — not normal, re-check entries";
   }
 
-  if (pH < 7.20 || pH > 7.60) critical = "CRITICAL: Severe Acid-Base Derangement. Immediate intervention required.";
+  if (pH < 7.20 || pH > 7.60) critical = "CRITICAL pH (app alert threshold <7.20 or >7.60, not a book treatment trigger): severe acid-base derangement - immediate senior review.";
 
   const hypoxia = pco2 > 50 ? "Hypercapnia present" : pco2 < b.pco2Min ? "Hypocapnia present" : "pCO\u2082 normal";
   return { acidBase, primary, compensation, color, hypoxia, ag, agCorrected, agLabel, agHigh, deltaRatio, deltaLabel, mixed, bicarbDose, kWarning, critical, hhWarning, contradictions, pfRatio, pfLabel, aaGradient, pao2Note, lactateValue, lactateLabel, lactateColor };
@@ -591,8 +591,11 @@ export default function CalcsScreen() {
   const mDoseEntered = strictNumber(mDose);
   const mDoseN = Math.min(Math.max(mDoseEntered || 0.75, 0.5), 1.0);
   const salineEntered = strictNumber(saline3Dose);
-  // HL24e: 3% saline 5-10 mL/kg for acute deterioration/herniation.
-  const salineN = Math.min(Math.max(salineEntered || 5, 2), 10);
+  // HL24e: 3% saline 5-10 mL/kg for acute neurologic deterioration/
+  // herniation — this osmotherapy calculator is clamped to that range
+  // (was 2-10). Symptomatic hyponatraemia is a different HL indication
+  // (3-5 mL/kg over 15-30 min) and is not this calculator.
+  const salineN = Math.min(Math.max(salineEntered || 5, 5), 10);
   const mannitolGrams = +(mDoseN * osmoWtN).toFixed(1);
   const mannitolVol20 = +(mannitolGrams / 0.2).toFixed(0);
   const mannitolVol25 = +(mannitolGrams / 0.25).toFixed(0);
@@ -699,8 +702,10 @@ export default function CalcsScreen() {
   const morphineTet = Math.min(+(0.1 * cardWtN).toFixed(2), 5);
   const propranololTetLow = Math.min(+(0.15 * cardWtN).toFixed(2), 1);
   const propranololTetHigh = Math.min(+(0.25 * cardWtN).toFixed(2), 1);
-  const phenylephrineTetLowMcg = Math.min(Math.round(5 * cardWtN), 200);
-  const phenylephrineTetHighMcg = Math.min(Math.round(20 * cardWtN), 200);
+  // HL24e phenylephrine child IV bolus 5-20 mcg/kg/dose, INITIAL max
+  // 500 mcg/dose (subsequent 1000) — the old 200 mcg cap was unsourced.
+  const phenylephrineTetLowMcg = Math.min(Math.round(5 * cardWtN), 500);
+  const phenylephrineTetHighMcg = Math.min(Math.round(20 * cardWtN), 500);
   const ketamineTetLow = Math.min(+(1 * cardWtN).toFixed(1), 200);
   const ketamineTetHigh = Math.min(+(2 * cardWtN).toFixed(1), 200);
 
@@ -772,7 +777,7 @@ export default function CalcsScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[sh.headerTitle, { color: textPrimary }]}>PeadsCal</Text>
             <Text style={[sh.headerSub, { color: textMuted }]}>
-              Pediatric Clinical Guide • Harriet Lane 24e · PALS 2025
+              Pediatric Clinical Guide • Clinical calculators · verify independently
             </Text>
           </View>
           <TouchableOpacity onPress={toggleDark}
@@ -791,7 +796,7 @@ export default function CalcsScreen() {
             open={openSection === "elec"} onToggle={() => toggle("elec")} isDark={isDark} />
           {openSection === "elec" && (
             <Body isDark={isDark}>
-              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e</Text>
+              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e figures; tet-spell SEQUENCE/caps (propranolol initial cap, fluid/ketamine) are protocol conventions - cardiology/local protocol governs.</Text>
               <View style={sh.chipRow}>
                 <Chip label="K⁺ Potassium" selected={eIon === "K"} color="#0D9488" onPress={() => setEIon("K")} />
                 <Chip label="Na⁺ Sodium" selected={eIon === "Na"} color="#1E3A8A" onPress={() => setEIon("Na")} />
@@ -831,7 +836,7 @@ export default function CalcsScreen() {
                   {kDeficit > 0 && eWtN > 0 && kChecklistDone && (
                     <ResultBox color="#0D9488">
                       <Text style={[sh.infoTitle, { color: "#2563EB", marginBottom: 4 }]}>{kCentral ? "Central Line Recipe" : "Peripheral Line Recipe"}{kRestrict && !kCentral ? " — fluid-restricted PERIPHERAL stays at 40 mEq/L max; concentrated KCl needs a central line" : ""}</Text>
-                      <ResultRow label="KCl drawn (from 2 mEq/mL ampoule)" value={`${kKClML} mL`} color="#0D9488" />
+                      <ResultRow label="KCl drawn (ASSUMES 2 mEq/mL ampoule - READ YOUR VIAL, concentrations/policies differ)" value={`${kKClML} mL`} color="#0D9488" />
                       <ResultRow label="Add NS" value={`${kNSML} mL`} color="#0D9488" />
                       <ResultRow label="Total syringe" value={`${kTotalVol} mL`} color="#0D9488" />
                       <ResultRow label="Concentration" value={`${kCentral ? 80 : 40} mEq/L`} color="#0D9488" />
@@ -997,7 +1002,7 @@ export default function CalcsScreen() {
                   ) : null}
                   {abgResult.bicarbDose !== null ? (
                     <View style={[sh.resultBox, { backgroundColor: "#7C3AED15", borderColor: "#7C3AED40" }]}>
-                      <Text style={[sh.resultValue, { color: "#7C3AED", fontSize: 14 }]}>ℹ Bicarbonate (pH &lt; 7.15 gate met): {abgResult.bicarbDose} mEq = 0.3 × kg × base deficit (HL24e). Give slow IV, max concentration 0.5 mEq/mL, rate ≤1 mEq/kg/hr, ONLY with adequate ventilation (generates CO₂) — treat the cause first; recheck gas. No fixed maximum — consultant decision.</Text>
+                      <Text style={[sh.resultValue, { color: "#7C3AED", fontSize: 14 }]}>ℹ Bicarbonate (APP pH &lt; 7.15 gate met - HL gives the formula, the gate is a convention): {abgResult.bicarbDose} mEq = 0.3 × kg × base deficit (HL24e). Give slow IV, max concentration 0.5 mEq/mL, rate ≤1 mEq/kg/hr, ONLY with adequate ventilation (generates CO₂) — treat the cause first; recheck gas. No fixed maximum — consultant decision.</Text>
                     </View>
                   ) : null}
                   {abgResult.kWarning ? (
@@ -1013,7 +1018,7 @@ export default function CalcsScreen() {
                 </>
               )}
               <InfoBox color="#7C3AED" title="Stepwise ABG Interpretation" isDark={isDark}
-                text={"1. pH → Acidosis or Alkalosis (source-adjusted)\n2. pCO₂ → Primary if matches pH direction\n3. HCO₃ → Primary if matches pH direction\n4. Anion Gap = Na – (Cl + HCO₃) · Normal ~12 (±2) · Correct for albumin: AG + 2.5×(4.0 − albumin)\n5. Delta ratio = (AG − 12) / (24 − HCO₃) → hidden second disorder\n6. Winter's formula: Expected pCO₂ = 1.5×HCO₃ + 8 (±2)\n7. Oxygenation: P/F = PaO₂ ÷ FiO₂ fraction · A–a gradient (arterial only)\n8. Assess mixed disorders · Bicarbonate only if pH < 7.15"} />
+                text={"1. pH → Acidosis or Alkalosis (source-adjusted; venous offsets and neonate HCO3 base 20 are composites, not one HL table)\n2. pCO₂ → Primary if matches pH direction\n3. HCO₃ → Primary if matches pH direction\n4. Anion Gap = Na – (Cl + HCO₃) · Normal ~12 (±2) · Correct for albumin: AG + 2.5×(4.0 − albumin)\n5. Delta ratio = (AG − 12) / (24 − HCO₃) → hidden second disorder\n6. Winter's formula: Expected pCO₂ = 1.5×HCO₃ + 8 (±2)\n7. Oxygenation: P/F = PaO₂ ÷ FiO₂ fraction · A–a gradient (arterial only)\n8. Assess mixed disorders · Bicarbonate only if pH < 7.15"} />
               <Text style={[sh.refText, { color: textMuted, marginTop: 6 }]}>
                 Neonatal ranges vary with postnatal age — educational values, verify with unit ranges.
               </Text>
@@ -1041,7 +1046,7 @@ export default function CalcsScreen() {
                 </ResultBox>
               )}
               <Text style={[sh.sectionLabel, { color: textPrimary, marginTop: 10 }]}>3% Hypertonic Saline</Text>
-              <InputField label="Dose (HL herniation 5–10 mL/kg; calculator accepts 2–10) — default 5, edit if needed" value={saline3Dose} onChange={setSaline3Dose} placeholder="5" isDark={isDark} />
+              <InputField label="Dose (HL acute deterioration/herniation 5–10 mL/kg) — default 5, edit if needed" value={saline3Dose} onChange={setSaline3Dose} placeholder="5" isDark={isDark} />
               {(mDoseEntered !== mDoseN || salineEntered !== salineN) && (
                 <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Entered dose was clamped to the calculator range — mannitol used {mDoseN} g/kg, 3% saline used {salineN} mL/kg. Check your entry.</Text>
               )}
@@ -1074,7 +1079,7 @@ export default function CalcsScreen() {
                   <ResultRow label="Uncuffed OETT (Age/4 + 4, 0.5 mm steps)" value={`${uncuffed.toFixed(1)} mm`} color="#0D9488" large />
                   <ResultRow label="Cuffed OETT (Age/4 + 3.5, 0.5 mm steps)" value={`${cuffed?.toFixed(1)} mm`} color="#0D9488" />
                   <ResultRow label="Insertion depth (cuffed size × 3)" value={`${ettDepth} cm at lip`} color="#0D9488" />
-                  <ResultRow label="Laryngoscope blade (HL bands)" value={blade} color="#0D9488" />
+                  <ResultRow label="Laryngoscope blade (guide only - anatomy/device vary, keep sizes ready)" value={blade} color="#0D9488" />
                 </ResultBox>
               )}
 
@@ -1103,7 +1108,7 @@ export default function CalcsScreen() {
               <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e</Text>
               <InputField label="Weight (kg)" value={tranWt} onChange={setTranWt} placeholder="e.g. 20" isDark={isDark} />
               {tranWt.trim() !== "" && !tranWtPlausible && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Weight outside 0.5–150 kg — re-check; no transfusion volume is calculated.</Text>}
-              <Text style={[sh.refText, { color: textMuted }]}>Optional Hct formula (HL): EBV × ΔHct ÷ unit Hct — assumes EBV 80 mL/kg, unit Hct 55–70%. Restrictive threshold generally Hb &lt;7 g/dL in stable PICU patients; target Hct is a clinical decision, not a default.</Text>
+              <Text style={[sh.refText, { color: textMuted }]}>Optional Hct formula (HL): EBV × ΔHct ÷ unit Hct — ASSUMES EBV 80 mL/kg (age-dependent - neonate higher, adolescent lower; confirm), unit Hct 55–70%. Restrictive threshold generally Hb &lt;7 g/dL in stable PICU patients; target Hct is a clinical decision, not a default.</Text>
               <View style={sh.triRow}>
                 <View style={{ flex: 1 }}>
                   <InputField label="Actual Hct (%)" value={tranHct} onChange={setTranHct} placeholder="25" isDark={isDark} />
@@ -1141,7 +1146,7 @@ export default function CalcsScreen() {
             open={openSection === "seiz"} onToggle={() => toggle("seiz")} isDark={isDark} />
           {openSection === "seiz" && (
             <Body isDark={isDark}>
-              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e Ch.1 Table 1.11 pathway (immediate 0–5 · urgent 5–15 · refractory 15–60 min). Neonatal seizures follow a separate pathway.</Text>
+              <Text style={[sh.refText, { color: textMuted }]}>Ref: Harriet Lane 24e Ch.1 Table 1.11 pathway (immediate 0–5 · urgent 5–15 · refractory 15–60 min). SIMPLIFIED timer/pathway - follow the full local guideline; fosphenytoin figures are mg PE (phenytoin equivalents), never mg of salt; midazolam load is protocol-dependent. Neonatal seizures follow a separate pathway.</Text>
               <InputField label="Weight (kg, 0.5–150 — no silent cap; each dose capped)" value={seWt} onChange={setSeWt} placeholder="e.g. 18" isDark={isDark} />
               <InputField label="Age (years — needed for rectal diazepam band)" value={seAge} onChange={setSeAge} placeholder="e.g. 4" isDark={isDark} />
               {seWtOutOfRange && <Text style={[sh.refText, { color: "#DC2626" }]}>⚠ Weight {seWt} kg is outside the plausible 0.5–150 kg range — re-check for a decimal/unit slip; NO status-epilepticus dose is calculated until a plausible weight is entered.</Text>}
@@ -1253,7 +1258,7 @@ export default function CalcsScreen() {
                     { step: "2", label: "100% O₂ via face mask", sub: "Reduces hypoxic pulmonary vasoconstriction" },
                     { step: "3", label: `Morphine ${morphineTet} mg IV/SC (0.1 mg/kg, max 5 mg IV)`, sub: "Reduces infundibular spasm and agitation" },
                     { step: "4", label: `Propranolol ${propranololTetLow}–${propranololTetHigh} mg IV slow (0.15–0.25 mg/kg, HL)`, sub: "Relaxes RVOT spasm; max initial 1 mg, may repeat ×1 in 15 min" },
-                    { step: "5", label: `Phenylephrine ${phenylephrineTetLowMcg}–${phenylephrineTetHighMcg} mcg IV (5–20 mcg/kg, max 200 mcg)`, sub: "Raises SVR → reduces R→L shunting" },
+                    { step: "5", label: `Phenylephrine ${phenylephrineTetLowMcg}–${phenylephrineTetHighMcg} mcg IV (5–20 mcg/kg, initial max 500 mcg — HL24e)`, sub: "Raises SVR → reduces R→L shunting" },
                     { step: "6", label: `IV fluid bolus 5–10 mL/kg NS (${cappedBolusMl(5, cardWtN)}–${cappedBolusMl(10, cardWtN)} mL, max 1 L per bolus)`, sub: "Maintains preload (HL)" },
                     { step: "7", label: `Ketamine ${ketamineTetLow}–${ketamineTetHigh} mg IM/IV (1–2 mg/kg, max 200 mg, HL) if spell persists`, sub: "Raises SVR, sedates" },
                     { step: "8", label: "Urgent cardiology consult / surgical repair", sub: "" },

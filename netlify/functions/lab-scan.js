@@ -1455,6 +1455,34 @@ function isDeadUserKey(status, upstreamText) {
 // user auth by design (free app, no accounts for scanning), so the
 // limit is generous for a shared hospital NAT but stops a script
 // burning the day's Gemini quota in a loop.
+
+// J5: cross-site browser calls are refused (Sec-Fetch-Site, or an Origin
+// whose host is not this site). A request with no Origin is still served —
+// this is abuse reduction, NOT authentication, and signed-out clinical use
+// is deliberately kept working. The shared key also gets an overall
+// per-instance hourly cap so many IPs cannot burn it unbounded in one
+// instance; SHARED_AI_HOURLY_CAP overrides it. BYOK spends the caller key.
+function crossSiteBlocked(event) {
+  const h = event.headers && typeof event.headers === "object" ? event.headers : {};
+  if (String(h["sec-fetch-site"] || "").toLowerCase() === "cross-site") return true;
+  const origin = h.origin || h.Origin;
+  if (!origin) return false;
+  try {
+    const o = new URL(String(origin));
+    if (o.hostname === "localhost" || o.hostname === "127.0.0.1") return false;
+    const host = String(h.host || h.Host || "").toLowerCase();
+    return !!host && o.host.toLowerCase() !== host;
+  } catch { return true; }
+}
+const SHARED_CAP = (() => { const v = parseInt(process.env.SHARED_AI_HOURLY_CAP || "", 10); return Number.isFinite(v) && v > 0 ? v : 600; })();
+let sharedStamps = [];
+function sharedGlobalLimited() {
+  const now = Date.now();
+  sharedStamps = sharedStamps.filter((t) => now - t < 3600_000);
+  if (sharedStamps.length >= SHARED_CAP) return true;
+  sharedStamps.push(now);
+  return false;
+}
 const RATE_LIMIT = 60; // shared-key requests per IP per hour per instance
 const BYOK_RATE_LIMIT = 300; // BYOK requests per IP per hour per instance
 const MAX_RATE_BUCKETS = 5000;
@@ -1566,8 +1594,12 @@ function splitDataUrl(raw, fallbackMime) {
 }
 
 exports.handler = async (event) => {
+  // v1 (2026-12-21): AI photo features are OFF — see constants/features.ts.
+  // Re-enable only with a paid key and updated Privacy/Data safety.
+  if (process.env.AI_PHOTO_FEATURES_ENABLED !== "true") return json(410, { error: "FEATURE_DISABLED", code: "FEATURE_DISABLED" });
   if (!event || typeof event !== "object") return json(400, { error: "Invalid request." });
   if (event.httpMethod !== "POST") return json(405, { error: "POST only" });
+  if (crossSiteBlocked(event)) return json(403, { error: "CROSS_SITE", code: "CROSS_SITE" });
 
   // BYOK first (loop 4D): a caller-supplied key wins over the server
   // key — the exact contract of ai.js. Header names arrive
@@ -1764,6 +1796,9 @@ exports.handler = async (event) => {
   // (generously). loop9 m6: checked only here, after validation —
   // malformed/rejected requests never consume the bucket.
   if (usingUserKey ? rateLimited(event, BYOK_RATE_LIMIT, "byok:") : rateLimited(event)) {
+    return json(429, { error: "RATE_LIMITED", code: "RATE_LIMITED" });
+  }
+  if (!usingUserKey && sharedGlobalLimited()) {
     return json(429, { error: "RATE_LIMITED", code: "RATE_LIMITED" });
   }
 

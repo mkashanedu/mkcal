@@ -58,6 +58,17 @@ export interface AbsoluteCap {
   label: string;
 }
 
+export interface InfusionDoseBand {
+  label: string;
+  /** Age bounds in months (ageBands only). */
+  minMonths?: number;
+  maxMonthsExclusive?: number;
+  minDose: number;
+  maxDose: number;
+  typicalDose?: number;
+  note?: string;
+}
+
 export interface InfusionDrug {
   id: string;
   name: string;
@@ -78,6 +89,12 @@ export interface InfusionDrug {
   mmolPerMg?: number;
   /** Absolute (non-weight-based or daily) caps enforced by guardrails. */
   absoluteCaps?: AbsoluteCap[];
+  /** Source age bands (J4 2026-12-20): resolved from patient age; no age = most conservative band + warning. */
+  ageBands?: InfusionDoseBand[];
+  /** Source indication bands: user selects; first (most conservative) is default. */
+  selectableBands?: InfusionDoseBand[];
+  /** Warn (not block) above this primary-unit dose, e.g. conditional caps. */
+  warnAbove?: { value: number; label: string };
   /** How the displayed range relates to its source (HL vs unit practice). */
   rangeNote?: string;
   /** Population floor/ceiling from the source monograph, in months.
@@ -352,54 +369,11 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
       },
     ],
     notes: "Unit practice: 20 units diluted to 50 mL (0.4 units/mL), run at 0.1 units/kg/hr (≈ 0.0017 units/kg/min). Taper — do not stop abruptly (HL).",
-    rangeNote: "Displayed range is the usual/unit range. HL vasodilatory-shock range is wider: 0.00017–0.008 units/kg/min (= 0.01–0.48 units/kg/hr); doses above 0.12 units/kg/hr are specialist decisions and will trigger the out-of-range banner.",
+    rangeNote: "UNIT PRACTICE range (0.01-0.12 units/kg/hr), kept and labelled as unit practice - not the HL range. HL vasodilatory-shock range is wider: 0.00017–0.008 units/kg/min (= 0.01–0.48 units/kg/hr); doses above 0.12 units/kg/hr are specialist decisions and will trigger the out-of-range banner.",
     warnings: ["Mesenteric and digital ischemia at high doses", "Antidiuretic effect — monitor serum Na"],
         minAgeMonths: 1,
     ageNote: "Population: infant/child/adolescent 1 mo and over, vasodilatory shock (HL range; calculator gate 1 mo; unit typical 0.1 units/kg/hr). Neonatal use is specialist-only. Age is not entered in this tool; verify age before use.",
     reference: "Harriet Lane 24e, Ch.31 (pp.1270–1271) | PALS 2025",
-  },
-
-  {
-    id: "terlipressin",
-    name: "Terlipressin",
-    category: "Vasopressor",
-    primaryUnit: "mcg/kg/hr",
-    alternateUnits: ["mcg/hr"],
-    minDose: 2,
-    maxDose: 10,
-    typicalDose: 5,
-    doseStep: 2,
-    color: "#5D3A8E",
-    indication: "Refractory vasopressor-resistant shock, Hepatorenal Syndrome Type 1, acute variceal bleeding",
-    vialConc_per_mL: 0.2,
-    vialLabel: "1 mg/5 mL vial (200 mcg/mL)",
-    diluent: "NS or D5W",
-    standardConcentrations: [
-      {
-        label: "10 mcg/mL — 1 mg (5 mL) in 95 mL NS → 100 mL total",
-        totalDrug_mg: 1,
-        totalVolume_mL: 100,
-        concentration_per_mL: 0.01,
-        unit: "mg",
-      },
-      {
-        label: "20 mcg/mL — 2 mg (10 mL) in 90 mL NS → 100 mL total (concentrated)",
-        totalDrug_mg: 2,
-        totalVolume_mL: 100,
-        concentration_per_mL: 0.02,
-        unit: "mg",
-      },
-    ],
-    notes: "SPECIALIST ONLY — no HL or Nelson 22e monograph and no established paediatric infusion standard; range below rests on case-series reports. Prodrug with prolonged action. Set a duration/review limit per local protocol before starting.",
-    rangeNote: "Unverified range (case-series) — not an HL range.",
-    warnings: [
-      "Reflex bradycardia — monitor ECG continuously",
-      "Peripheral and mesenteric ischaemia at high doses — examine extremities every 2 hr",
-      "Hyponatraemia — antidiuretic V2 effect; monitor serum Na every 6–8 hr",
-      "Hypertension — titrate carefully; reduce dose if MAP excessive",
-    ],
-    ageNote: "Population: UNVERIFIED/specialist only — no HL or Nelson monograph and no established paediatric age band; the calculator row is labelled extrapolated dosing, all ages, specialist protocol. Age is not entered in this tool; do not use outside a specialist protocol.",
-    reference: "No Harriet Lane or Nelson 22e monograph — paediatric case-series only; specialist use, verify local protocol",
   },
 
   {
@@ -427,12 +401,12 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
         totalDrug_mg: 5, totalVolume_mL: 100, concentration_per_mL: 0.05, unit: "mg",
       },
     ],
-    notes: "SPECIALIST ONLY — no HL or Nelson 22e monograph; range rests on paediatric reports. Optional loading dose 6–12 mcg/kg over 10 min — omit if hypotensive. Long-acting metabolite: effects persist for days after stopping; duration per local protocol.",
-    rangeNote: "Unverified range (paediatric reports) — not an HL range.",
+    notes: "SPECIALIST ONLY — no HL or Nelson 22e monograph; range rests on paediatric reports. No loading dose is encoded here (source/duration not verified) - cardiology decision. Long-acting metabolite: effects persist for days after stopping; duration per local protocol.",
+    rangeNote: "0.05-0.2 mcg/kg/min per Leeds Teaching Hospitals NHS PICU levosimendan monograph (2025 update); no HL/Nelson monograph. Specialist/cardiology only.",
     warnings: ["Hypotension — avoid loading in haemodynamically unstable", "QTc prolongation"],
         minAgeMonths: 1,
     ageNote: "Population: infant/child/adolescent 1 mo and over, specialist only (ESC paediatric HF; calculator gate 1 mo; no HL/Nelson monograph). Neonatal use is specialist-only. Age is not entered in this tool; verify age before use.",
-    reference: "No Harriet Lane or Nelson 22e monograph — paediatric reports only; specialist use, verify local protocol",
+    reference: "Leeds Teaching Hospitals NHS PICU levosimendan monograph 2025 - no HL/Nelson monograph",
   },
 
   // ══════════════════════════════════════════════════════════════
@@ -490,6 +464,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     vialConc_per_mL: 10,
     vialLabel: "10 mg/mL ampoule",
     diluent: "NS",
+    ageBands: [{label:"Neonate (<1 mo) — HL",maxMonthsExclusive:1,minDose:10,maxDose:20,typicalDose:10},{label:"Infant/child, post-op pain — HL",minMonths:1,minDose:10,maxDose:40,typicalDose:15,note:"HL sickle-cell/cancer 40-70 mcg/kg/hr is specialist and NOT this range."}],
     standardConcentrations: [
       {
         label: "1 mg/mL — 50 mg in 50 mL NS",
@@ -506,7 +481,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     ],
     rangeNote: "HL: neonate 10–20; infant/child post-op 10–40 mcg/kg/hr (sickle/cancer pain 40–70 — specialist).",
         minAgeMonths: 0,
-    ageNote: "Population bands differ: neonate 1 mo and under 10-20 mcg/kg/hr; infant over 1 mo/child 10-40 mcg/kg/hr postoperative range. Age is not entered in this tool; use the band for this child.",
+    ageNote: "Population bands differ: neonate 1 mo and under 10-20 mcg/kg/hr; infant over 1 mo/child 10-40 mcg/kg/hr postoperative range. The patient age/indication band above is applied by the calculator.",
     reference: "Harriet Lane 24e, Ch.31 (p.1117)",
   },
 
@@ -525,6 +500,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     vialConc_per_mL: 5,
     vialLabel: "5 mg/mL ampoule",
     diluent: "NS",
+    ageBands: [{label:"Neonate, initial — HL",maxMonthsExclusive:1,minDose:30,maxDose:60,typicalDose:30,note:"Gestation decides: <32 wk 30, 32 wk or more 60 mcg/kg/hr (HL initial 0.5 / 1 mcg/kg/min). Use 30 unless gestation is confirmed 32 wk+."},{label:"Infant/child, initial — HL",minMonths:1,minDose:60,maxDose:120,typicalDose:60,note:"HL initial 1-2 mcg/kg/min, titrate to effect; higher ICU rates are specialist protocol, not this range."}],
     standardConcentrations: [
       {
         label: "0.5 mg/mL — 25 mg in 50 mL NS",
@@ -543,7 +519,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     rangeNote: "HL initial sedation range 30-120 mcg/kg/hr by age band (see ageNote); typical 100 is the older-infant/child band.",
     warnings: ["Tolerance develops with prolonged use", "Propylene glycol toxicity at high doses > 72 hr"],
     minAgeMonths: 0,
-    ageNote: "Population bands differ: HL neonate 30-60 mcg/kg/hr (0.5-1 mcg/kg/min by gestation), infant/child 60-120 mcg/kg/hr initial ventilation sedation — the same 0.06-0.12 mg/kg/hr as the calculator/formulary rows (gate 2 mo there). Above 120 is refractory status epilepticus protocol, not routine sedation. Age is not entered in this tool; use the band for this child.",
+    ageNote: "Population bands differ: HL neonate 30-60 mcg/kg/hr (0.5-1 mcg/kg/min by gestation), infant/child 60-120 mcg/kg/hr initial ventilation sedation — the same 0.06-0.12 mg/kg/hr as the calculator/formulary rows (gate 2 mo there). Above 120 is refractory status epilepticus protocol, not routine sedation. The patient age/indication band above is applied by the calculator.",
     reference: "Harriet Lane 24e, Ch.31 (p.1110)",
   },
 
@@ -585,12 +561,12 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     category: "Sedative",
     primaryUnit: "mg/kg/hr",
     alternateUnits: ["mcg/kg/min"],
-    minDose: 0.5,
-    maxDose: 4,
+    minDose: 1.2,
+    maxDose: 3.9,
     typicalDose: 2,
-    doseStep: 0.25,
+    doseStep: 0.1,
     color: "#34495E",
-    indication: "Refractory status epilepticus / anaesthesia — NOT routine PICU sedation",
+    indication: "Refractory status epilepticus ONLY (HL Ch.1 range) — NOT routine PICU sedation, not an anaesthesia range",
     vialConc_per_mL: 10,
     vialLabel: "10 mg/mL emulsion (undiluted)",
     diluent: "Undiluted (use as-is)",
@@ -600,7 +576,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
         totalDrug_mg: 200, totalVolume_mL: 20, concentration_per_mL: 10, unit: "mg", undiluted: true,
       },
     ],
-    rangeNote: "HL has NO ICU-sedation infusion for propofol (no formulary monograph). HL Ch.1 refractory-SE infusion: 20–65 mcg/kg/min (= 1.2–3.9 mg/kg/hr) after a 1–2 mg/kg load. Displayed range spans that SE range; it is not an HL sedation range.",
+    rangeNote: "HL has NO ICU-sedation infusion for propofol (no formulary monograph). HL Ch.1 refractory-SE infusion: 20–65 mcg/kg/min (= 1.2–3.9 mg/kg/hr) after a 1–2 mg/kg load. Displayed range IS that SE range (1.2-3.9 mg/kg/hr); it is not an HL sedation range.",
     warnings: [
       "PRIS (propofol infusion syndrome) risk rises > 4 mg/kg/hr (Nelson: higher rates >67 mcg/kg/min ≈ 4 mg/kg/hr) and with prolonged infusion — monitor TG, CK, acid–base; set a duration limit",
       "Not for routine/prolonged PICU sedation in children (FDA warning; Nelson: prolonged ICU use >24–48 hr not recommended)",
@@ -617,12 +593,12 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     category: "Analgosedative",
     primaryUnit: "mg/kg/hr",
     alternateUnits: ["mcg/kg/min"],
-    minDose: 0.1,
-    maxDose: 3,
+    minDose: 1,
+    maxDose: 1,
     typicalDose: 1,
     doseStep: 0.1,
     color: "#1E6B55",
-    indication: "ICU analgosedation, refractory SE, bronchospasm, burns, procedural",
+    indication: "Severe asthma ONLY (HL rate) - ICU analgosedation/SE infusion removed: no HL/Nelson range",
     vialConc_per_mL: 10,
     vialLabel: "10 mg/mL vial (200 mg/20 mL)",
     diluent: "NS or D5W",
@@ -637,48 +613,10 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
       },
     ],
     notes: "HL covers ketamine infusion only for asthma (load 1–2 mg/kg, then 1 mg/kg/hr); Nelson recognises ketamine infusion for super-refractory SE but gives no dose range. Analgosedation/SE use beyond that rate rests on specialist consensus, not HL/Nelson. Co-administer a benzodiazepine per local protocol.",
-    rangeNote: "Typical 1 mg/kg/hr = HL asthma rate; the wider range is non-HL consensus.",
+    rangeNote: "HL status asthmaticus: load 1-2 mg/kg, then 1 mg/kg/hr. The previous 0.1-3 consensus range had no single authentic source and has been removed (2026-12-20); analgosedation/SE use needs a named local protocol.",
         minAgeMonths: 1,
     ageNote: "Population: HL covers ketamine infusion only for status asthmaticus (Ch.1 table, p.23: load 1-2 mg/kg, then 1 mg/kg/hr); HL monograph sedation figure is Child. Analgosedation/SE use beyond 1 mg/kg/hr is specialist consensus, no HL age band. Calculator analgosedation row is gated 1 mo and over. Age is not entered in this tool; verify age before use.",
-    reference: "Harriet Lane 24e Ch.1 status asthmaticus table (p.23) — wider range: specialist consensus",
-  },
-
-  {
-    id: "nalbuphine-infusion",
-    name: "Nalbuphine (Kinz)",
-    category: "Sedation / Analgesic",
-    primaryUnit: "mcg/kg/hr",
-    alternateUnits: ["mg/hr"],
-    minDose: 5,
-    maxDose: 25,
-    typicalDose: 10,
-    doseStep: 2.5,
-    color: "#5D3A70",
-    indication: "Moderate to severe pain (intermittent bolus is standard; infusion only per local protocol)",
-    vialConc_per_mL: 10,
-    vialLabel: "Kinz 10 mg/mL ampoule (10 mg/1 mL) — a 20 mg/mL (20 mg/1 mL) presentation also exists: CHECK the ampoule in hand and enter its strength in Step 4",
-    diluent: "NS or D5W",
-    standardConcentrations: [
-      {
-        label: "0.5 mg/mL — 25 mg in 50 mL syringe",
-        totalDrug_mg: 25, totalVolume_mL: 50, concentration_per_mL: 0.5, unit: "mg",
-      },
-      {
-        label: "1 mg/mL — 50 mg in 50 mL syringe",
-        totalDrug_mg: 50, totalVolume_mL: 50, concentration_per_mL: 1, unit: "mg",
-      },
-    ],
-    absoluteCaps: [{ value: 10, unit: "mg/hr", label: "10 mg/hr ceiling (from the 10 mg single-dose maximum — specialist review above this)" }],
-    notes: "No HL monograph and no Nelson 22e analgesic-infusion range (Nelson lists only small boluses for opioid-induced itch). Intermittent dose 0.05–0.1 mg/kg IV/IM every 4–6 hr (max 10 mg/dose; unit sheet: 0.05–0.2 mg/kg q3–6h, max 20 mg/dose) is the established use. The infusion range shown is only the hourly equivalent of that bolus range (NOT a published infusion standard) — use an infusion only under a local protocol. Agonist–antagonist opioid with a ceiling effect.",
-    rangeNote: "Derived hourly equivalent of the bolus range; previous 10–160 mcg/kg/hr range was unsourced and has been removed.",
-    warnings: [
-      "May precipitate acute withdrawal in opioid-dependent patients",
-      "Monitor: Respiratory rate, SpO₂, BP, Sedation Score (COMFORT-B or RASS)",
-      "Observe for hypotension — especially in hypovolemic patients",
-      "Avoid in known hypersensitivity to nalbuphine",
-    ],
-    ageNote: "Population: UNVERIFIED infusion — no HL/Nelson infusion range or age band (product-information/unit-sheet bolus range only; derived infusion range, see notes). Specialist use only. Age is not entered in this tool.",
-    reference: "No HL/Nelson infusion range — Kinz product information (ampoule strength) + unit sheet bolus range; infusion range derived, see note",
+    reference: "Harriet Lane 24e Ch.1 status asthmaticus table (p.23)",
   },
 
   {
@@ -687,8 +625,8 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     category: "Sedation Adjunct (α2-Agonist)",
     primaryUnit: "mcg/kg/hr",
     alternateUnits: ["mcg/hr"],
-    minDose: 1,
-    maxDose: 2.5,
+    minDose: 0.5,
+    maxDose: 2,
     typicalDose: 1,
     doseStep: 0.1,
     color: "#2C5F8A",
@@ -707,47 +645,12 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
       },
     ],
     notes: "HL and Nelson cover clonidine PO/transdermal only (unit sheet: oral) — IV infusion rests on specialist consensus/local protocol. Useful for opioid weaning. Do not stop abruptly.",
-    rangeNote: "NOT a Harriet Lane/Nelson range — HL covers clonidine PO/transdermal only. This IV range is specialist consensus/local protocol; verify against the unit protocol before use.",
+    rangeNote: "NOT a Harriet Lane/Nelson range — HL covers clonidine PO/transdermal only. Displayed 0.5-2 mcg/kg/hr is the Leeds Teaching Hospitals PICU clonidine IV monograph (child 1 mo-18 yr, sedation, adjusted to response; reviewed Aug 2024); pain-team dosing is far lower. Verify against the unit protocol before use.",
     warnings: ["Bradycardia, hypotension", "Rebound hypertension if stopped abruptly"],
     ageNote: "Population: UNVERIFIED/specialist consensus only — HL and Nelson cover clonidine PO/transdermal/epidural only, with NO IV infusion figure and NO calculator/formulary counterpart row in this app. No verified paediatric age band; neonatal use only under specialist direction. Age is not entered in this tool.",
-    reference: "Specialist consensus / local protocol (HL + Nelson: no IV infusion)",
+    reference: "Leeds Teaching Hospitals NHS PICU clonidine IV monograph (0.5-2 mcg/kg/hr, 1 mo-18 yr) — HL + Nelson: no IV infusion",
   },
 
-  {
-    id: "lorazepam-infusion",
-    name: "Lorazepam",
-    category: "Antiepileptic / Sedative",
-    primaryUnit: "mcg/kg/hr",
-    alternateUnits: ["mg/hr"],
-    minDose: 10,
-    maxDose: 100,
-    typicalDose: 30,
-    doseStep: 5,
-    color: "#1B4F72",
-    indication: "Refractory status epilepticus — NON-STANDARD infusion (midazolam is the HL infusion)",
-    vialConc_per_mL: 4,
-    vialLabel: "4 mg/mL ampoule (2 mg/0.5 mL)",
-    diluent: "NS",
-    standardConcentrations: [
-      {
-        label: "0.2 mg/mL — 10 mg in 50 mL NS",
-        totalDrug_mg: 10, totalVolume_mL: 50, concentration_per_mL: 0.2, unit: "mg",
-      },
-      {
-        label: "0.4 mg/mL — 20 mg in 50 mL NS",
-        totalDrug_mg: 20, totalVolume_mL: 50, concentration_per_mL: 0.4, unit: "mg",
-      },
-    ],
-    notes: "HL status-epilepticus protocol: lorazepam is a BOLUS drug (0.05–0.1 mg/kg, max 4 mg/dose; Nelson/unit likewise bolus only); the refractory-SE infusion is MIDAZOLAM. A lorazepam infusion is non-standard — specialist decision only, with propylene-glycol accumulation risk.",
-    rangeNote: "Unverified range — not an HL infusion range.",
-    warnings: ["Propylene glycol toxicity with prolonged high-dose infusion", "Respiratory depression — ensure intubation ready"],
-    ageNote: "Population: non-standard/specialist only — HL lorazepam is a BOLUS drug (status epilepticus 0.05-0.1 mg/kg, max 4 mg/dose); there is no HL lorazepam infusion band at any age (the refractory-SE infusion is midazolam). Age is not entered in this tool.",
-    reference: "Harriet Lane 24e bolus only, Ch.31 (p.1085) — infusion: specialist protocol only",
-  },
-
-  // ══════════════════════════════════════════════════════════════
-  //  RESPIRATORY / BRONCHODILATORS
-  // ══════════════════════════════════════════════════════════════
   {
     id: "salbutamol-infusion",
     name: "Salbutamol IV",
@@ -796,6 +699,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     vialConc_per_mL: 25,
     vialLabel: "25 mg/mL ampoule (250 mg/10 mL)",
     diluent: "NS",
+    ageBands: [{label:"Neonate to <6 wk — HL",maxMonthsExclusive:1.5,minDose:0.2,maxDose:0.2,typicalDose:0.2},{label:"6 wk-<6 mo — HL",minMonths:1.5,maxMonthsExclusive:6,minDose:0.5,maxDose:0.5,typicalDose:0.5},{label:"6 mo-<1 yr — HL",minMonths:6,maxMonthsExclusive:12,minDose:0.6,maxDose:0.7,typicalDose:0.6},{label:"1-<9 yr — HL",minMonths:12,maxMonthsExclusive:108,minDose:1,maxDose:1.2,typicalDose:1},{label:"9-12 yr — HL",minMonths:108,maxMonthsExclusive:156,minDose:0.9,maxDose:0.9,typicalDose:0.9},{label:">12 yr nonsmoker — HL",minMonths:156,minDose:0.7,maxDose:0.7,typicalDose:0.7,note:"HL young-adult smoker rate differs; levels guide changes."}],
     standardConcentrations: [
       {
         label: "1 mg/mL — 250 mg in 250 mL NS",
@@ -807,13 +711,13 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
       },
     ],
     notes: "HL: loading dose 6 mg/kg IV over 20 min, then AGE-BANDED maintenance — about 0.2 mg/kg/hr (neonate) rising to 1–1.2 (1–9 yr), about 0.7 (>12 yr nonsmoker). Pick the rate for the child's age band, not the typical button. Serum levels are essential.",
-    rangeNote: "Displayed range spans the HL age bands; there is no single correct rate for all ages.",
+    rangeNote: "HL rate is age-banded (applied above); there is no single correct rate for all ages.",
     warnings: [
       "Narrow therapeutic index — check serum theophylline levels",
       "Drug interactions: macrolides, ciprofloxacin, carbamazepine",
     ],
     minAgeMonths: 0,
-    ageNote: "Population: age-banded HL maintenance — neonate 0.2; 6 wk-6 mo 0.5; 6 mo-1 yr 0.6-0.7; 1 yr to under 9 yr 1-1.2; 9-12 yr 0.9; over 12 yr (13 yr and over) 0.7 mg/kg/hr. Age is not entered in this tool; use the band for this child.",
+    ageNote: "Population: age-banded HL maintenance — neonate 0.2; 6 wk-6 mo 0.5; 6 mo-1 yr 0.6-0.7; 1 yr to under 9 yr 1-1.2; 9-12 yr 0.9; over 12 yr (13 yr and over) 0.7 mg/kg/hr. The patient age/indication band above is applied by the calculator.",
     reference: "Harriet Lane 24e, Ch.31 (p.855)",
   },
 
@@ -823,7 +727,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     category: "Bronchodilator (β2-Agonist)",
     primaryUnit: "mcg/kg/min",
     alternateUnits: ["mcg/kg/hr"],
-    minDose: 0.1,
+    minDose: 0.2,
     maxDose: 10,
     typicalDose: 0.3,
     doseStep: 0.1,
@@ -832,6 +736,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     vialConc_per_mL: 0.5,
     vialLabel: "0.5 mg/mL ampoule (1 mg/2 mL)",
     diluent: "NS or D5W",
+    warnAbove: {value:0.4,label:"Above the HL starting infusion (0.2-0.4 mcg/kg/min): HL titration is by 0.1-0.2 every 30 min to response. 10 mcg/kg/min has been used - it is NOT a target or a usual maximum."},
     standardConcentrations: [
       {
         label: "20 mcg/mL — 1 mg in 50 mL NS",
@@ -1020,6 +925,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     vialConc_per_mL: 10,
     vialLabel: "1% solution (10 mg/mL) vial",
     diluent: "NS or D5W",
+    warnAbove: {value:20,label:"CONDITIONAL CAP: HL limit is 20 mcg/kg/min or less in shock, heart failure, hepatic disease or after arrest. Above 20 is only for a child with none of these - confirm before use."},
     standardConcentrations: [
       {
         label: "2 mg/mL — 500 mg in 250 mL D5W",
@@ -1074,47 +980,6 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
   },
 
   {
-    id: "magnesium-infusion",
-    name: "Magnesium Sulfate",
-    category: "Electrolyte / Bronchodilator",
-    primaryUnit: "mg/kg/hr",
-    alternateUnits: ["mmol/kg/hr", "mmol/hr", "mg/hr"],
-    minDose: 5,
-    maxDose: 30,
-    typicalDose: 10,
-    doseStep: 2.5,
-    color: "#285E61",
-    indication: "Prolonged monitored infusion (severe asthma / hypomagnesaemia) — see HL single-dose note",
-    mmolPerMg: 0.0041,
-    vialConc_per_mL: 500,
-    vialLabel: "50% (500 mg/mL) vial — MUST dilute before use",
-    diluent: "NS or D5W",
-    standardConcentrations: [
-      {
-        label: "10 mg/mL — 500 mg in 50 mL NS",
-        totalDrug_mg: 500, totalVolume_mL: 50, concentration_per_mL: 10, unit: "mg",
-      },
-      {
-        label: "20 mg/mL — 1000 mg in 50 mL NS (concentrated)",
-        totalDrug_mg: 1000, totalVolume_mL: 50, concentration_per_mL: 20, unit: "mg",
-      },
-    ],
-    notes: "⚠️ HL HAS NO CONTINUOUS-INFUSION RANGE. HL asthma dose is a SINGLE dose: 25–75 mg/kg (max 2 g) IV over 20 min — 75 is NOT an hourly rate. Hypomagnesaemia: 25–50 mg/kg/dose q4–6h (max 2 g/dose). Max intermittent rate: 12.5 mg/kg/hr if asymptomatic, 125 mg/kg/hr only in emergent situations. The 5–30 mg/kg/hr range shown is a prolonged-infusion ceiling from the published prolonged-infusion literature (cap ≈30), for monitored use only — if unit practice runs higher, that conflicts with HL and needs a documented local protocol. 1 g MgSO4 ≈ 4.1 mmol Mg²⁺.",
-    rangeNote: "Non-HL prolonged-infusion range (cap ≈30 mg/kg/hr); HL figures are single-dose/intermittent only — see note.",
-    absoluteCaps: [{ value: 2000, unit: "mg/hr", label: "2 g/hr — HL maximum single dose; specialist review above this rate" }],
-    warnings: [
-      "Monitor reflexes, RR, BP — respiratory depression at toxic levels > 4 mmol/L",
-      "⚠️ 50% vial VERY CONCENTRATED — always dilute before infusion",
-      "Calcium gluconate antidote — keep at bedside",
-    ],
-    ageNote: "Population: HL has NO continuous-infusion range at any age — the HL asthma figure is a single child dose 25-75 mg/kg (max 2 g) over 20 min. This prolonged-infusion range is a published-review/specialist figure with no verified age band. Age is not entered in this tool; specialist use only.",
-    reference: "Harriet Lane 24e, Ch.31 (pp.1090–1091) + unit sheet (asthma single 50 mg/kg; hypomagnesaemia 25–50 mg/kg q6h, max 2 g) single-dose limits; prolonged-infusion cap: published review (PMC11584261)",
-  },
-
-  // ══════════════════════════════════════════════════════════════
-  //  NMBDs (ICU INFUSIONS)
-  // ══════════════════════════════════════════════════════════════
-  {
     id: "atracurium-infusion",
     name: "Atracurium",
     category: "NMBD (ICU Paralysis)",
@@ -1151,7 +1016,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     ],
         minAgeMonths: 0,
     ageNote: "Population: neonate/infant/child/adolescent, all ages by anaesthesia/PICU consensus (calculator row 5-10 mcg/kg/min; no HL/Nelson infusion range). Titrate by TOF. Age is not entered in this tool.",
-    reference: "No HL/Nelson infusion range — anaesthesia/PICU consensus; verify local protocol",
+    reference: "UNIT PRACTICE / PICU consensus - no HL/Nelson infusion range; verify unit protocol and TOF",
   },
 
   {
@@ -1179,10 +1044,11 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
         totalDrug_mg: 40, totalVolume_mL: 50, concentration_per_mL: 0.8, unit: "mg",
       },
     ],
-    notes: "No HL monograph; Nelson lists bolus dosing/context only, no ICU infusion range. (The adult regimen in the literature was a fixed mg/hr dose, not a paediatric mcg/kg/min rate — do not convert it by weight.) Less laudanosine than atracurium.",
+    notes: "No HL monograph; Nelson lists bolus dosing/context only, no ICU infusion range. FDA label covers SURGICAL infusion only (age 2 yr and over: initial 3, then 1-2 mcg/kg/min) and adult ICU use — the wider PICU range below is consensus, not the label; rates above 2 need TOF/specialist justification. (The adult regimen in the literature was a fixed mg/hr dose, not a paediatric mcg/kg/min rate — do not convert it by weight.) Less laudanosine than atracurium.",
     warnings: ["RASS −4/−5 mandatory before paralysis", "NOT for RSI — onset 3–5 min"],
-        minAgeMonths: 0,
-    ageNote: "Population: neonate/infant/child/adolescent, all ages by PICU/anaesthesia consensus (0.5-5 mcg/kg/min; no HL monograph, Nelson bolus/context only). Titrate by TOF. Age is not entered in this tool.",
+        minAgeMonths: 24,
+    warnAbove: { value: 2, label: "Above the product-label maintenance range (1-2 mcg/kg/min from 2 yr) — ICU consensus only, TOF + consultant justification" },
+    ageNote: "Population: 2 yr and over on the product label (initial 3, then 1-2 mcg/kg/min); neonatal use is not established and under-2-yr ICU use is specialist protocol, not this card. Wider displayed range is PICU consensus, not HL. Titrate by TOF. Age is not entered in this tool — verify age first.",
     reference: "No HL/Nelson infusion range — PICU/anaesthesia consensus; verify local protocol",
   },
 
@@ -1238,6 +1104,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     vialConc_per_mL: 2,
     vialLabel: "Powder 10/20 mg vial (HL) — reconstitute per vial instructions; recipe assumes 2 mg/mL after reconstitution: CHECK",
     diluent: "NS",
+    ageBands: [{label:">7 wk-1 yr — HL",minMonths:1.75,maxMonthsExclusive:12,minDose:1,maxDose:1.5,typicalDose:1},{label:">1 yr — HL",minMonths:12,minDose:1.5,maxDose:2.5,typicalDose:1.5}],
     standardConcentrations: [
       {
         label: "0.1 mg/mL — 5 mg (2.5 mL) in 50 mL NS",
@@ -1256,7 +1123,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     warnings: ["Active 3-OH metabolite accumulates in renal failure → prolonged block", "Deep sedation mandatory"],
     rangeNote: "HL infusion by age: infants (>7 wk–1 yr) 0.06–0.09 mg/kg/hr = 1–1.5 mcg/kg/min; over 1 yr 0.09–0.15 mg/kg/hr = 1.5–2.5 mcg/kg/min. Displayed range spans both age bands — use the band for this child.",
     minAgeMonths: 1.75,
-    ageNote: "Population bands differ (HL): infant over 7 wk to 1 yr 1-1.5 mcg/kg/min (0.06-0.09 mg/kg/hr); over 1 yr to adult 1.5-2.5 mcg/kg/min (0.09-0.15 mg/kg/hr). No HL neonatal infusion (neonate figure is intermittent bolus). Age is not entered in this tool; use the band for this child.",
+    ageNote: "Population bands differ (HL): infant over 7 wk to 1 yr 1-1.5 mcg/kg/min (0.06-0.09 mg/kg/hr); over 1 yr to adult 1.5-2.5 mcg/kg/min (0.09-0.15 mg/kg/hr). No HL neonatal infusion (neonate figure is intermittent bolus). The patient age/indication band above is applied by the calculator.",
     reference: "Harriet Lane 24e, Ch.31 (p.1271)",
   },
 
@@ -1269,16 +1136,17 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     category: "Anticoagulant",
     primaryUnit: "units/kg/hr",
     alternateUnits: ["units/hr"],
-    minDose: 10,
-    maxDose: 40,
+    minDose: 20,
+    maxDose: 28,
     typicalDose: 20,
     doseStep: 2,
     color: "#5D6D7E",
-    indication: "DVT/PE treatment, ECMO anticoagulation, line patency, catheter thrombosis",
+    indication: "Therapeutic anticoagulation, INITIAL rate (HL) - not ECMO, not line patency",
     vialConc_per_mL: 1000,
     vialUnit: "units",
     vialLabel: "1000 units/mL vial — CHECK vial strength (other strengths exist)",
     diluent: "NS",
+    ageBands: [{label:"<1 yr, INITIAL rate — HL",maxMonthsExclusive:12,minDose:28,maxDose:28,typicalDose:28},{label:"1-18 yr, INITIAL rate — HL",minMonths:12,minDose:20,maxDose:20,typicalDose:20,note:"Max initial 1650 units/hr. Later rates are anti-Xa/haematology titrated and will flag here by design."}],
     standardConcentrations: [
       {
         label: "100 units/mL — 5000 units in 50 mL NS",
@@ -1296,7 +1164,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
       "HIT — check platelets every 2–3 days",
     ],
         minAgeMonths: 0,
-    ageNote: "Population bands differ (HL initial maintenance): under 1 yr 28 units/kg/hr; 1-18 yr 20 units/kg/hr (max initial 1650 units/hr), after a 75 units/kg load (max 8000 units). Age is not entered in this tool; use the band for this child.",
+    ageNote: "Population bands differ (HL initial maintenance): under 1 yr 28 units/kg/hr; 1-18 yr 20 units/kg/hr (max initial 1650 units/hr), after a 75 units/kg load (max 8000 units). The patient age/indication band above is applied by the calculator.",
     reference: "Harriet Lane 24e, Ch.31 (p.1026)",
   },
 
@@ -1309,16 +1177,17 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     category: "Hormone",
     primaryUnit: "units/kg/hr",
     alternateUnits: ["units/hr"],
-    minDose: 0.01,
-    maxDose: 0.2,
+    minDose: 0.05,
+    maxDose: 0.1,
     typicalDose: 0.1,
     doseStep: 0.01,
     color: "#1E8449",
-    indication: "Hyperglycemia, DKA (after fluid resuscitation), hyperkalemia (transcellular shift)",
+    indication: "DKA continuous insulin ONLY (HL) - hyperkalaemia insulin is a bolus, not this infusion",
     vialConc_per_mL: 100,
     vialUnit: "units",
     vialLabel: "100 units/mL vial (Actrapid / Humulin R)",
     diluent: "NS",
+    ageBands: [{label:"DKA <2 yr — HL",maxMonthsExclusive:24,minDose:0.05,maxDose:0.05,typicalDose:0.05},{label:"DKA 2 yr+ — HL",minMonths:24,minDose:0.1,maxDose:0.1,typicalDose:0.1}],
     standardConcentrations: [
       {
         label: "0.5 units/mL — 25 units in 50 mL NS",
@@ -1330,13 +1199,13 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
       },
     ],
     notes: "HL DKA: 0.1 units/kg/hr (consider 0.05 if <2 yr), after fluid resuscitation. Prime/flush tubing per HL/local protocol (insulin adsorbs to plastic). Rates above 0.1 are not standard DKA care — specialist decision. Do NOT start until K⁺ is safe per protocol.",
-    rangeNote: "Typical = HL standard DKA rate; max 0.2 is twice that (non-DKA/specialist use).",
+    rangeNote: "HL DKA: 0.1 units/kg/hr, under 2 yr consider 0.05. Hyperkalaemia (HL resuscitation card) is a single IV/IO bolus with dextrose, max 5 units - see emergency/drug entry, do NOT run it as this infusion. Non-DKA hyperglycaemia infusions need a named local protocol and are not encoded.",
     warnings: [
       "Hypoglycemia — check glucose hourly",
       "DKA: withhold if K⁺ < 3.5 mEq/L until repleted",
     ],
         minAgeMonths: 1,
-    ageNote: "Population: infant/child/adolescent 1 mo and over, DKA protocol (HL/ISPAD 0.05-0.1 units/kg/hr; consider 0.05 under 2 yr; calculator gate 1 mo). Neonatal insulin infusion is specialist-only. Age is not entered in this tool; verify age before use.",
+    ageNote: "Population: infant/child/adolescent 1 mo and over, DKA protocol (HL/ISPAD 0.05-0.1 units/kg/hr; consider 0.05 under 2 yr; calculator gate 1 mo). Neonatal insulin infusion is specialist-only. The patient age/indication band above is applied by the calculator.",
     reference: "Harriet Lane 24e, Ch.10 DKA (p.125) | ISPAD DKA guidance",
   },
 
@@ -1396,14 +1265,15 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     category: "Antiarrhythmic",
     primaryUnit: "mcg/kg/min",
     minDose: 25,
-    maxDose: 500,
+    maxDose: 250,
     typicalDose: 100,
     doseStep: 25,
     color: "#8E44AD",
-    indication: "SVT, post-operative hypertension, hypercyanotic spells (cardiology advice)",
+    indication: "SVT or post-operative hypertension (select indication; cardiology advice)",
     vialConc_per_mL: 10,
     vialLabel: "10 mg/mL ampoule (Brevibloc 100 mg/10 mL)",
     diluent: "Undiluted, or NS / D5W",
+    selectableBands: [{label:"SVT — HL",minDose:25,maxDose:100,typicalDose:50,note:"HL load 100-500 mcg/kg over 1 min; limited information, cardiology advice."},{label:"Post-op hypertension — HL",minDose:50,maxDose:250,typicalDose:100,note:"HL load 500 mcg/kg over 1 min. Higher reported cardiac-surgery rates are NOT this range."}],
     standardConcentrations: [
       {
         label: "Undiluted 10 mg/mL — 500 mg in 50 mL",
@@ -1422,7 +1292,7 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     ],
     rangeNote: "HL: post-op hypertension maintenance 50–250 mcg/kg/min; higher rates reported in cardiac surgery/SVT protocols — specialist only.",
         minAgeMonths: 1,
-    ageNote: "Population: child/adolescent figure with a deliberate 1 mo gate in the calculator/formulary rows (HL limited data; usual maintenance 50-200 mcg/kg/min, above 200 only with paediatric cardiology advice). Neonatal use is specialist-only. Age is not entered in this tool; verify age before use.",
+    ageNote: "Population: child/adolescent figure with a deliberate 1 mo gate in the calculator/formulary rows (HL limited data; usual maintenance 50-200 mcg/kg/min, above 200 only with paediatric cardiology advice). Neonatal use is specialist-only. The patient age/indication band above is applied by the calculator.",
     reference: "Harriet Lane 24e, Ch.31 (pp.988–989) | ANMF Esmolol",
   },
   {
@@ -1919,6 +1789,28 @@ export const WEIGHT_PLAUSIBLE_MAX_KG = 150;
 export const PUMP_RATE_WARN_ML_HR = 50;
 export const PUMP_RATE_DANGER_ML_HR = 100;
 
+
+export interface ResolvedInfusionRange { minDose:number; maxDose:number; typicalDose?:number; label?:string; note?:string; warning?:string; noBand?:boolean }
+/** J4: age/indication band resolution. No age -> most conservative (lowest max) band + warning; age outside all source bands -> noBand (guardrails = danger). */
+export function resolveInfusionRange(drug: InfusionDrug, ageMonths?: number|null, bandLabel?: string): ResolvedInfusionRange {
+  if (drug.selectableBands?.length) {
+    const b = drug.selectableBands.find(x=>x.label===bandLabel) ?? drug.selectableBands[0];
+    return {minDose:b.minDose,maxDose:b.maxDose,typicalDose:b.typicalDose,label:b.label,note:b.note};
+  }
+  if (drug.ageBands?.length) {
+    if (ageMonths===undefined||ageMonths===null||!Number.isFinite(ageMonths)) {
+      const b=[...drug.ageBands].sort((a,c)=>a.maxDose-c.maxDose)[0];
+      return {minDose:b.minDose,maxDose:b.maxDose,typicalDose:b.typicalDose,label:b.label,note:b.note,
+        warning:`AGE NOT ENTERED - this drug has source age bands. The most conservative band (${b.label}) is applied. Enter the patient age before using any rate.`};
+    }
+    const b=drug.ageBands.find(x=>(x.minMonths===undefined||ageMonths>=x.minMonths)&&(x.maxMonthsExclusive===undefined||ageMonths<x.maxMonthsExclusive));
+    if (!b) return {minDose:drug.minDose,maxDose:drug.maxDose,noBand:true,
+      warning:`No source infusion band for this age (${drug.ageBands.map(x=>x.label).join("; ")}). Do not use this calculator for this child - specialist protocol only.`};
+    return {minDose:b.minDose,maxDose:b.maxDose,typicalDose:b.typicalDose,label:b.label,note:b.note};
+  }
+  return {minDose:drug.minDose,maxDose:drug.maxDose,typicalDose:drug.typicalDose};
+}
+
 export function evaluateGuardrails(args: {
   drug: InfusionDrug;
   dose: number;
@@ -1926,8 +1818,11 @@ export function evaluateGuardrails(args: {
   weightKg: number;
   rateMLhr: number;
   containerML: number;
+  ageMonths?: number | null;
+  bandLabel?: string;
 }): GuardrailResult {
   const { drug, dose, doseUnit, weightKg, rateMLhr, containerML } = args;
+  const range = resolveInfusionRange(drug, args.ageMonths, args.bandLabel);
   const messages: string[] = [];
   let level: GuardrailResult["level"] = "ok";
   let outOfRange = false;
@@ -1966,14 +1861,17 @@ export function evaluateGuardrails(args: {
       mmolPerMg: drug.mmolPerMg,
     });
     if (isFinite(inPrimary)) {
-      if (inPrimary > drug.maxDose) {
+      if (range.noBand && range.warning) { outOfRange = true; raise("danger", range.warning); }
+      else if (range.warning) raise("warn", range.warning);
+      if (inPrimary > range.maxDose) {
         outOfRange = true;
-        raise("danger", `Dose ${formatDoseValue(inPrimary)} ${drug.primaryUnit} is ABOVE the displayed range (${drug.minDose}–${drug.maxDose} ${drug.primaryUnit}).${drug.rangeNote ? " " + drug.rangeNote : ""}`);
-      } else if (inPrimary < drug.minDose) {
+        raise("danger", `Dose ${formatDoseValue(inPrimary)} ${drug.primaryUnit} is ABOVE the displayed range (${range.minDose}–${range.maxDose} ${drug.primaryUnit}${range.label ? ", " + range.label : ""}).${drug.rangeNote ? " " + drug.rangeNote : ""}`);
+      } else if (inPrimary < range.minDose) {
         outOfRange = true;
-        raise("warn", `Dose ${formatDoseValue(inPrimary)} ${drug.primaryUnit} is below the displayed range (${drug.minDose}–${drug.maxDose} ${drug.primaryUnit}) — may be subtherapeutic.`);
+        raise("warn", `Dose ${formatDoseValue(inPrimary)} ${drug.primaryUnit} is below the displayed range (${range.minDose}–${range.maxDose} ${drug.primaryUnit}${range.label ? ", " + range.label : ""}) — may be subtherapeutic.`);
       }
     }
+    if (drug.warnAbove && isFinite(inPrimary) && inPrimary > drug.warnAbove.value) raise("warn", drug.warnAbove.label);
     for (const cap of drug.absoluteCaps ?? []) {
       const inCapUnit = convertDoseUnit(dose, doseUnit, cap.unit, weightKg, {
         mmolPerMg: drug.mmolPerMg,

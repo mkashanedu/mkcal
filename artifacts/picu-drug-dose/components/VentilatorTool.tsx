@@ -1,7 +1,7 @@
 /**
  * VentilatorTool.tsx
- * Ventilator & ABG Management Module
- * Based on PALICC 2023 · Harriet Lane 24e · Hamilton C3 Standards
+ * Ventilator & ABG Reference Module
+ * Reference: PALICC 2023 · Harriet Lane 24e; mode naming incl. Hamilton C3 (trademark of Hamilton Medical)
  */
 import { Feather } from "@expo/vector-icons";
 import React, { useState } from "react";
@@ -160,27 +160,29 @@ const PARDS_PROTOCOL = {
     "Respiratory failure not fully explained by cardiac failure",
     "Oxygenation impairment: OI ≥ 4 or OSI ≥ 5 (on CPAP/NIV ≥ 5 cmH₂O or intubated)",
   ],
+  // PALICC-2 (2023), invasively ventilated, assessed >=4 hr after diagnosis:
+  // two severity groups only — the old PALICC-1 three-tier split
+  // (OSI 5-7.5 / 7.5-12.3 / >=12.3) is NOT PALICC-2.
   severity: [
-    { level: "Mild",     criteria: "OI 4–8  |  OSI 5–7.5",   color: "#D97706" },
-    { level: "Moderate", criteria: "OI 8–16  |  OSI 7.5–12.3", color: "#EA580C" },
-    { level: "Severe",   criteria: "OI ≥ 16  |  OSI ≥ 12.3",  color: "#DC2626" },
+    { level: "Mild / Moderate", criteria: "OI < 16  |  OSI < 12  (at ≥ 4 hr)", color: "#D97706" },
+    { level: "Severe",   criteria: "OI ≥ 16  |  OSI ≥ 12  (at ≥ 4 hr)",  color: "#DC2626" },
   ],
   strategy: [
     { title: "Lung-Protective Ventilation (LPV)", items: [
-      "Tidal Volume: 3–6 mL/kg IBW (severe) · 5–8 mL/kg IBW (mild-moderate)",
-      "Plateau Pressure (Pplat): target < 28 cmH₂O (limit ≤ 30 cmH₂O)",
+      "Tidal Volume: 6–8 mL/kg (PALICC-2); use 4–6 mL/kg only if needed to stay below plateau/driving-pressure limits",
+      "Plateau Pressure (Pplat): ≤ 28 cmH₂O (PALICC-2; ≤ 32 cmH₂O only with reduced chest-wall compliance)",
       "Driving Pressure (Pplat − PEEP): target ≤ 15 cmH₂O",
-      "PEEP: minimum 5 cmH₂O · titrate to FiO₂ using ARDSNet table",
+      "PEEP: titrate to oxygenation/haemodynamics; PALICC-2 suggests at or above the (adult) ARDSNet low-PEEP/FiO₂ table level — the table itself is an adult table",
       "Peak Inspiratory Pressure (PIP): target < 28–30 cmH₂O",
       "Preferred modes: APVcmv · PCV+ with Vt monitoring",
     ]},
     { title: "Oxygenation Targets", items: [
-      "SpO₂ 92–98% (mild-moderate PARDS)",
-      "SpO₂ 88–92% acceptable in severe PARDS (permissive hypoxaemia)",
+      "SpO₂ 92–97% (mild-moderate PARDS, PALICC-2)",
+      "Severe PARDS: SpO₂ < 92% may be accepted after PEEP is optimised; avoid SpO₂ < 88% and > 97% (PALICC-2)",
       "Avoid FiO₂ > 0.60 if achievable — optimise PEEP first",
     ]},
     { title: "Permissive Hypercapnia", items: [
-      "pH target ≥ 7.20 (acceptable pH 7.15 in severe PARDS)",
+      "pH ≥ 7.20 during permissive hypercapnia (PALICC-2 floor — 7.15 is below it, not an accepted target)",
       "PaCO₂ up to 50–70 mmHg tolerated if pH maintained",
       "Contraindicated: raised ICP, pulmonary hypertension, cardiac dysfunction",
     ]},
@@ -241,7 +243,7 @@ const ASTHMA_PROTOCOL = {
     { title: "Concurrent Pharmacotherapy", items: [
       "Continuous salbutamol nebulisation (via ventilator circuit adaptor)",
       "Ipratropium bromide: 250–500 mcg q4–6h via circuit adaptor",
-      "IV salbutamol infusion: 0.1–0.5 mcg/kg/min (escalate as needed)",
+      "IV salbutamol infusion: 0.5–2 mcg/kg/min, max 20 mcg/min (NHS paediatric asthma protocols differ in starting rate — e.g. CATS 1, Evelina 0.5–1 mcg/kg/min; follow the named local protocol, see Infusions card)",
       "IV magnesium sulphate: 25–50 mg/kg over 20 min (max 2 g) — if not already given",
       "IV methylprednisolone: 1–2 mg/kg/dose q6–12h",
       "Heliox (70:30 He:O₂): improves gas flow in turbulent airways — adjunct",
@@ -470,14 +472,12 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
   const crossWithheld = crossWarnings.length > 0;
   const oiBand = oi === null || crossWithheld ? null
     : oi < 4  ? { label: "Below PARDS range (OI < 4)", color: "#16A34A" }
-    : oi < 8  ? { label: "Mild PARDS (OI 4–8)", color: "#D97706" }
-    : oi < 16 ? { label: "Moderate PARDS (OI 8–16)", color: "#EA580C" }
-    :           { label: "Severe PARDS (OI ≥ 16)", color: "#DC2626" };
+    : oi < 16 ? { label: "Mild/moderate PARDS range (OI < 16, PALICC-2 at ≥ 4 hr)", color: "#D97706" }
+    :           { label: "Severe PARDS range (OI ≥ 16, PALICC-2 at ≥ 4 hr)", color: "#DC2626" };
   const osiBand = osi === null || crossWithheld ? null
     : osi < 5    ? { label: "Below PARDS range (OSI < 5)", color: "#16A34A" }
-    : osi < 7.5  ? { label: "Mild PARDS (OSI 5–7.5)", color: "#D97706" }
-    : osi < 12.3 ? { label: "Moderate PARDS (OSI 7.5–12.3)", color: "#EA580C" }
-    :              { label: "Severe PARDS (OSI ≥ 12.3)", color: "#DC2626" };
+    : osi < 12   ? { label: "Mild/moderate PARDS range (OSI < 12, PALICC-2 at ≥ 4 hr)", color: "#D97706" }
+    :              { label: "Severe PARDS range (OSI ≥ 12, PALICC-2 at ≥ 4 hr)", color: "#DC2626" };
 
   // I:E timing — cycle = 60/RR, split by the selected ratio
   const [ieI, ieE] = ieRatio.split(":").map((x) => strictNumber(x) || 0);
@@ -992,11 +992,11 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
               { label: "Tidal Volume", value: vtMin && vtMax && target ? `${vtMin}–${vtMax} mL  (${target.min}–${target.max} mL/kg)` : "—" },
               { label: "Respiratory Rate", value: rrNum > 0 ? `${rrNum} breaths/min` : "—" },
               { label: "PEEP", value: !pathology ? "Select pathology first" : pathology === "severe" ? "Titrate to FiO₂ (ARDSNet table)" : pathology === "asthma" ? "3–5 cmH₂O (low)" : pathology === "normal" ? "5 cmH₂O" : "5–10 cmH₂O" },
-              { label: "Pplat target", value: "< 28 cmH₂O" },
+              { label: "Pplat target", value: "≤ 28 cmH₂O" },
               { label: "Driving Pressure", value: "≤ 15 cmH₂O" },
               { label: "PIP limit", value: "< 28–30 cmH₂O" },
               { label: "I:E Ratio", value: pathology === "asthma" ? `${ieRatio} (prolonged exp.)` : ieRatio },
-              { label: "SpO₂ target", value: !pathology ? "Select pathology first" : pathology === "severe" ? "88–92% (permissive hypoxaemia)" : pathology === "normal" ? "94–98%" : pathology === "asthma" ? "≥ 92%" : "92–98%" },
+              { label: "SpO₂ target", value: !pathology ? "Select pathology first" : pathology === "severe" ? "< 92% may be accepted after PEEP optimised (avoid < 88%)" : pathology === "normal" ? "94–98%" : pathology === "asthma" ? "≥ 92%" : "92–97% (PALICC-2)" },
               { label: "pH target", value: "≥ 7.20 (permissive hypercapnia)" },
             ].map((row) => (
               <View key={row.label} style={{ flexDirection: "row", paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: isDark ? "#14362C" : "#E2F4FB" }}>
@@ -1029,9 +1029,9 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <Feather name="cpu" size={20} color="#0D9488" />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: "800", color: "#0D9488" }}>Hamilton C3 — Mode Dictionary</Text>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: "#0D9488" }}>Ventilator Modes — Mode Dictionary</Text>
               <Text style={{ fontSize: 11, color: tm, marginTop: 2 }}>
-                Hamilton Medical · {HAMILTON_MODES.length} ventilation modes · Tap to expand
+                {HAMILTON_MODES.length} ventilation modes, including Hamilton C3 mode naming · Tap to expand
               </Text>
             </View>
           </View>
@@ -1122,7 +1122,7 @@ export function VentilatorTool({ initialTab }: { initialTab?: VentTab } = {}) {
         <View style={[s.disclaimer, { backgroundColor: isDark ? "#1E293B" : "#F8FAFC", borderColor: isDark ? "#334155" : "#E2E8F0" }]}>
           <Feather name="shield" size={14} color={tm} style={{ marginTop: 1 }} />
           <Text style={{ fontSize: 11, color: tm, flex: 1, lineHeight: 16, fontStyle: "italic" }}>
-            Hamilton C3 is a registered trademark of Hamilton Medical AG. Mode descriptions are for educational reference only. Consult the Hamilton C3 operator manual for complete clinical guidance.
+            Hamilton C3 is a registered trademark of Hamilton Medical AG; PeadsCal is not affiliated with or endorsed by Hamilton Medical. Mode names are used only to identify modes of operation, and the descriptions are our own short educational summaries, not manual text. Consult the Hamilton C3 operator manual for complete clinical guidance.
           </Text>
         </View>
       </View>

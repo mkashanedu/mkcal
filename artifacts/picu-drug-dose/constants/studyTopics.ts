@@ -196,8 +196,8 @@ function lesionTopic(
     diagram: entry.key as StudyDiagramKind,
     pathophysiology,
     keyPoints: [
-      "Centre-specific practice: the care points in this topic come from the source cardiac folder / unit practice — other centres differ. Follow your local protocol and the operating surgeon's plan.",
-      "Fluid rates quoted per kg are starting rates from that source practice, not uncapped orders: cap total fluids by maintenance needs, weight and local protocol, especially in larger children (a per-kg rate that suits an infant can exceed maintenance in an older child).",
+      "General guidance: the care points in this topic are PeadsCal's own general guidance, with Nelson 22e and Harriet Lane 24e as reference texts and specialist clinical review still pending. They give no drug doses, fluid rates or timed routines — orders come from the operating team and your local protocol.",
+      "Study summaries: the pathophysiology and key points in this topic are earlier study summaries that have not yet had specialist review or a line-by-line textbook check. Confirm any figure in them against your local protocol and the operating team before acting.",
       ...keyPoints,
       ...entry.watchFor.map((w) => `Watch for: ${w}`),
     ],
@@ -319,7 +319,7 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
       "Stage 1 is a PA band — putting a fixed workload on the LV to 'train' it to pump systemically — and usually an MBTS to provide adequate pulmonary blood flow because of the band; they proceed to the arterial switch at a later point.",
     ],
     [
-      "Post-operative saturations are expected between 75–85%.",
+      "No numeric post-operative saturation target for late-TGA staging is stated in Nelson 22e or Harriet Lane 24e text searched — the target is set by the operating team for that child.",
       "After stage 1 these children are very sick — the PA band induces acute LV dysfunction and they take some time to adjust.",
     ],
   ),
@@ -390,8 +390,8 @@ export const STUDY_TOPICS: StudyTopic[] = [
 /* ================================================================== */
 /* Patient Safety topics — JCI, 8th edition                            */
 /*                                                                     */
-/* The `standards` quotes are the official standard statements,        */
-/* verbatim from the free standards-only list of the JCI              */
+/* The `standards` entries are NOT the official statements:        */
+/* codes/topics only; official JCI wording not reproduced (J3). */
 /* Accreditation Standards for Hospitals, 8th Edition (2025).          */
 /* Everything else — intro, sections, flashcards, MCQs — is our own    */
 /* teaching wording.                                                   */
@@ -401,9 +401,9 @@ export const JCI_SOURCE_LINE =
   "JCI Accreditation Standards for Hospitals, 8th Edition (2025)";
 
 export const JCI_ATTRIBUTION =
-  "Quoted standards © The Joint Commission, on behalf of Joint Commission International (JCI). " +
+  "JCI standard codes and titles refer to standards © The Joint Commission, on behalf of Joint Commission International (JCI); their official wording is not reproduced in this app — see the JCI standards list via the Library link. " +
   "PeadsCal is an independent educational tool — it is not affiliated with, and is not endorsed by, JCI or The Joint Commission. " +
-  "Explanations and checklists in this app are our own teaching wording, not JCI text; operational details summarising publicly described 8th-edition changes are not quoted requirements — check the licensed manual and local policy.";
+  "Explanations and checklists in this app are our own teaching wording, not JCI text; operational details summarising publicly described 8th-edition changes are not JCI requirements — check the licensed manual and local policy.";
 
 export interface JciStandard {
   code: string;
@@ -442,7 +442,7 @@ export const JCI_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "IPSG.01.00",
-        text: "The hospital implements a process to improve accuracy of patient identifications.",
+        text: "Topic: Goal 1: Identify Patients Correctly. The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -485,11 +485,11 @@ export const JCI_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "IPSG.02.00",
-        text: "The hospital implements a process for reporting critical results of diagnostic tests.",
+        text: "Topic: Goal 2: Improve Effective Communication. The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "IPSG.02.01",
-        text: "The hospital implements a standardized process for handover communication.",
+        text: "Topic: Goal 2: Improve Effective Communication. The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -539,15 +539,15 @@ export const JCI_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "IPSG.03.00",
-        text: "The hospital implements a process to improve the safety of high-alert medications.",
+        text: "Topic: Goal 3: Improve the Safety of Medications. The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "IPSG.03.01",
-        text: "The hospital implements a process to improve the safety of look-alike/sound-alike medications.",
+        text: "Topic: Goal 3: Improve the Safety of Medications. The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "IPSG.03.02",
-        text: "The hospital implements a process to manage the safe use of concentrated electrolytes.",
+        text: "Topic: Goal 3: Improve the Safety of Medications. The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -595,11 +595,11 @@ export const JCI_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "IPSG.04.00",
-        text: "The hospital implements a process for the preoperative verification and surgical/invasive procedure site marking.",
+        text: "Topic: Goal 4: Ensure Safe Surgery. The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "IPSG.04.01",
-        text: "The hospital implements a process for the time-out that is performed immediately prior to the start of the surgical/invasive procedure and the sign-out that is conducted after the procedure.",
+        text: "Topic: Goal 4: Ensure Safe Surgery. The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -642,7 +642,7 @@ export const JCI_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "IPSG.05.00",
-        text: "The hospital implements evidence-based hand-hygiene guidelines to reduce the risk of health care–associated infections.",
+        text: "Topic: Goal 5: Reduce the Risk of Health Care–Associated Infections. The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -685,7 +685,7 @@ export const JCI_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "AOP.02.00",
-        text: "The hospital develops and implements a process to reduce the risk of falls, and patient harm resulting from falls.",
+        text: "Topic: Falls Prevention. The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -693,7 +693,7 @@ export const JCI_TOPICS: JciTopic[] = [
         heading: "At the bedside",
         points: [
           "Assess fall risk on admission and whenever the child's condition or medications change — and act on the score, not just record it.",
-          "In this app, score paediatric fall risk with the Humpty Dumpty tool (see the Patient Safety hub).",
+          "Score fall risk with the licensed tool your unit uses (see the Patient Safety hub).",
           "Bed at its lowest height with brakes on, call bell in reach, non-slip footwear, and close supervision the first time up after sedation or surgery.",
         ],
       },
@@ -718,27 +718,27 @@ export const JCI_TOPICS: JciTopic[] = [
     intro:
       "Beyond the IPSG medication goal, the MMU chapter governs the whole life of a medication in the hospital — choosing it, storing it, ordering it, preparing it, giving it, and learning from what goes wrong. These are the bedside-relevant standards.",
     standards: [
-      { code: "MMU.03.00", text: "Medications are properly and safely stored." },
+      { code: "MMU.03.00", text: "Topic: Medication Management and Use (MMU). The official wording is not reproduced in this app — open the JCI standards list from the Library link." },
       {
         code: "MMU.03.01",
-        text: "Emergency medications are available, uniformly stored, monitored, and secure when stored out of the pharmacy.",
+        text: "Topic: Medication Management and Use (MMU). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "MMU.04.01",
-        text: "The hospital identifies safe prescribing, ordering, and transcribing practices and defines the elements of a complete order or prescription.",
+        text: "Topic: Medication Management and Use (MMU). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
-      { code: "MMU.04.02", text: "The hospital has a medication reconciliation process." },
+      { code: "MMU.04.02", text: "Topic: Medication Management and Use (MMU). The official wording is not reproduced in this app — open the JCI standards list from the Library link." },
       {
         code: "MMU.05.03",
-        text: "A system is used to safely dispense medications in the right dose to the right patient at the right time.",
+        text: "Topic: Medication Management and Use (MMU). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "MMU.06.00",
-        text: "Medication administration is safely performed by qualified individuals.",
+        text: "Topic: Medication Management and Use (MMU). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "MMU.07.01",
-        text: "The hospital implements a process for identifying, reporting, managing, and tracking all medication errors and near miss events (or close calls).",
+        text: "Topic: Medication Management and Use (MMU). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -789,23 +789,23 @@ export const JCI_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "PCI.03.00",
-        text: "The hospital reduces the risk of infections associated with medical/surgical equipment, devices, and supplies by proper cleaning, disinfection, sterilization, and storage.",
+        text: "Topic: Prevention and Control of Infections (PCI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "PCI.05.00",
-        text: "The hospital implements processes for proper disposal of waste, proper management of human tissues, and safe handling and disposal of sharps and needles.",
+        text: "Topic: Prevention and Control of Infections (PCI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "PCI.05.01",
-        text: "The hospital reduces the risk of infections associated with exposure to blood, body fluids, and other potentially infectious materials.",
+        text: "Topic: Prevention and Control of Infections (PCI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "PCI.07.00",
-        text: "The hospital protects patients, visitors, and staff from transmission of infections and communicable diseases.",
+        text: "Topic: Prevention and Control of Infections (PCI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "PCI.08.01",
-        text: "The hospital provides education on infection prevention and control practices to staff, health care practitioners, patients, families, and others when indicated by their role in the hospital.",
+        text: "Topic: Prevention and Control of Infections (PCI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -854,23 +854,23 @@ export const JCI_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "AOP.01.00",
-        text: "All patients have their health care needs identified through an assessment process that has been defined by the hospital.",
+        text: "Topic: Assessment of Patients (AOP). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "AOP.01.01",
-        text: "Each patient's initial assessment includes a health history and an assessment of the patient's physical, psychological, spiritual/cultural, social, and economic needs.",
+        text: "Topic: Assessment of Patients (AOP). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "AOP.01.03",
-        text: "Patients are screened for nutritional, functional, and other special needs and are further assessed when indicated by the screening.",
+        text: "Topic: Assessment of Patients (AOP). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "AOP.01.04",
-        text: "All patients are screened for pain and assessed when pain is present.",
+        text: "Topic: Assessment of Patients (AOP). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "AOP.01.05",
-        text: "All patients are reassessed at intervals based on their condition and treatment.",
+        text: "Topic: Assessment of Patients (AOP). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -1023,8 +1023,8 @@ export const SAFETY_MCQ: SafetyMcq[] = [
 /* ================================================================== */
 /* More JCI chapter topics — 8th edition                               */
 /*                                                                     */
-/* Same traceability rule as JCI_TOPICS above: the `standards` quotes  */
-/* are the official standard statements, verbatim from the free        */
+/* Same traceability rule as JCI_TOPICS above: the `standards` entries  */
+/* codes/topics only; official JCI wording not reproduced (J3). */
 /* standards-only list (ligature artefacts of the PDF text layer       */
 /* restored to the printed wording). Teaching text is our own words.   */
 /* QPS is deliberately NOT covered here (separate decision).           */
@@ -1039,12 +1039,12 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     intro:
       "The COP chapter covers the care itself: how orders are written and completed, how each patient's plan is individualised, how alarms are kept safe, how deterioration is recognised early, and how resuscitation, pain and end-of-life care are organised.",
     standards: [
-      { code: "COP.01.00", text: "There is a uniform process for prescribing and completing treatment orders." },
-      { code: "COP.01.01", text: "An individualized plan of care is developed and documented for each patient." },
-      { code: "COP.02.00", text: "The hospital implements policies and procedures for safety of clinical alarm systems." },
-      { code: "COP.03.00", text: "Clinical staff are trained to recognize and respond to changes in a patient's condition." },
-      { code: "COP.04.00", text: "Resuscitation services are available throughout the hospital." },
-      { code: "COP.07.00", text: "Pain is managed effectively." },
+      { code: "COP.01.00", text: "Topic: Care of Patients (COP). The official wording is not reproduced in this app — open the JCI standards list from the Library link." },
+      { code: "COP.01.01", text: "Topic: Care of Patients (COP). The official wording is not reproduced in this app — open the JCI standards list from the Library link." },
+      { code: "COP.02.00", text: "Topic: Care of Patients (COP). The official wording is not reproduced in this app — open the JCI standards list from the Library link." },
+      { code: "COP.03.00", text: "Topic: Care of Patients (COP). The official wording is not reproduced in this app — open the JCI standards list from the Library link." },
+      { code: "COP.04.00", text: "Topic: Care of Patients (COP). The official wording is not reproduced in this app — open the JCI standards list from the Library link." },
+      { code: "COP.07.00", text: "Topic: Care of Patients (COP). The official wording is not reproduced in this app — open the JCI standards list from the Library link." },
     ],
     sections: [
       {
@@ -1093,31 +1093,31 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "ACC.01.00",
-        text: "Patients admitted to the hospital or who seek outpatient services are screened to identify if their health care needs match the hospital's mission, scope of care, and resources.",
+        text: "Topic: Access to Care and Continuity of Care (ACC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ACC.01.01",
-        text: "Patients with emergent, urgent, or immediate needs are given priority for assessment and treatment.",
+        text: "Topic: Access to Care and Continuity of Care (ACC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ACC.02.01",
-        text: "At the time of admission, the patient and family receive education and orientation to the patient care area, information on the proposed care and any expected costs for care, and the expected outcomes of care.",
+        text: "Topic: Access to Care and Continuity of Care (ACC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ACC.03.00",
-        text: "The hospital provides continuous patient care services and coordination among health care providers.",
+        text: "Topic: Access to Care and Continuity of Care (ACC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ACC.04.00",
-        text: "The hospital develops and implements a discharge planning and referral process based on the patient's readiness for discharge.",
+        text: "Topic: Access to Care and Continuity of Care (ACC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ACC.04.02",
-        text: "The complete discharge summary is prepared for all patients and is included in the patient's medical record.",
+        text: "Topic: Access to Care and Continuity of Care (ACC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ACC.05.01",
-        text: "The receiving organization is given a written summary of the patient's clinical condition and the interventions provided by the hospital, and the process is documented in the patient's medical record.",
+        text: "Topic: Access to Care and Continuity of Care (ACC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -1161,31 +1161,31 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "ASC.01.00",
-        text: "The hospital provides sedation and anesthesia services to meet patient needs, and in accordance with laws and regulations.",
+        text: "Topic: Anesthesia and Surgical Care (ASC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ASC.02.00",
-        text: "The administration of procedural sedation is standardized throughout the hospital.",
+        text: "Topic: Anesthesia and Surgical Care (ASC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ASC.02.01",
-        text: "Practitioners responsible for procedural sedation and staff responsible for monitoring patients receiving procedural sedation are qualified.",
+        text: "Topic: Anesthesia and Surgical Care (ASC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ASC.02.03",
-        text: "The risks, benefits, and alternatives related to procedural sedation are discussed with the patient, their family, or those who make decisions for the patient.",
+        text: "Topic: Anesthesia and Surgical Care (ASC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ASC.03.00",
-        text: "A qualified individual conducts a preanesthesia assessment and preinduction assessment.",
+        text: "Topic: Anesthesia and Surgical Care (ASC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ASC.03.03",
-        text: "Each patient's postanesthesia status is monitored, and the patient is discharged from the recovery area by a qualified individual or by using established criteria.",
+        text: "Topic: Anesthesia and Surgical Care (ASC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "ASC.04.00",
-        text: "Each patient's surgical care is planned based on the results of the preoperative assessment and documented in the patient's medical record.",
+        text: "Topic: Anesthesia and Surgical Care (ASC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -1227,31 +1227,31 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "PCC.01.00",
-        text: "The hospital implements processes that support patient and family rights during care.",
+        text: "Topic: Patient-Centered Care (PCC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "PCC.01.01",
-        text: "The hospital respects, protects, and promotes patient rights.",
+        text: "Topic: Patient-Centered Care (PCC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "PCC.01.02",
-        text: "The hospital protects patient privacy, confidentiality, and access to health information.",
+        text: "Topic: Patient-Centered Care (PCC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "PCC.02.00",
-        text: "Patients and families are engaged in all aspects of their care, treatment, and services.",
+        text: "Topic: Patient-Centered Care (PCC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "PCC.03.00",
-        text: "Informed consent is obtained through a process defined by the hospital and carried out by trained staff in a manner and language the patient or their surrogate can understand.",
+        text: "Topic: Patient-Centered Care (PCC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "PCC.04.00",
-        text: "The hospital provides an education program that is based on the care, treatment, and services it provides and meets the needs of the patient population it serves.",
+        text: "Topic: Patient-Centered Care (PCC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "PCC.04.01",
-        text: "Each patient's educational needs and learning ability are assessed and documented in their medical record.",
+        text: "Topic: Patient-Centered Care (PCC). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -1294,21 +1294,21 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "SQE.01.00",
-        text: "Leaders of hospital departments and services define the desired qualifications of all staff.",
+        text: "Topic: Staff Qualifications and Education (SQE). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
-      { code: "SQE.01.06", text: "The hospital provides orientation for all staff." },
-      { code: "SQE.01.07", text: "Staff participate in education and training." },
+      { code: "SQE.01.06", text: "Topic: Staff Qualifications and Education (SQE). The official wording is not reproduced in this app — open the JCI standards list from the Library link." },
+      { code: "SQE.01.07", text: "Topic: Staff Qualifications and Education (SQE). The official wording is not reproduced in this app — open the JCI standards list from the Library link." },
       {
         code: "SQE.01.08",
-        text: "Staff are competent in resuscitative techniques appropriate to their role in the hospital.",
+        text: "Topic: Staff Qualifications and Education (SQE). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "SQE.02.00",
-        text: "The hospital provides a staff health and safety program that addresses staff physical and mental health and safe working conditions.",
+        text: "Topic: Staff Qualifications and Education (SQE). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "SQE.03.00",
-        text: "The hospital has a uniform process to collect, verify, and evaluate credentials of the nursing staff.",
+        text: "Topic: Staff Qualifications and Education (SQE). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -1358,35 +1358,35 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "FMS.01.00",
-        text: "The hospital complies with relevant laws, regulations, building and fire safety codes, and facility inspection requirements.",
+        text: "Topic: Facility Management and Safety (FMS). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "FMS.02.00",
-        text: "The hospital develops and documents a risk assessment based on facility management and safety risks identified throughout the organization, prioritizes the risks, establishes goals, and implements improvements to reduce and eliminate risks.",
+        text: "Topic: Facility Management and Safety (FMS). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "FMS.03.00",
-        text: "The hospital implements a program to provide a safe physical facility.",
+        text: "Topic: Facility Management and Safety (FMS). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "FMS.04.00",
-        text: "The hospital implements a program to provide a secure environment for patients, families, staff, and visitors.",
+        text: "Topic: Facility Management and Safety (FMS). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "FMS.06.00",
-        text: "The hospital establishes and implements a program for fire safety that complies with national and local codes, laws, and regulations.",
+        text: "Topic: Facility Management and Safety (FMS). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "FMS.07.00",
-        text: "The hospital develops and implements a program for the management of medical equipment throughout the organization.",
+        text: "Topic: Facility Management and Safety (FMS). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "FMS.08.01",
-        text: "The hospital utility systems program ensures that essential utilities, including power, water, and medical gases, are always available, and alternative sources for essential utilities are tested and evaluated.",
+        text: "Topic: Facility Management and Safety (FMS). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "FMS.09.00",
-        text: "The hospital develops, maintains, and evaluates an emergency management program to respond to internal and external emergencies and disasters that have the potential of occurring within the hospital and community.",
+        text: "Topic: Facility Management and Safety (FMS). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -1429,27 +1429,27 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "MOI.01.00",
-        text: "The hospital plans for managing information and selects processes to meet the needs of those who require data and information.",
+        text: "Topic: Management of Information (MOI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "MOI.01.01",
-        text: "The hospital maintains the confidentiality, security, privacy, and integrity of data and information through processes to manage and control access.",
+        text: "Topic: Management of Information (MOI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "MOI.01.02",
-        text: "The hospital maintains the confidentiality, security, privacy, and integrity of data and information through processes that protect against loss, theft, damage, destruction, ransomware, and other cyberattacks.",
+        text: "Topic: Management of Information (MOI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "MOI.02.00",
-        text: "Documents, including policies, procedures, and programs, are managed in a consistent and uniform manner.",
+        text: "Topic: Management of Information (MOI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "MOI.02.02",
-        text: "The hospital uses standardized diagnosis and procedure codes and ensures the uniform use of approved symbols and abbreviations across the hospital.",
+        text: "Topic: Management of Information (MOI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "MOI.03.00",
-        text: "The hospital initiates and maintains a standardized, accurate medical record for every patient assessed or treated and determines the record's content, format, and location of entries.",
+        text: "Topic: Management of Information (MOI). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -1498,31 +1498,31 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
     standards: [
       {
         code: "GLD.01.00",
-        text: "The structure, authority, and responsibilities of the hospital's governing entity are described in bylaws, policies and procedures, or similar written documents.",
+        text: "Topic: Governance, Leadership, and Direction (GLD). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "GLD.03.00",
-        text: "Hospital leaders are identified and are collectively responsible for defining the hospital's mission and creating the programs and policies needed to fulfill the mission.",
+        text: "Topic: Governance, Leadership, and Direction (GLD). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "GLD.04.00",
-        text: "Hospital leaders plan, develop, and implement a quality and patient safety program.",
+        text: "Topic: Governance, Leadership, and Direction (GLD). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "GLD.04.01",
-        text: "Hospital leaders report quality improvement and patient safety information to the governing entity and hospital staff.",
+        text: "Topic: Governance, Leadership, and Direction (GLD). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "GLD.05.02",
-        text: "Hospital leaders use data and information in resource decision-making to understand its implications on patient safety and quality.",
+        text: "Topic: Governance, Leadership, and Direction (GLD). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "GLD.07.00",
-        text: "Hospital leaders establish a framework for ethical management that promotes a culture of ethical practices and decision-making to ensure that patient care is provided within business, financial, ethical, and legal norms and protects patients and their rights.",
+        text: "Topic: Governance, Leadership, and Direction (GLD). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
       {
         code: "GLD.07.01",
-        text: "Hospital leaders create and maintain a culture of safety and quality throughout the hospital.",
+        text: "Topic: Governance, Leadership, and Direction (GLD). The official wording is not reproduced in this app — open the JCI standards list from the Library link.",
       },
     ],
     sections: [
@@ -1563,9 +1563,9 @@ export const JCI_CHAPTER_TOPICS: JciTopic[] = [
   },
 ];
 
-/* Single source for JCI quotes: every screen (Patient Safety hub,
+/* Single source for JCI codes/topics: every screen (Patient Safety hub,
  * tracer, print) must read standard text from here by code, never
- * re-type it. `codes` on each topic equals its quoted standards. */
+ * re-type it. `codes` on each topic equals its listed standards. */
 export const ALL_JCI_TOPICS: JciTopic[] = [...JCI_TOPICS, ...JCI_CHAPTER_TOPICS];
 
 export const JCI_STANDARD_BY_CODE: Record<string, JciStandard> = Object.fromEntries(

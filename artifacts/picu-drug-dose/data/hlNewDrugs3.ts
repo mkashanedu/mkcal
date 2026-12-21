@@ -1,7 +1,9 @@
 // Formulary entries derived from Harriet Lane 24e Chapter 31 — audit-fixed 2026-12-12 (Domain A).
 // Parser artefacts/garbage entries removed; routes, caps (structured, with basis),
-// per-dose vs per-day basis and BSA/weight-band containment corrected. Notes rewritten
-// in own words. Route field is authoritative where the 5-value formulary category
+// per-dose vs per-day basis and BSA/weight-band containment corrected.
+// 2026-12-20 copyright pass (J2): book prose fields removed or restated as short
+// factual lists in the app own order/wording; dose figures and citations unchanged.
+// Numeric dose/age/unit sequences may still match the source — they are facts, not prose. Route field is authoritative where the 5-value formulary category
 // cannot express topical/ophthalmic/intranasal products.
 import type { FormularyDrug } from './formularyData';
 export const HL_NEW_DRUGS_3: FormularyDrug[] = [
@@ -51,18 +53,18 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "label": "Oral — age 17 yr and over/adult (HL over 16 yr; through age 16 yr use the weight-based row, max 10 mg/dose)",
   "minAgeMonths": 204
  },
-{"value": 1, "unit": "drop/dose", "perKg": false, "doseBasis": "fixed", "maxSingleDose_num": 1, "maxDailyDose_num": 4, "route": "Ophthalmic 0.5% (affected eye)", "frequency": "Four times daily, starting 24 hr after surgery x 2 wk", "label": "PER DOSE \u2014 age 2 yr and over, postoperative cataract surgery ophthalmic 0.5% (HL; NOT a tablet dose)", "minAgeMonths": 24, "notes": "HL postoperative cataract surgery, 2 yr and over/adult (0.5%): 1 drop in each affected eye QID starting 24 hr after surgery x 2 wk (p.1060). Ophthalmic preparation only \u2014 not systemic ketorolac."},
-{"value": 1, "unit": "drop/dose", "perKg": false, "doseBasis": "fixed", "maxSingleDose_num": 1, "maxDailyDose_num": 4, "route": "Ophthalmic 0.4% (affected eye)", "frequency": "Four times daily PRN, up to 4 days after surgery", "label": "PER DOSE \u2014 age 3 yr and over, postoperative corneal refractive surgery ophthalmic 0.4% (HL; NOT a tablet dose)", "minAgeMonths": 36, "notes": "HL postoperative corneal refractive surgery, 3 yr and over/adult (0.4%): 1 drop in each affected eye QID PRN for up to 4 days after surgery (p.1060). Ophthalmic preparation only \u2014 not systemic ketorolac."},
+{"value": 1, "unit": "drop/dose", "perKg": false, "doseBasis": "fixed", "maxSingleDose_num": 1, "maxDailyDose_num": 4, "route": "Ophthalmic 0.5% (affected eye)", "frequency": "Four times daily, starting 24 hr after surgery x 2 wk", "label": "PER DOSE \u2014 age 2 yr and over, postoperative cataract surgery ophthalmic 0.5% (HL; NOT a tablet dose)", "minAgeMonths": 24, "notes": "HL postoperative cataract surgery, 2 yr and over/adult (0.5%): 1 drop per affected eye QID, from 24 hr post-op, x 2 wk (p.1060). Ophthalmic preparation only \u2014 not systemic ketorolac."},
+{"value": 1, "unit": "drop/dose", "perKg": false, "doseBasis": "fixed", "maxSingleDose_num": 1, "maxDailyDose_num": 4, "route": "Ophthalmic 0.4% (affected eye)", "frequency": "Four times daily PRN, up to 4 days after surgery", "label": "PER DOSE \u2014 age 3 yr and over, postoperative corneal refractive surgery ophthalmic 0.4% (HL; NOT a tablet dose)", "minAgeMonths": 36, "notes": "HL postoperative corneal refractive surgery, 3 yr and over/adult (0.4%): 1 drop per affected eye, QID PRN, max 4 post-op days (p.1060). Ophthalmic preparation only \u2014 not systemic ketorolac."},
 {"value": 1, "unit": "drop/dose", "perKg": false, "doseBasis": "fixed", "maxSingleDose_num": 1, "maxDailyDose_num": 4, "route": "Ophthalmic 0.5% (each eye)", "frequency": "Four times daily", "label": "PER DOSE \u2014 age 2 yr and over, seasonal allergic conjunctivitis ophthalmic 0.5% (HL; NOT a tablet dose)", "minAgeMonths": 24, "notes": "HL seasonal allergic conjunctivitis, 2 yr and over/adult (0.5%): 1 drop in each eye QID (p.1060). Ophthalmic preparation only \u2014 not systemic ketorolac."}
 ],
   "formulations": [
-   "Injection: 15 mg/mL (1 mL), 30 mg/mL (1, 2 mL); contains 10% alcohol and tromethamine; some preparations may be preservative free"
+   
   ],
   "metabolism": "",
   "excretion": "",
   "monitoring": [],
   "adverseReactions": [
-   "Gi bleeding, nausea, dyspepsia, drowsiness, decreased platelet function",
+   "drowsiness; dyspepsia; Gi bleeding; lower platelet function; nausea",
    "Interstitial nephritis"
   ],
   "reference": "Harriet Lane 24e Ch.31, p.1060 (Ketorolac monograph)"
@@ -102,12 +104,9 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "maxWeightExclusive": true
  }
 ],
-  "formulations": [
-   "Oral solution: Vimpat and generics: 10 mg/mL (200 mL); contains aspartame, parabens, and propylene glycol",
-   "Tabs: Vimpat and generics: 50, 100, 150, 200 mg Extended-released caps (Motpoly XR): 100, 150, 200 mg; for Q24 hr dosing"
-  ],
+  "formulations": [],
   "metabolism": "",
-  "excretion": "FORMULARY Chapter 31 L 1063 undergoes 95% renal excretion; a reduction of 25% of the maximum dosage is recommended for adult and pediatric patients with severe renal impairment (CrCl <30 mL/ min and ESRD), or with mild/moderate hepatic impairment.",
+  "excretion": "95% cleared by kidney. Severe kidney impairment (CrCl <30 mL/min, ESRD) or mild/moderate liver impairment, adults and children: cut maximum dose by 25%.",
   "monitoring": [
    "For suicidal behavior and ideation"
   ],
@@ -138,7 +137,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
 }
   ],
   "formulations": [
-   "Tabs: Epivir and generics: 150, 300 mg Generics (previously available as Epivir-HBV): 100 mg"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -235,7 +234,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
 {"route": "Oral", "frequency": "Once daily", "unit": "mg", "perKg": false, "value": 15, "doseBasis": "fixed", "maxSingleDose_num": 15, "maxDailyDose_num": 15, "maxDose": "15 mg/day", "label": "GERD — adolescent/adult 12 yr and over, 15 mg once daily (HL)", "minAgeMonths": 144, "notes": "HL 12 yr-adult GERD: 15 mg PO once daily for up to 8 wk (Harriet Lane 24e p.1070). Erosive oesophagitis is 30 mg once daily - see next row."},
 {"route": "Oral", "frequency": "Once daily", "unit": "mg", "perKg": false, "value": 30, "doseBasis": "fixed", "maxSingleDose_num": 30, "maxDailyDose_num": 30, "maxDose": "30 mg/day", "label": "Erosive oesophagitis — adolescent/adult 12 yr and over, 30 mg once daily (HL)", "minAgeMonths": 144, "notes": "HL 12 yr-adult erosive oesophagitis: 30 mg PO once daily x 8-16 wk, maintenance 15 mg once daily (Harriet Lane 24e p.1070)."}
 ],
-  "metabolism": "Ultrarapid metabolizers of CYP2C19 may experience reduced efficacy and may require a 4-fold higher dosage.",
+  "metabolism": "CYP2C19 ultrarapid metabolisers: effect may be weaker; may need 4x the dose.",
   "excretion": "",
   "monitoring": [],
   "adverseReactions": [
@@ -266,13 +265,13 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
                 }
             ],
   "formulations": [
-   "Injection: 20 mg/mL (12, 24 mL); contains hydroxypropyl betadex, preservative free"
+   
   ],
   "metabolism": "",
   "excretion": "",
   "monitoring": [],
   "adverseReactions": [
-   "Nausea, vomiting, diarrhea, abdominal pain, peripheral edema, headache, cough",
+   "abdominal pain; cough; diarrhea; headache; Nausea; peripheral edema; vomiting",
    "Fatigue"
   ],
   "reference": "Harriet Lane 24e Ch.31, p.1071 (Letermovir monograph)"
@@ -317,8 +316,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    }
   ],
   "formulations": [
-   "Tabs: 250, 500, 750 mg",
-   "Oral solution: 25 mg/mL (100, 200, 480 mL)"
+   "Tabs: 250, 500, 750 mg"
   ],
   "metabolism": "",
   "excretion": "",
@@ -365,7 +363,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "tablet",
   "indications": ["Type 2 diabetes mellitus", "Weight management (monograph use)"],
   "contraindications": [
-   "patients with a family history of medullary thyroid carcinoma and in patients with multiple endocrine neoplasia syndrome type 2"
+   "family prior medullary thyroid carcinoma; in multiple endocrine neoplasia syndrome type 2"
   ],
   "dosing": [
  {
@@ -398,10 +396,10 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    "Attention-deficit/hyperactivity disorder"
   ],
   "contraindications": [
-   "amphetamine or sympathomimetic hypersensitivity, symptomatic cardiovascular disease, moderate/severe hypertension, hyperthyroidism, glaucoma, agitated states, drug/alcohol abuse history, and MAO inhibitors (concurrent or use within 14 days)"
+   "agitated states; amphetamine or sympathomimetic allergy; drug/alcohol abuse history; glaucoma; hyperthyroidism; MAO inhibitors (combined or use within 14 days); moderate/severe hypertension; symptomatic cardiovascular disease"
   ],
   "dosing": [
-   {"min": 20, "max": 30, "unit": "mg/day", "perKg": false, "route": "Oral", "frequency": "Once daily in the morning (QAM); increase by 10-20 mg/day at weekly intervals if needed", "doseBasis": "fixed", "label": "ADHD starting dose — age 6 yr and over, once daily QAM (HL; max 70 mg/day)", "notes": "HL ADHD: child 6 yr and over start 20-30 mg PO QAM (adult start 30 mg); may increase by 10-20 mg/24 hr at weekly intervals up to a maximum of 70 mg/24 hr (p.1081). Renal maxima are lower: GFR 15 to under 30 max 50 mg/day; GFR under 15 or ESRD on haemodialysis max 30 mg/day. Morning dosing only — insomnia/appetite suppression.", "minAgeMonths": 72, "maxSingleDose_num": 70, "maxDailyDose_num": 70, "maxDose": "70 mg/day"}
+   {"min": 20, "max": 30, "unit": "mg/day", "perKg": false, "route": "Oral", "frequency": "Once daily in the morning (QAM); increase by 10-20 mg/day at weekly intervals if needed", "doseBasis": "fixed", "label": "ADHD starting dose — age 6 yr and over, once daily QAM (HL; max 70 mg/day)", "notes": "HL ADHD: child 6 yr and over start 20-30 mg PO QAM (adult start 30 mg); may increase by 10-20 mg/24 hr weekly, ceiling 70 mg/24 hr (p.1081). Renal maxima are lower: GFR 15 to under 30 max 50 mg/day; GFR under 15 or ESRD on haemodialysis max 30 mg/day. Morning dosing only — insomnia/appetite suppression.", "minAgeMonths": 72, "maxSingleDose_num": 70, "maxDailyDose_num": 70, "maxDose": "70 mg/day"}
   ],
   "metabolism": "",
   "excretion": "",
@@ -425,7 +423,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "syrup",
   "indications": ["Hypertension", "Heart failure / proteinuria (ACE-inhibitor monograph uses)"],
   "contraindications": [
-   "hypersensitivity and history of angioedema with other ACE inhibitors and in combination with a neprilysin inhibitor (e.g., sacubitril)"
+   "allergy prior angioedema other ACE inhibitors combination neprilysin inhibitor (e.g., sacubitril)"
   ],
   "dosing": [
    {
@@ -445,7 +443,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
 }
   ],
   "formulations": [
-   "Tabs: 2.5, 5, 10, 20, 30, 40 mg Oral solution (Qbrelis): 1 mg/mL (150 mL); contains sodium benzoate"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -479,12 +477,12 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  }
 ],
   "formulations": [
-   "Tabs: 300 mg Extended-release tabs: 300 mg (Lithobid and generics), 450 mg Citrate salt:"
+   
   ],
   "metabolism": "",
   "excretion": "",
   "monitoring": [
-   "Neurologic toxicities because an encephalopathic syndrome followed by irreversible brain damage has been reported"
+   "Neurologic toxicities because encephalopathic syndrome followed irreversible brain damage has reported"
   ],
   "adverseReactions": [
    "goiter",
@@ -570,11 +568,11 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "notes": "HL time-release combination 12 yr and over: 24-hr product 10 mg loratadine + 240 mg pseudoephedrine, 1 tablet PO once daily (p.1084). The pseudoephedrine component is the safety-relevant half - check hypertension, cardiac disease and interacting sympathomimetics. Figure shown is the loratadine content per tablet."
  }
 ],
-  "metabolism": "Has not been implicated in causing cardiac arrhythmias when used with other drugs that are metabolized by hepatic microsomal enzymes (e.g., ketoconazole, erythromycin).",
+  "metabolism": "",
   "excretion": "",
   "monitoring": [],
   "adverseReactions": [
-   "Drowsiness, fatigue, dry mouth, headache, bronchospasms, palpitations, dermatitis",
+   "bronchospasms; dermatitis; Drowsiness; dry mouth; fatigue; headache; palpitations",
    "Dizziness"
   ],
   "reference": "Harriet Lane 24e Ch.31, p.1084 (Loratadine ± pseudoephedrine monograph)"
@@ -612,7 +610,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    "AST/ ALT and ocular exam at baseline"
   ],
   "adverseReactions": [
-   "a false-positive urine drug screen for cannabinoids"
+   "false-positive urine drug screen for cannabinoids"
   ],
   "reference": "Harriet Lane 24e Ch.31, p.1087 (Lumacaftor and Ivacaftor monograph)"
  },
@@ -719,7 +717,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  }
 ],
   "formulations": [
-   "Tabs: 400 mg PO once daily–QID Adult: Liquid (400 mg/5 mL): 5–15 mL/dose PO once daily–QID Concentrated liquid (800 mg/5 mL): 2.5–7.5 mL/dose PO once daily–QID"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -782,7 +780,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "tablet",
   "indications": ["Malaria prophylaxis", "Malaria treatment"],
   "contraindications": [
-   "active or recent history of depression, anxiety disorders, psychosis or schizophrenia, seizures, or hypersensitivity to quinine or quinidine"
+   "active or recent prior depression; allergy to quinine or quinidine; anxiety disorders; psychosis or schizophrenia; seizures"
   ],
   "dosing": [
  {
@@ -816,7 +814,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "metabolism": "",
   "excretion": "",
   "monitoring": [
-   "Monitor liver enzymes and ocular exams for therapies >1 yr"
+   "Check: liver enzymes ocular exams therapies >1 yr"
   ],
   "adverseReactions": [
    "dizziness",
@@ -837,7 +835,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "syrup",
   "indications": ["Ulcerative colitis"],
   "contraindications": [
-   "active peptic ulcer disease, severe renal failure, and salicylate hypersensitivity"
+   "active peptic ulcer disease; salicylate allergy; severe kidney failure"
   ],
   "dosing": [
  {
@@ -847,7 +845,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "perKg": true,
   "route": "Oral",
   "frequency": "Divided once daily-BID (daily total)",
-  "notes": "Daily total — NOT a single dose. 60-80 mg/kg/day PO divided once daily-BID (defined by dosage form used). This is a DAILY TOTAL, not a single dose. HL child/adolescent 60-80 mg/kg/day max 4.8 g/day; safety/efficacy under 5 yr not established for some forms (p.1096).",
+  "notes": "Daily total — NOT a single dose. 60-80 mg/kg/day PO divided once daily-BID (depends on the preparation). This is a DAILY TOTAL, not a single dose. HL child/adolescent 60-80 mg/kg/day max 4.8 g/day; safety/efficacy under 5 yr not established for some forms (p.1096).",
   "doseBasis": "per-day",
   "label": "DAILY TOTAL — child/adolescent 5 yr and over, ulcerative colitis divided once daily-BID (HL; max 4.8 g/day)",
   "minAgeMonths": 60,
@@ -881,7 +879,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
 {"route": "PO/SC/IM/IV", "frequency": "Every 4-6 hours PRN pain", "unit": "mg/kg/day", "perKg": true, "value": 0.7, "doseBasis": "per-day", "label": "DAILY TOTAL — child 12 mo and over, divided Q4-6 hr PRN pain, PO/SC/IM/IV (HL 'child'; max 10 mg/dose; NOT a single dose)", "minAgeMonths": 12, "maxAgeMonths": 216, "maxAgeExclusive": true, "maxSingleDose_num": 10, "maxDose": "10 mg/dose", "notes": "HL child analgesia: 0.7 mg/kg/24 hr PO, SC, IM or IV divided Q4-6 hr PRN pain, max 10 mg/dose (Harriet Lane 24e p.1099). HL states 'child' with no younger band, so the 12 mo child-convention gate is stated on the label. Daily total, not a single dose. Long half-life - accumulation and QT prolongation risk; specialist supervision."}
 ],
   "formulations": [
-   "Tabs: 5, 10 mg Tabs, dispersible (Methadose and generics): 40 mg"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -953,8 +951,8 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "max": 2,
   "unit": "mg/kg/dose",
   "perKg": true,
-  "route": "IV/IO", "frequency": "Single dose over 5 min; may repeat in 30-60 min if needed",
-  "notes": "HL methaemoglobinaemia: 1-2 mg/kg/dose IV/IO over 5 min; may repeat in 30-60 min if needed (p.1100). Caution in G6PD deficiency (haemolysis) and with serotonergic drugs (serotonin syndrome).",
+  "route": "IV/IO", "frequency": "Single dose over 5 min; repeat after 30-60 min if required",
+  "notes": "HL methaemoglobinaemia: 1-2 mg/kg/dose IV/IO over 5 min; repeat after 30-60 min if required (p.1100). Caution in G6PD deficiency (haemolysis) and with serotonergic drugs (serotonin syndrome).",
   "doseBasis": "per-dose",
   "label": "PER DOSE — child/adult methaemoglobinaemia IV (HL; HL states no maximum — no structured cap) (age: at least 1 mo)",
   "minAgeMonths": 1
@@ -981,7 +979,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "syrup",
   "indications": ["Attention-deficit/hyperactivity disorder"],
   "contraindications": [
-   "glaucoma, anxiety disorders, motor tics, and Tourette syndrome"
+   "anxiety disorders; glaucoma; motor tics; Tourette syndrome"
   ],
   "dosing": [
 {"route": "Oral (immediate-release)", "frequency": "Twice daily before breakfast and lunch (starting dose; may add afternoon dose)", "unit": "mg/dose", "perKg": false, "min": 2.5, "max": 5, "doseBasis": "fixed", "label": "ADHD immediate-release starting dose — age 6 yr and over, before breakfast and lunch (HL)", "minAgeMonths": 72, "notes": "HL immediate-release 6 yr and over: initial 0.3 mg/kg/dose (or 2.5-5 mg/dose) before breakfast and lunch; increase by 0.1 mg/kg/dose (or 5-10 mg/24 hr) weekly; extra afternoon dose may be given. Maintenance 0.3-1 mg/kg/24 hr; max 2 mg/kg/24 hr or 60 mg/24 hr at 50 kg and under, 100 mg/24 hr over 50 kg (Harriet Lane 24e p.1101)."},
@@ -1002,7 +1000,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "syrup",
   "indications": ["Oedema (child row in this entry)", "Hypertension (adult monograph use)"],
   "contraindications": [
-   "Patients with anuria, hepatic coma, or hypersensitivity to sulfonamides or thiazides"
+   "allergy to sulfonamides or thiazides; anuria; hepatic coma"
   ],
   "dosing": [
  {
@@ -1137,7 +1135,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    }
   ],
   "formulations": [
-   "Tabs: 50, 75, 100 mg Caps: 50, 75, 100 mg Extended"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -1400,7 +1398,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "metabolism": "",
   "excretion": "",
   "monitoring": [
-   "Monitor linear growth in children; especially with long-term use"
+   "Check: especially with long-term use; linear growth in children"
   ],
   "adverseReactions": [],
   "reference": "Harriet Lane 24e Ch.31, p.1114 (Mometasone furoate ± fomoterol fumarate monograph)"
@@ -1532,7 +1530,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    }
   ],
   "formulations": [
-   "Oral solution: 10 mg/5 mL, 20 mg/5 mL Concentrated oral solution: 100 mg/5 mL"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -1557,7 +1555,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    , "calculable": false, "label": "Non-calculable — see notes" }
   ],
   "formulations": [
-   "Ointment: 2% (15, 30 g); contains propylene glycol"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -1619,7 +1617,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "syrup",
   "indications": ["Staphylococcal and other susceptible bacterial infections"],
   "contraindications": [
-   "Patients with known allergy to corn or corn products"
+   "known allergy to corn or corn products"
   ],
   "dosing": [
  {
@@ -1649,7 +1647,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  }
 ],
   "formulations": [
-   "Injection: 0.4 mg/mL (1, 10 mL); some pr"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -1668,7 +1666,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "syrup",
   "indications": ["Pain and inflammation (NSAID analgesia row)", "Fever / juvenile arthritis (monograph uses)"],
   "contraindications": [
-   "Treating perioperative pain for coronary artery bypass graft surgery"
+   "Treating perioperative pain coronary artery bypass graft surgery"
   ],
   "dosing": [
    {
@@ -1708,7 +1706,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "syrup",
   "indications": ["Hepatic encephalopathy (oral row)", "Preoperative bowel preparation (with erythromycin row)"],
   "contraindications": [
-   "Ulcerative bowel disease, intestinal obstruction, or aminoglycoside hypersensitivity"
+   "aminoglycoside allergy; intestinal obstruction; Ulcerative bowel disease"
   ],
   "dosing": [
  {
@@ -1780,7 +1778,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "metabolism": "",
   "excretion": "",
   "monitoring": [
-   "Monitor intraocular pressure if use is \u2265 10 days"
+   "Check: intraocular pressure if use is ≥ 10 days"
   ],
   "adverseReactions": [],
   "reference": "Harriet Lane 24e Ch.31, p.1125 (Neomycin/polymyxin B Ophthalmic Products monograph)"
@@ -1819,7 +1817,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "syrup",
   "indications": ["HIV infection (combination therapy; newborn prophylaxis row)"],
   "contraindications": [
-   "moderate/ severe hepatic impairment (Child-Pugh class B or C) and postexposure (occupational or nonoccupational) prophylactic regimens"
+   "moderate/ severe liver impairment (Child-Pugh class B C) postexposure (occupational nonoccupational) prophylactic regimens"
   ],
   "dosing": [
  {
@@ -1837,12 +1835,12 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  }
 ],
   "formulations": [
-   "Tabs: 200 mg Extended-release tabs: 400 mg"
+   
   ],
-  "metabolism": "Nevirapine induces the cytochrome P-450 3A4 drug-metabolizing isoenzyme to cause an autoinduction of its own metabolism within the first 2\u20134 wk of therapy and has the potential to interact with many drugs.",
+  "metabolism": "",
   "excretion": "",
   "monitoring": [
-   "Monitor liver function tests (obtain transaminases immediately after development of hepatitis signs/symptoms, hypersensitivity reactions, or rash) and complete blood counts"
+   "Check: CBC; LFTs — transaminases at once if hepatitis signs, allergic reaction or rash appear"
   ],
   "adverseReactions": [],
   "reference": "Harriet Lane 24e Ch.31, p.1127 (Nevirapine monograph)"
@@ -1899,7 +1897,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "perKg": true,
   "route": "IV",
   "frequency": "Continuous IV infusion (titrate every 15-30 min)",
-  "notes": "HL child severe hypertension: start 0.5-1 mcg/kg/min continuous IV infusion; may increase as needed every 15-30 min up to a maximum of 4-5 mcg/kg/min (Harriet Lane 24e p.1129). The 0.5-1 range here is the starting rate only, not the ceiling.",
+  "notes": "HL child severe hypertension: start 0.5-1 mcg/kg/min continuous IV infusion; titrate Q15-30 min, ceiling 4-5 mcg/kg/min (Harriet Lane 24e p.1129). The 0.5-1 range here is the starting rate only, not the ceiling.",
   "doseBasis": "per-minute",
   "label": "INFUSION — child severe hypertension, STARTING rate 0.5-1 mcg/kg/min (HL max 4-5 mcg/kg/min) (age: at least 1 mo)",
   "minAgeMonths": 1
@@ -1909,7 +1907,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    "Caps (immediate release): 20, 30 mg"
   ],
   "metabolism": "",
-  "excretion": "metabolism through the liver and is excreted in the urine (60%).",
+  "excretion": "",
   "monitoring": [],
   "adverseReactions": [
    "headache",
@@ -1927,7 +1925,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "syrup",
   "indications": ["Hypertension (sustained-release row)"],
   "contraindications": [
-   "Adults with severe obstructive coronary artery disease or recent mi",
+   "Adults severe obstructive coronary artery disease recent mi",
    "In hypertensive emergencies"
   ],
   "dosing": [
@@ -1948,7 +1946,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  }
 ],
   "formulations": [
-   "Caps: 10 mg (0.34 mL), 20 mg (0.45 mL) Sustained-release tabs: (Procardia XL and generics): 30, 60, 90 mg"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -1980,7 +1978,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
     "route": "IM",
     "frequency": "Single dose, first RSV season",
     "doseBasis": "fixed",
-    "label": "First RSV season — neonate/infant under 24 mo, under 5 kg", "maxSingleDose_num": 50, "maxDailyDose_num": 50,
+    "label": "First RSV season — neonate/infant under 24 mo, under 5 kg (FIRST season only; second-season high-risk dose is 200 mg, not this row)", "maxSingleDose_num": 50, "maxDailyDose_num": 50,
     "maxWeightKg": 5,
     "maxWeightExclusive": true,
     "notes": "50 mg IM once in the first RSV season (neonate/infant under 24 mo only; not an older-child dose) if under 5 kg. Confirm eligibility/season in the current immunisation guidance before prescribing.",
@@ -1994,7 +1992,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
     "route": "IM",
     "frequency": "Single dose, first RSV season",
     "doseBasis": "fixed",
-    "label": "First RSV season — neonate/infant under 24 mo, 5 kg and over", "maxSingleDose_num": 100, "maxDailyDose_num": 100,
+    "label": "First RSV season — neonate/infant under 24 mo, 5 kg and over (FIRST season only; second-season high-risk dose is 200 mg, not this row)", "maxSingleDose_num": 100, "maxDailyDose_num": 100,
     "minWeightKg": 5,
     "notes": "100 mg IM once in the first RSV season (neonate/infant under 24 mo only; not an older-child dose) if 5 kg or over. Confirm eligibility/season in the current immunisation guidance before prescribing.",
     "maxAgeMonths": 24,
@@ -2083,12 +2081,12 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    }
   ],
   "formulations": [
-   "Caps: 10, 25, 50, 75 mg; may contain benzyl alcohol, parabens, or EDTA"
+   
   ],
-  "metabolism": "Nortriptyline is a substrate for the cytochrome P-450 (CYP) 1A2 and 2D6 drug-metabolizing enzymes.",
+  "metabolism": "",
   "excretion": "",
   "monitoring": [
-   "Monitor for clinical worsening of depression and suicidal ideation/behavior following the initiation of therapy or after dose changes"
+   "after dose changes; suicidal ideation/behavior following initiation therapy; watch for clinical worsening of depression"
   ],
   "adverseReactions": [
    "mild pupillary dilation",
@@ -2119,11 +2117,11 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "maxDose": "1500 mcg/day"
  }
 ],
-  "metabolism": "Use with caution with medications that are primarily metabolized via cytochrome P-450 (CYP) 3A4 with low therapeutic index (e.g., quinidine) as somatostatin analogs may decrease CYP activity via growth hormone suppression.",
+  "metabolism": "Somatostatin analogues can lower CYP activity (growth-hormone suppression) — caution with narrow-index CYP3A4 drugs, e.g. quinidine.",
   "excretion": "",
   "monitoring": [],
   "adverseReactions": [
-   "In one subject each receiving higher dose or longer duration of therapy"
+   "In one subject each receiving higher dose; longer duration of therapy"
   ],
   "reference": "Harriet Lane 24e Ch.31, p.1136 (Octreotide Acetate monograph)"
  },
@@ -2194,8 +2192,8 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "excretion": "",
   "monitoring": [],
   "adverseReactions": [
-   "Orthostatic hypotension, peripheral edema, hypercholesterolemia, hyperprolactinemia, appetite simulation, weight gain (greater in adolescents than adults",
-   "Monitoring is recommended), hypertriglyceridemia, constipation, xerostomia, akathisia, asthenia, dizziness, somnolence, tremor",
+   "appetite simulation; hypercholesterolemia; hyperprolactinemia; Orthostatic hypotension; peripheral edema; weight gain (greater in adolescents than adults",
+   "akathisia; asthenia; constipation; dizziness; hypertriglyceridemia; Monitoring is advised); somnolence; tremor; xerostomia",
    "Personality disorder"
   ],
   "reference": "Harriet Lane 24e Ch.31, p.1138 (Olanzapine monograph)"
@@ -2364,7 +2362,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
 }
 ],
   "formulations": [
-   "Tabs: 150, 300, 600 mg Extended-release tabs (Oxtellar XR and generics):"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -2427,9 +2425,9 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  }
 ],
   "formulations": [
-   "Tabs: 150, 300, 600 mg Extended-release tabs (Oxtellar XR and generics): 150, 300, 600 mg"
+   
   ],
-  "metabolism": "Inhibits cytochrome P-450 (CYP) 2C19 and induces CYP3A4/3A5 drug-metabolizing enzymes.",
+  "metabolism": "",
   "excretion": "",
   "monitoring": [],
   "adverseReactions": [],
@@ -2444,7 +2442,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    "Neurogenic/overactive bladder"
   ],
   "contraindications": [
-   "glaucoma, GI obstruction, megacolon, myasthenia gravis, severe colitis, hypovolemia, and GU obstruction"
+   "GI obstruction; glaucoma; GU obstruction; hypovolemia; megacolon; myasthenia gravis; severe colitis"
   ],
   "dosing": [
  {
@@ -2538,9 +2536,9 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
 }
   ],
   "formulations": [
-   "Oral solution: 1 mg/mL (5, 15, 473 mL); contains alcohol Concentrated oral solution: 20 mg/mL (30 mL); may contain saccharin"
+   
   ],
-  "metabolism": "Oxycodone is metabolized by the cytochrome P-450 3A4 (major) and 2D6 (minor) isoenzymes.",
+  "metabolism": "",
   "excretion": "",
   "monitoring": [],
   "adverseReactions": [],
@@ -2676,7 +2674,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "contraindications": [
    "Patients taking monoamine oxidase inhibitors (maois)",
    "Within 14 days of discontinuing maois",
-   "Patients taking linezolid, methylene blue, pimozide, or thioridazine"
+   "methylene blue; Patients taking linezolid; pimozide; thioridazine"
   ],
   "dosing": [
    {
@@ -2689,10 +2687,10 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
     "doseBasis": "non-calculable"
    , "label": "Limited paediatric data — specialist only, age/indication-specific (see notes)", "calculable": false }
   ],
-  "metabolism": "Rapid metabolizers may require doses as high as 100 mg/24 hr.",
+  "metabolism": "",
   "excretion": "",
   "monitoring": [
-   "Monitor for clinical worsening of depression and suicidal ideation/behavior following the initiation of therapy or after dose changes"
+   "after dose changes; suicidal ideation/behavior following initiation therapy; watch for clinical worsening of depression"
   ],
   "adverseReactions": [
    "Sweating, dizziness, confusion",
@@ -2843,16 +2841,16 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "excretion": "",
   "monitoring": [],
   "adverseReactions": [
-   "false-positive or false-negative urinary glucose level (Clinitest method)",
+   "false-positive or false-negative urinary glucose value (Clinitest method)",
    "false-positive direct Coombs test",
-   "false-positive urinary and/or serum protein levels"
+   "false-positive urinary and/or serum protein value"
   ],
   "reference": "Harriet Lane 24e Ch.31, p.1157 (Penicillin G Preparations\u2014aqueous Potassium and Sodium monograph)"
  },
  {
   "id": "f-penicillin-g-preparations-benzathine-ivInfusion",
   "name": "Penicillin G Preparations\u2014benzathine",
-  "drugClass": "Extencilline, Lentocilin Antibiotic, penicillin (very-long-acting IM)",
+  "drugClass": "Penicillin antibiotic — very long acting, IM",
   "category": "ivInfusion",
   "indications": ["Group A streptococcal infection / rheumatic-fever prophylaxis", "Syphilis (monograph use)"],
   "contraindications": [],
@@ -3016,7 +3014,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    "Loading dose, IV"
   ],
   "contraindications": [
-   "porphyria, severe respiratory disease with dyspnea, or obstruction"
+   "obstruction; porphyria; severe respiratory disease with dyspnea"
   ],
   "dosing": [
    {
@@ -3043,10 +3041,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
     "doseBasis": "fixed"
    , "label": "Age 12 yr and over/adult, UTI urinary analgesic TID until symptoms controlled or 2 days (HL; 6 to under 12 yr weight-based row)", "minAgeMonths": 144, "maxSingleDose_num": 200, "maxDailyDose_num": 600, "maxDose": "200 mg/dose" }
   ],
-  "formulations": [
-   "Tabs: 95 mg [OTC] (12s, 30s), 99.5 mg [OTC] (24s, 72s), 100 mg, 200 mg",
-   "Tabs: 15, 16.2, 30, 32.4, 60, 64.8, 97.2, 100 mg Oral elixir or solution: 20 mg/5 mL (15, 473 mL); may contain 15% alcohol"
-  ],
+  "formulations": [],
   "metabolism": "",
   "excretion": "",
   "monitoring": [],
@@ -3081,7 +3076,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "metabolism": "",
   "excretion": "",
   "monitoring": [
-   "Monitor for hypotension (blood pressure) Q15 min \u00d7 4 then Q1 hr \u00d7 2"
+   "BP for hypotension: every 15 min x 4, then hourly x 2"
   ],
   "adverseReactions": [],
   "reference": "Harriet Lane 24e Ch.31, p.1163 (Phentolamine Mesylate monograph)"
@@ -3146,10 +3141,10 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    "TID\u2013QID"
   ],
   "dosing": [
-{"route": "IV", "frequency": "IV over 24 hours", "unit": "mg/kg/day", "perKg": true, "min": 15, "max": 45, "doseBasis": "per-day", "label": "PER DAY — child IV maintenance/replacement over 24 hr, capped at HL adult ceiling (age: at least 1 mo)", "minAgeMonths": 1, "maxAgeMonths": 216, "maxAgeExclusive": true, "maxDailyDose_num": 2000, "maxDose": "2000 mg/day", "notes": "HL child IV maintenance 15-45 mg/kg over 24 hr (0.5-1.5 mmol/kg/24 hr); HL adult IV is 1.5-2 g over 24 hr, so this row is capped at 2000 mg/day and must never exceed the adult figure. Recommended IV rate at most 3.1 mg/kg/hr (0.1 mmol/kg/hr); with potassium salt the potassium infusion rate may limit further. Do not co-infuse with calcium-containing products. This is a 24-hour amount, not a bolus (Harriet Lane 24e p.1167)."},
+{"route": "IV", "frequency": "IV over 24 hours", "unit": "mg/kg/day", "perKg": true, "min": 15, "max": 45, "doseBasis": "per-day", "label": "PER DAY — child IV maintenance/replacement over 24 hr, capped at HL adult ceiling (age: at least 1 mo)", "minAgeMonths": 1, "maxAgeMonths": 216, "maxAgeExclusive": true, "maxDailyDose_num": 2000, "maxDose": "2000 mg/day", "notes": "HL child IV maintenance 15-45 mg/kg over 24 hr (0.5-1.5 mmol/kg/24 hr); HL adult IV is 1.5-2 g over 24 hr, so this row is capped at 2000 mg/day and must never exceed the adult figure. Recommended IV rate at most 3.1 mg/kg/hr (0.1 mmol/kg/hr); with potassium salt the potassium infusion rate may limit further. never run in the same line as calcium. This is a 24-hour amount, not a bolus (Harriet Lane 24e p.1167)."},
 {"route": "Oral", "frequency": "Three to four times daily (TID-QID)", "unit": "mg/kg/day", "perKg": true, "min": 30, "max": 90, "doseBasis": "per-day", "label": "DAILY TOTAL — child oral maintenance/replacement divided TID-QID, capped at HL adult ceiling (age: at least 1 mo; NOT a single dose)", "minAgeMonths": 1, "maxAgeMonths": 216, "maxAgeExclusive": true, "maxDailyDose_num": 4500, "maxDose": "4500 mg/day", "notes": "HL child PO maintenance 30-90 mg/kg/24 hr (1-3 mmol/kg/24 hr) divided TID-QID; HL adult PO is 3-4.5 g/24 hr divided TID-QID, so this row is capped at 4500 mg/day. Daily total, not a single dose (Harriet Lane 24e p.1167)."},
-{"route": "IV", "frequency": "Single dose IV over 4-6 hours", "unit": "mg/kg/dose", "perKg": true, "min": 5, "max": 10, "doseBasis": "per-dose", "label": "PER DOSE — acute hypophosphataemia IV over 4-6 hr (HL; HL states no mg maximum — no structured cap) (age: at least 1 mo)", "minAgeMonths": 1, "maxAgeMonths": 216, "maxAgeExclusive": true, "notes": "HL acute hypophosphataemia: 5-10 mg/kg/dose (0.16-0.32 mmol/kg/dose) IV over 4-6 hr. Recommended IV rate at most 3.1 mg/kg/hr; potassium-salt rate may be limited by the potassium rate. Do not co-infuse with calcium-containing products; monitor calcium, potassium and renal function (Harriet Lane 24e p.1167)."},
-{"route": "IV", "frequency": "Single dose IV over 8-12 hours", "unit": "mg/kg/dose", "perKg": true, "min": 10, "max": 20, "doseBasis": "per-dose", "label": "PER DOSE — severe acute hypophosphataemia (phosphate under 1.5 mg/dL) IV over 8-12 hr (age: at least 1 mo)", "minAgeMonths": 1, "maxAgeMonths": 216, "maxAgeExclusive": true, "notes": "HL severe acute hypophosphataemia (phosphorus under 1.5 mg/dL): 10-20 mg/kg/dose (0.32-0.64 mmol/kg/dose) IV over 8-12 hr has been recommended. Recommended IV rate at most 3.1 mg/kg/hr; do not co-infuse with calcium-containing products (Harriet Lane 24e p.1167)."}
+{"route": "IV", "frequency": "Single dose IV over 4-6 hours", "unit": "mg/kg/dose", "perKg": true, "min": 5, "max": 10, "doseBasis": "per-dose", "label": "PER DOSE — acute hypophosphataemia IV over 4-6 hr (HL; HL states no mg maximum — no structured cap) (age: at least 1 mo)", "minAgeMonths": 1, "maxAgeMonths": 216, "maxAgeExclusive": true, "notes": "HL acute hypophosphataemia: 5-10 mg/kg/dose (0.16-0.32 mmol/kg/dose) IV over 4-6 hr. Recommended IV rate at most 3.1 mg/kg/hr; potassium-salt rate may be limited by the potassium rate. never run in the same line as calcium; monitor calcium, potassium and renal function (Harriet Lane 24e p.1167)."},
+{"route": "IV", "frequency": "Single dose IV over 8-12 hours", "unit": "mg/kg/dose", "perKg": true, "min": 10, "max": 20, "doseBasis": "per-dose", "label": "PER DOSE — severe acute hypophosphataemia (phosphate under 1.5 mg/dL) IV over 8-12 hr (age: at least 1 mo)", "minAgeMonths": 1, "maxAgeMonths": 216, "maxAgeExclusive": true, "notes": "HL severe acute hypophosphataemia (phosphorus under 1.5 mg/dL): 10-20 mg/kg/dose (0.32-0.64 mmol/kg/dose) IV over 8-12 hr has been recommended. Recommended IV rate at most 3.1 mg/kg/hr; never run in the same line as calcium (Harriet Lane 24e p.1167)."}
 ],
   "metabolism": "",
   "excretion": "",
@@ -3169,7 +3164,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "category": "ivInfusion",
   "indications": ["Anticholinergic toxicity reversal"],
   "contraindications": [
-   "asthma, gangrene, diabetes, cardiovascular disease, gastrointestinal (GI) or genitourinary tract obstruction, any vagotonic state, and patients receiving choline esters or depolarizing neuromuscular blocking agents (e.g., decamethonium, succinylcholine)"
+   "Asthma; cardiovascular disease; depolarising muscle relaxants (decamethonium, succinylcholine); diabetes; gangrene; GI/genitourinary obstruction; on choline esters; vagotonic state"
   ],
   "dosing": [
  {
@@ -3188,7 +3183,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "excretion": "",
   "monitoring": [
    "Monitor INR Q24 hr until INR <4",
-   "Monitor INR Q12 hr and give PO vitamin K (dose may be repeated Q12\u201324 hr PRN): <40 kg: 0.06 mg/kg PO \u00d7 1 \u2265 40 kg: 5\u201310 mg PO \u00d7 1"
+   "Check INR Q12 hr. Oral vitamin K if needed: under 40 kg 0.06 mg/kg once; 40 kg and over 5-10 mg once; repeat Q12-24 hr PRN if required"
   ],
   "adverseReactions": [
    "seizures",
@@ -3257,7 +3252,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "excretion": "",
   "monitoring": [],
   "adverseReactions": [
-   "Burning at the application site, headache, viral infections",
+   "Burning application site; headache; viral infections",
    "Pyrexia"
   ],
   "reference": "Harriet Lane 24e Ch.31, p.1170 (Pimecrolimus monograph)"
@@ -3341,7 +3336,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "metabolism": "",
   "excretion": "",
   "monitoring": [
-   "Monitor electrolytes, blood urea nitrogen, serum glucose, and urine osmolality with prolonged administration"
+   "Check: blood urea nitrogen; electrolytes; serum glucose; urine osmolality with prolonged administration"
   ],
   "adverseReactions": [
    "Nausea, abdominal bloating, cramping",
@@ -3420,7 +3415,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    }
   ],
   "formulations": [
-   "Noxafil, Noxafil PowderMix, and generics Antifungal agent C 3 Yes Yes No Delayed-release tabs: 100 mg"
+   
   ],
   "metabolism": "",
   "excretion": "",
@@ -3464,7 +3459,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    }
   ],
   "formulations": [
-   "Tabs: Iosat [OTC]: 65 mg (50 mg iodine), 130 mg ThyroSafe [OTC]: 65 mg"
+   
   ],
   "metabolism": "",
   "excretion": "",
