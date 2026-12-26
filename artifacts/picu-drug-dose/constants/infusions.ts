@@ -1527,25 +1527,21 @@ export interface RecipeResult {
 
 /**
  * Preparation recipe for a chosen container volume.
- * `vialConcOverride` is the ACTUAL vial strength in hand, in the vial unit
- * (mg/mL or units/mL) — recipes are amount-first, draw-up mL second (F8).
+ * Draw-up mL always uses the stock vial strength in the data — there is
+ * no custom vial-strength entry (user order 2026-12-22).
  */
 export function computeRecipe(
   drug: InfusionDrug,
   concIdx: number,
   weightKg: number,
   syringeML: number,
-  vialConcOverride?: number,
 ): RecipeResult | null {
   const stdConc = drug.standardConcentrations[concIdx];
   if (!stdConc || !(syringeML > 0)) return null;
 
   const vialUnit: ConcentrationUnit =
     stdConc.vialUnit ?? drug.vialUnit ?? (stdConc.unit === "units" ? "units" : "mg");
-  const vialConc =
-    vialConcOverride !== undefined && vialConcOverride > 0
-      ? vialConcOverride
-      : stdConc.vialConc_per_mL ?? drug.vialConc_per_mL;
+  const vialConc = stdConc.vialConc_per_mL ?? drug.vialConc_per_mL;
   if (!(vialConc > 0)) return null;
 
   const { basePerML: finalConc, unit } = prepBaseConcentration(drug, concIdx, weightKg);

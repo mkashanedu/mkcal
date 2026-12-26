@@ -21,6 +21,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "v19",
+    title: "Cleaner infusions, exact lab age",
+    points: [
+      "Infusion draw-up volume now always shows from the stock vial strength — the vial check tick and custom strength field are removed.",
+      "Lab Ranges can use the exact age (days, months or years) where the reference gives exact sub-age ranges; without an exact age the age-band label stays visible.",
+      "Cardiac and study cards were rewritten in the app's own words, and figures that could not be verified were removed with a senior/unit-protocol confirm note.",
+      "Drug search corrected (Kinz now matches nalbuphine only) and a duplicate drug entry removed.",
+    ],
+  },
+  {
     version: "v18",
     title: "Safety and accuracy round",
     points: [

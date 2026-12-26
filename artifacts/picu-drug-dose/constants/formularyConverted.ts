@@ -3748,41 +3748,6 @@ export const CONVERTED_DRUGS: Drug[] = [
         "highAlert": true
     },
     {
-        "id": "fx-aciclovir-iv",
-        "name": "Aciclovir (Acyclovir) IV",
-        "category": "antiviral",
-        "doses": [
-            { "value": 20, "unit": "mg/kg/dose", "perKg": true, "route": "IV infusion", "frequency": "Every 12 hours", "label": "Neonatal HSV — neonate/infant under 3 mo (under 34 wk postmenstrual age; HL)", "maxAgeMonths": 3, "maxAgeExclusive": true, "notes": "HL neonatal HSV under 34 wk postmenstrual age: 40 mg/kg/day divided Q12 hr = 20 mg/kg/dose Q12 hr (Harriet Lane 24e p.844). Specialist care, hydration, renal adjustment.", "doseBasis": "per-dose" },
-            { "value": 20, "unit": "mg/kg/dose", "perKg": true, "route": "IV infusion", "frequency": "Every 8 hours", "label": "Neonatal HSV — neonate/infant under 3 mo (34 wk postmenstrual age and over; HL)", "maxAgeMonths": 3, "maxAgeExclusive": true, "notes": "HL neonatal HSV at 34 wk postmenstrual age and over: 60 mg/kg/day divided Q8 hr = 20 mg/kg/dose Q8 hr (p.844).", "doseBasis": "per-dose" }
-        ],
-        "indications": [
-            "Neonatal HSV (disseminated/CNS/SEM disease)",
-            "HSV encephalitis (>3 months)",
-            "Severe varicella in immunocompromised",
-            "VZV encephalitis/pneumonitis",
-            "Herpes zoster (severe/immunocompromised)"
-        ],
-        "contraindications": [
-            "Known anaphylaxis to aciclovir or valaciclovir",
-            "Severe dehydration without adequate hydration (crystalluria risk)",
-            "Dose adjustment in renal impairment"
-        ],
-        "formulations": [
-            "Vial 250 mg powder for reconstitution",
-            "Vial 500 mg powder for reconstitution"
-        ],
-        "monitoring": [
-            "Renal function (BUN, creatinine) at baseline and every 48\u201372 hr",
-            "Hydration status/urine output (crystalluria prevention \u2014 ensure UO \u22651 mL/kg/hr)",
-            "Neurological status (encephalopathy, tremor \u2014 neurotoxicity in renal impairment)",
-            "LFTs (mild elevation common)",
-            "CBC"
-        ],
-        "notes": "Full monograph details are in the Formulary section. Confirm indication and patient-specific factors before prescribing.",
-        "reference": "Harriet Lane 24e Ch.31, p.843 (Acyclovir monograph)",
-        "renalFlag": "caution"
-    },
-    {
         "id": "fx-amikacin-iv",
         "name": "Amikacin IV",
         "category": "antibiotic",
@@ -7396,7 +7361,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-cyanocobalamin-vitamin-b",
-        "name": "Cyanocobalamin/vitamin B",
+        "name": "Cyanocobalamin/Vitamin B12",
         "category": "vitamin",
         "doses": [
             {
@@ -8562,7 +8527,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-esmolol-hcl",
-        "name": "Esmolol HCL",
+        "name": "Esmolol HCl",
         "category": "cardiovascular",
         "doses": [
             {
@@ -8621,7 +8586,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-ethambutol-hcl",
-        "name": "Ethambutol HCL",
+        "name": "Ethambutol HCl",
         "category": "antibiotic",
         "doses": [
             {
@@ -9389,7 +9354,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-glucagon-hcl",
-        "name": "Glucagon HCL",
+        "name": "Glucagon HCl",
         "category": "endocrine",
         "doses": [
             {
@@ -9728,7 +9693,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-hydromorphone-hcl",
-        "name": "Hydromorphone HCL",
+        "name": "Hydromorphone HCl",
         "category": "analgesic",
         "doses": [
             {
@@ -10986,7 +10951,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-mefloquine-hcl",
-        "name": "Mefloquine HCL",
+        "name": "Mefloquine HCl",
         "category": "antiparasitic",
         "doses": [
             {
@@ -11058,7 +11023,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-methadone-hcl",
-        "name": "Methadone HCL",
+        "name": "Methadone HCl",
         "category": "analgesic",
         "doses": [
 {"route": "PO/SC/IM/IV", "frequency": "Every 4-6 hours PRN pain", "unit": "mg/kg/day", "perKg": true, "value": 0.7, "doseBasis": "per-day", "label": "DAILY TOTAL — child 12 mo and over, divided Q4-6 hr PRN pain, PO/SC/IM/IV (HL 'child'; max 10 mg/dose; NOT a single dose)", "minAgeMonths": 12, "maxAgeMonths": 216, "maxAgeExclusive": true, "maxSingleDose_num": 10, "maxDose": "10 mg/dose", "notes": "HL child analgesia: 0.7 mg/kg/24 hr PO, SC, IM or IV divided Q4-6 hr PRN pain, max 10 mg/dose (Harriet Lane 24e p.1099). HL states 'child' with no younger band, so the 12 mo child-convention gate is stated on the label. Daily total, not a single dose. Long half-life - accumulation and QT prolongation risk; specialist supervision."}
@@ -11136,7 +11101,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-methylphenidate-hcl",
-        "name": "Methylphenidate HCL",
+        "name": "Methylphenidate HCl",
         "category": "psychiatric",
         "doses": [
 {"route": "Oral (immediate-release)", "frequency": "Twice daily before breakfast and lunch (starting dose; may add afternoon dose)", "unit": "mg/dose", "perKg": false, "min": 2.5, "max": 5, "doseBasis": "fixed", "label": "ADHD immediate-release starting dose — age 6 yr and over, before breakfast and lunch (HL)", "minAgeMonths": 72, "notes": "HL immediate-release 6 yr and over: initial 0.3 mg/kg/dose (or 2.5-5 mg/dose) before breakfast and lunch; increase by 0.1 mg/kg/dose (or 5-10 mg/24 hr) weekly; extra afternoon dose may be given. Maintenance 0.3-1 mg/kg/24 hr; max 2 mg/kg/24 hr or 60 mg/24 hr at 50 kg and under, 100 mg/24 hr over 50 kg (Harriet Lane 24e p.1101)."},
@@ -11259,7 +11224,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-mineral-oil",
-        "name": "Mineral OIL",
+        "name": "Mineral Oil",
         "category": "gastrointestinal",
         "doses": [
             {
@@ -11282,7 +11247,7 @@ export const CONVERTED_DRUGS: Drug[] = [
         ],
         "monitoring": [],
         "notes": "Full monograph details are in the Formulary section. Confirm indication and patient-specific factors before prescribing.",
-        "reference": "Harriet Lane 24e Ch.31, p.1112 (Mineral OIL monograph)"
+        "reference": "Harriet Lane 24e Ch.31, p.1112 (Mineral Oil monograph)"
     },
     {
         "id": "fx-minocycline",
@@ -11486,7 +11451,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-mometasone-furoate-fomoterol-fumarate",
-        "name": "Mometasone Furoate / Fomoterol Fumarate",
+        "name": "Mometasone Furoate / Formoterol Fumarate",
         "category": "respiratory",
         "doses": [
             {
@@ -11517,7 +11482,7 @@ export const CONVERTED_DRUGS: Drug[] = [
             "Children, long-term especially: linear growth"
         ],
         "notes": "Full monograph details are in the Formulary section. Confirm indication and patient-specific factors before prescribing.",
-        "reference": "Harriet Lane 24e Ch.31, p.1114 (Mometasone furoate ± fomoterol fumarate monograph)"
+        "reference": "Harriet Lane 24e Ch.31, p.1114 (Mometasone furoate ± formoterol fumarate monograph)"
     },
     {
         "id": "fx-mupirocin",
@@ -11782,7 +11747,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-niacin-vitamin-b",
-        "name": "Niacin/vitamin B",
+        "name": "Niacin/Vitamin B3",
         "category": "vitamin",
         "doses": [
             {
@@ -12709,7 +12674,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-phenazopyridine-hcl",
-        "name": "Phenazopyridine HCL",
+        "name": "Phenazopyridine HCl",
         "category": "analgesic",
         "doses": [
             {
@@ -12780,7 +12745,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-phenylephrine-hcl",
-        "name": "Phenylephrine HCL",
+        "name": "Phenylephrine HCl",
         "category": "cardiovascular",
         "doses": [
                 {
@@ -12877,7 +12842,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-pilocarpine-hcl",
-        "name": "Pilocarpine HCL",
+        "name": "Pilocarpine HCl",
         "category": "ophthalmic",
         "doses": [
             {
@@ -15007,7 +14972,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-tetracycline-hcl",
-        "name": "Tetracycline HCL",
+        "name": "Tetracycline HCl",
         "category": "antibiotic",
         "doses": [
             {
@@ -15373,7 +15338,7 @@ export const CONVERTED_DRUGS: Drug[] = [
     },
     {
         "id": "fx-trimethobenzamide-hcl",
-        "name": "Trimethobenzamide HCL",
+        "name": "Trimethobenzamide HCl",
         "category": "gastrointestinal",
         "doses": [
             {

@@ -1,39 +1,28 @@
 /**
  * Study & Learning hub — topic content.
  *
- * TRACEABILITY (lesion topics): every lesion topic below is built ONLY
- * from the matching entry in constants/lesionPathways.ts (LESIONS):
- *   - pathophysiology / keyPoints are derived from that entry's `intro`
- *     and `watchFor`
- *   - carePoints are that entry's `sections` bullets, flattened in order
- *   - spo2Target is that entry's `spo2` field, verbatim
- *   - reference is that entry's `source` field, verbatim
- * No dose, number or fact has been added that is not in the source entry.
- * The first three topics (ASD/VSD/TOF) are hand-written; the remaining
- * lesions are assembled by `lesionTopic()` below from the same data.
+ * Lesion topics: every topic is assembled by lesionTopic() from the
+ * matching entry in constants/lesionPathways.ts (LESIONS), PeadsCal's
+ * own general guidance with Nelson 22e / Harriet Lane 24e as
+ * reference texts and specialist review pending. Care points are
+ * that entry's section bullets; the saturation target and reference
+ * line are that entry's fields. Pathophysiology and key points below
+ * are PeadsCal's own study summaries: they state no drug dose, fluid
+ * rate or timed routine, and any figure that could not be verified
+ * has been removed in favour of "senior / unit protocol confirm".
  *
- * TRACEABILITY (JCI topics): the patient-safety topics further down are
- * built ONLY from the user's own copy of the JCI Accreditation
- * Standards for Hospitals, 8th edition (effective 1 January 2025) —
- * the free standards-only list JCI distributes on its own domain, and
- * the manual's Summary of Changes. Per the user's instruction, the
- * official standard STATEMENTS are quoted verbatim (each with its
- * code and the source line) so readers can see these are JCI's real
- * standards; goal/chapter titles are also the official wording. All
- * explanations, teaching points, examples and checklists around the
- * quotes are our own words. PROVENANCE LIMIT (audit 2026-12-12 F-19):
- * only the quoted standard statements and titles are verified verbatim
- * against the free standards-only list. Some operational teaching
- * details (e.g. annual-review / data-collection / second-time-out
- * points) summarise changes described in JCI's public Summary of
- * Changes and general hospital practice; the app does NOT document a
- * source for each such detail and does not reproduce the paid
- * manual's intents or measurable elements. Do not present those
- * details as quoted JCI requirements — check the licensed manual /
- * local policy. Legal review of this provenance is still required
- * before Play Store production. Ligature artefacts of the PDF text layer
- * ("Te hospital") are restored to the printed wording ("The
- * hospital") in the quotes.
+ * Patient-safety topics: standard codes and topic titles refer to
+ * the JCI Accreditation Standards for Hospitals, 8th edition (2025);
+ * official JCI wording is NOT reproduced in this app — the standards
+ * entries say so and point to the Library link. All teaching text,
+ * flashcards and MCQs are PeadsCal's own wording. Operational
+ * details summarising publicly described 8th-edition changes are
+ * teaching summaries, not quoted requirements — check the licensed
+ * manual and local policy.
+ *
+ * Clinical topics: each names its source in its reference line
+ * (guideline or in-app module). Figures are kept only where that
+ * named source is stated on the topic.
  */
 import { LESIONS } from "./lesionPathways";
 
@@ -55,131 +44,14 @@ export interface StudyTopic {
   reference: string;
 }
 
-const BASE_TOPICS: StudyTopic[] = [
-  {
-    // Source entry: LESIONS key "asd" — "ASD Closure"
-    id: "asd",
-    title: "ASD Closure",
-    subtitle: "Atrial septal defect closure",
-    diagram: "asd",
-    pathophysiology: [
-      "An atrial septal defect is a hole in the atrial septum — secundum ASD (most common, around the foramen ovale) or primum ASD (low down, may involve a cleft in the mitral valve).",
-      "The defect causes left-to-right shunting and too much pulmonary blood flow over time.",
-    ],
-    keyPoints: [
-      "Many ASDs are closed with devices in the catheter lab; surgical closure is via midline sternotomy with CPB, by direct suture or a patch (in primum ASD the mitral cleft is repaired with sutures).",
-      "Bypass time is usually short and the post-op period uneventful; patients can often be fast-tracked and usually return extubated.",
-    ],
-    carePoints: [
-      "Routine monitoring of ECG, arterial pressure, CVP and peripheral temperature.",
-      "Core temperature via the indwelling catheter; if not possible, a rectal thermometer probe until normothermic, then axilla temperatures.",
-      "Chest drainage is usually minimal — routine care of chest drains.",
-      "Some extra volume is often needed as the patient warms up.",
-      "On return the child may already be extubated — oxygen therapy usually by facemask.",
-      "If still intubated, weaning can commence early, usually when warm peripherally and no problems are apparent.",
-      "Fluids initially restricted to 1 ml/kg/hr (bypass fluid regime); can often be liberalised early up to 2 ml/kg/hr on the first day.",
-      "Oral fluids can begin a few hours post-extubation.",
-      "Diuretics not normally necessary; urine output measured hourly via an indwelling catheter.",
-      "Inotropes are rarely required.",
-      "Antibiotic therapy as for routine cardiac prophylaxis.",
-      "Analgesia with an opiate infusion, which may be converted to a PCA or NCA as appropriate.",
-      "Regular paracetamol, IV or by mouth.",
-      "Midazolam not routinely needed; small doses of chloral are sometimes necessary to settle an anxious child.",
-    ],
-    spo2Target: "Normal >95%",
-    reference:
-      "ICU Cardiac Information Folder — 09 ASD closure (lines 518–541); SpO2 target from 04 oxygen saturation targets.",
-  },
-  {
-    // Source entry: LESIONS key "vsd" — "VSD Closure"
-    id: "vsd",
-    title: "VSD Closure",
-    subtitle: "Ventricular septal defect closure",
-    diagram: "vsd",
-    pathophysiology: [
-      "A ventricular septal defect is a hole in the septum between the two ventricles (muscular, perimembranous, or Swiss-cheese type).",
-      "The defect causes left-to-right shunting, too much pulmonary blood flow and heart failure.",
-    ],
-    keyPoints: [
-      "The VSD is closed predominantly with a patch via median sternotomy with CPB, commonly through a right atriotomy.",
-      "Bypass time is usually short and recovery depends mainly on pulmonary hypertension or arrhythmias.",
-      "Watch for: heart block, junctional rhythm or JET — pacing wires connected to a pacing box.",
-      "Watch for: pulmonary hypertension / transient pulmonary hypertensive episodes, especially with suctioning.",
-    ],
-    carePoints: [
-      "Post-op saturations should be normal (>95%); gases kept within normal limits.",
-      "Arterial pressure monitoring used; continuous core/peripheral temperature gradient monitored.",
-      "Pacing wires are usually placed in theatre and connected to a pacing box on arrival in ICU.",
-      "Take a baseline ECG rhythm strip as soon as possible after arrival in ICU.",
-      "Pupil size recorded on return from theatre and continued until the child has woken and moved all limbs appropriately.",
-      "Bleeding is not normally a problem — routine care of chest drains.",
-      "Patients normally intubated on return; weaning starts when warm and any acidosis corrected — delay occurs with pulmonary hypertension.",
-      "For pulmonary hypertension: keep fairly sedated with good gases — PaO2 >100 mmHg and PaCO2 low normal 35–38 mmHg — to prevent episodes.",
-      "Airway procedures (suctioning) often precipitate pulmonary hypertensive episodes — be careful, pre-sedate, and a bolus of muscle relaxant may be needed before the procedure.",
-      "Heart block, junctional rhythm or JET is a potential problem due to oedema from suturing close to conduction tissue.",
-      "If JET occurs, cooling to 35 degrees may be required for a couple of days until the oedema reduces and JET resolves.",
-      "Fluids restricted following bypass regime.",
-      "Feeds can be commenced during the first post-op evening depending on weaning of ventilation.",
-      "Diuretics usually needed; urinary catheter placed in theatre, urine monitored hourly.",
-      "An inotrope (usually milrinone) may be required; may be left in place until after extubation.",
-      "Sildenafil may be commenced in the immediate post-operative period for pulmonary hypertension.",
-      "Antibiotics as for routine cardiac prophylaxis.",
-      "Analgesia with an opiate infusion (usually fentanyl).",
-      "Midazolam may be required if ventilation is not to be weaned; paracetamol given regularly.",
-    ],
-    spo2Target: "Normal >95%",
-    reference:
-      "ICU Cardiac Information Folder — 10 VSD closure (lines 542–568); SpO2 target from 04 oxygen saturation targets.",
-  },
-  {
-    // Source entry: LESIONS key "tof" — "Tetralogy of Fallot Repair"
-    id: "tof",
-    title: "Tetralogy of Fallot Repair",
-    subtitle: "TOF correction",
-    diagram: "tof",
-    pathophysiology: [
-      "Tetralogy of Fallot consists of a VSD (high in the septum), pulmonary stenosis, right ventricular hypertrophy and an overriding aorta.",
-    ],
-    keyPoints: [
-      "Surgery relieves the pulmonary stenosis by resection of muscle or widening the RV outflow tract with a transannular patch, and closes the VSD (usually via right atriotomy, occasionally ventriculotomy), via median sternotomy on CPB; any previous BT shunt is taken down.",
-      "Post-op recovery can be variable.",
-      "Watch for: JET, junctional rhythm and right bundle branch block.",
-      "Watch for: pleural effusions and ascites from high CVP — desaturation needs chest X-ray.",
-      "Watch for: poorly compliant stiff right ventricle needing higher CVP.",
-    ],
-    carePoints: [
-      "Post-op saturations should be normal (>95%); blood gases kept within normal limits.",
-      "The right ventricle is hypertrophied, stiff and poorly contractile (impaired diastolic function) — a higher than normal CVP is usually necessary; maintaining a higher CVP (from filling) will force blood through a stiff RV. No absolute CVP guideline — depend on the child and the anaesthetist handover.",
-      "Continuous core/peripheral temperature gradient monitored.",
-      "Patient connected to a pacing box on return from theatre; ECG continuously monitored; baseline rhythm strip on return and with any changes; low threshold for a 12-lead ECG.",
-      "Pupil size and reaction checked on return until the child has woken and moved all limbs appropriately.",
-      "Potassium, sodium and ionised calcium checked with each blood gas; electrolytes kept within normal limits with supplementation as needed.",
-      "Ventilation continued until cardiovascularly stable enough to wean; positive pressure ventilation increases RV afterload, so early weaning and extubation is advisable, but not always possible.",
-      "Inotropic support is nearly always necessary in the early post-op period.",
-      "Milrinone (phosphodiesterase inhibitor) reduces PVR, improves RV afterload and aids diastolic dysfunction of a stiff ventricle; with a transannular patch the pulmonary valve is incompetent and reducing PVR reduces regurgitation — milrinone is normally left on until after extubation.",
-      "Tachyarrhythmias, especially JET, also junctional rhythm and right bundle branch block, may occur.",
-      "Cooling the child to 35 degrees for a couple of days will reduce heart rate and achieve better stability in JET; paralysis is needed to prevent shivering.",
-      "Due to the high CVP required, pleural effusions and ascites may occur; investigate desaturation episodes with chest X-ray — further drain insertion may be necessary.",
-      "Fluids restricted as per bypass regime.",
-      "Feeds can commence on the first post-op evening, as tolerated.",
-      "Diuretic therapy is necessary to maintain good urine output; urine via indwelling catheter, fluid balance monitored hourly.",
-      "Antibiotics as per routine cardiac prophylaxis.",
-      "Ensure adequate analgesia and sedation; prevent pyrexia by regular paracetamol.",
-    ],
-    spo2Target: "Normal >95%",
-    reference:
-      "ICU Cardiac Information Folder — 12 Tetralogy of Fallot correction (lines 592–615); SpO2 target from 04 oxygen saturation targets.",
-  },
-];
-
 /* ------------------------------------------------------------------ */
-/* Remaining lesion topics — assembled from LESIONS data               */
+/* Lesion topics — assembled from LESIONS data                         */
 /*                                                                     */
-/* pathophysiology and keyPoints below are hand-derived ONLY from the  */
-/* matching entry's `intro` and `watchFor`. carePoints are the         */
+/* pathophysiology and keyPoints below are PeadsCal's own study        */
+/* summaries, with no dose/fluid/timed-routine figures. carePoints     */
 /* entry's own `sections` bullets, flattened in order, so nothing is   */
 /* added and nothing is lost. spo2Target and reference are the         */
-/* entry's `spo2` and `source` fields, verbatim.                       */
+/* entry's own `spo2` and `source` fields.                             */
 /* ------------------------------------------------------------------ */
 
 function lesionTopic(
@@ -209,6 +81,39 @@ function lesionTopic(
 
 const GENERATED_LESION_TOPICS: StudyTopic[] = [
   lesionTopic(
+    "asd",
+    [
+      "An atrial septal defect is an opening in the wall between the atria. Blood that has already been through the lungs crosses back to the right side, so the pulmonary circulation carries extra flow over time.",
+      "Closure — by device in the catheter laboratory or surgically, depending on the defect — removes that left-to-right shunt and restores a separated circulation.",
+    ],
+    [
+      "After closure the circulation is a normal two-ventricle one; the saturation expectation comes from the lesion pathway entry, not from a unit routine.",
+      "Recovery is usually straightforward, but rhythm, drain losses and temperature still need the routine post-op watch described in the care points.",
+    ],
+  ),
+  lesionTopic(
+    "vsd",
+    [
+      "A ventricular septal defect is an opening in the wall between the ventricles. Left-sided pressure drives blood across into the pulmonary circulation, overloading the lungs and the left heart.",
+      "Surgical closure, usually with a patch, separates the circulations; how smooth recovery is depends largely on pulmonary pressures and rhythm.",
+    ],
+    [
+      "Sutures near the conduction tissue make heart block and junctional rhythms the rhythm problems to watch for; pacing wires should be connected and checked.",
+      "Pulmonary hypertensive episodes are the other early worry, especially around airway stimulation — sedation and gas exchange are managed to senior / unit protocol.",
+    ],
+  ),
+  lesionTopic(
+    "tof",
+    [
+      "Tetralogy of Fallot combines a ventricular septal defect, right-ventricular outflow obstruction, right-ventricular hypertrophy and an aorta overriding the septum.",
+      "Repair closes the septal defect and relieves the outflow obstruction; any earlier shunt is taken down. The hypertrophied right ventricle is stiff afterwards and fills poorly.",
+    ],
+    [
+      "A stiff right ventricle needs adequate filling pressure, set by the senior team — no pressure figure is stated here.",
+      "Watch rhythm (junctional tachycardia and bundle-branch block), pleural fluid and ascites from high venous pressures, and investigate desaturation promptly.",
+    ],
+  ),
+  lesionTopic(
     "pda",
     [
       "The ductus arteriosus is a normal fetal vessel between the aorta and the pulmonary artery; when it remains open after birth it may need surgical closure.",
@@ -226,20 +131,20 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
       "It is also used to prepare for further surgery (for example late-diagnosis TGA) and in complex congenital heart disease, often single-ventricle physiology.",
     ],
     [
-      "Two groups: low risk (e.g. large VSD) and high risk (complex / single ventricle) — determine the group early for nurse allocation; in the high-risk group the first 24 hours are very critical.",
-      "Band too loose: saturations remain high (high 80s and 90s) — usually far more dangerous than too tight.",
-      "Band too tight: saturations less than 75%.",
+      "Risk varies with anatomy: a band for a large VSD is a different proposition from a band in complex single-ventricle physiology — allocation and vigilance follow senior assessment.",
+      "A band that is too loose leaves saturations higher than the team intends and the lungs unprotected — over-circulation is dangerous, so report saturations above the team-set range promptly. No saturation figure is stated here; the target is senior / unit protocol confirm.",
+      "A band that is too tight leaves saturations below the team-set range — report it promptly rather than chasing a number from this summary."
     ],
   ),
   lesionTopic(
     "bt-shunt",
     [
       "A modified Blalock–Taussig shunt is a surgical connection between the systemic and pulmonary circulations that increases blood flow to the lungs where pulmonary blood flow is inadequate (for example Tetralogy of Fallot or complex congenital heart disease / single-ventricle physiology).",
-      "It is palliative, awaiting definitive surgery, or part of stage 1 surgery; surgery is via a right or left thoracotomy, usually without CPB, most commonly a Gore-Tex graft between the innominate artery and the right pulmonary artery — the most common shunt size is 3.5 mm.",
+      "It is palliative, awaiting definitive surgery, or part of stage 1 surgery; surgery is via a right or left thoracotomy, usually without CPB, commonly a synthetic graft between a systemic artery branch and a pulmonary artery; graft size is a surgical choice and no size figure is stated here.",
     ],
     [
       "Pulmonary blood flow through the shunt depends on the systemic driving pressure, the shunt size, and the vascular resistance at the pulmonary end — saturations vary as these change.",
-      "Two groups: low risk (e.g. simple TOF) and high risk (complex / single ventricle) — senior nursing staff must be allocated to high-risk children or closely supervise.",
+      "Risk varies with anatomy: a shunt for simple tetralogy differs from one in complex single-ventricle physiology — senior nursing allocation follows senior assessment.",
     ],
   ),
   lesionTopic(
@@ -294,8 +199,8 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
       "Obstruction causes pulmonary venous hypertension and very severe pulmonary oedema. Neonatal surgery reconnects the pulmonary veins to the left atrium and closes the ASD, on CPB often with circulatory arrest, via median sternotomy.",
     ],
     [
-      "Inotropic support is usually necessary (source-unit practice) — low cardiac output from a small left heart with reduced compliance and reduced stroke volume.",
-      "A left atrial monitoring line is often placed during surgery (centre-dependent) and LAP, when monitored, is carefully managed.",
+      "Inotropic support is commonly necessary — the small, stiff left heart gives a low stroke volume and low output.",
+      "A left atrial monitoring line is sometimes placed during surgery; when present, that pressure is managed carefully to senior-set targets.",
       "The chest may be left open in some centres/cases — if so, follow specific care for a patient with an open chest.",
     ],
   ),
@@ -307,9 +212,9 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
     ],
     [
       "Volume is given by infusion, NEVER as a bolus — the LV is very poorly compliant and a bolus can suddenly distend the LV and LA and severely impair cardiac output.",
-      "LAP target is usually <12 mmHg in the source practice; where an LA pressure line is in place (centre-dependent) it is watched closely when giving volume.",
+      "Where a left atrial pressure line is in place, it is watched closely when giving volume; the pressure target is set by the senior team — no figure is stated here.",
       "Changes in the ST segment may indicate myocardial ischaemia — ST-segment monitoring is used in the source practice, and the team must be prepared for emergency chest opening if there is any doubt about coronary blood flow.",
-      "A peritoneal dialysis (PD) catheter is inserted in theatre in some centres (source-unit practice, not universal) in case it is required.",
+      "A peritoneal dialysis catheter is placed in theatre in some centres, in case it is required — centre practice varies."
     ],
   ),
   lesionTopic(
@@ -327,7 +232,7 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
     "ross",
     [
       "In the Ross procedure the patient's damaged aortic valve is replaced by their own pulmonary valve, and the pulmonary valve is replaced with a donor homograft valve, on CPB via median sternotomy.",
-      "Advantages over a mechanical valve are growth potential (avoiding repeated replacement) and, more importantly, no long-term anticoagulation — antiplatelet therapy is usually aspirin for a limited period — commonly 3–6 months, with some centres continuing up to a year; follow the operating centre's protocol.",
+      "Advantages over a mechanical valve are growth potential (avoiding repeated replacement) and, more importantly, no long-term anticoagulation — antiplatelet therapy, where used, follows the operating centre's protocol — no drug duration figure is stated here.",
     ],
     [
       "Observe the ECG for coronary ischaemia (ST elevation) — the coronary arteries are re-implanted into the new aortic valve and local oedema may reduce blood flow; report any doubt immediately.",
@@ -351,8 +256,8 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
       "A mechanical aortic valve replaces the diseased aortic valve. Post-op care following insertion of a mechanical aortic valve includes commencement of therapeutic anticoagulation therapy that is continued throughout life.",
     ],
     [
-      "Therapeutic heparin infusion is titrated to the centre's APTT target (60–80 seconds in the source practice — other centres differ), checked 4–6 hours after commencement and after any change. Warfarin target for a mechanical prosthetic valve is an INR of about 2.5–3.5 (Harriet Lane 24e warfarin entry; exact target by valve position/type and local protocol) — the INR target, not the APTT, is the long-term goal.",
-      "Warfarin may be commenced once chest drains have been removed and the patient is taking fluids orally, depending on the INR result; INR is checked daily at the same time each day using a warfarin prescription sheet.",
+      "Anticoagulation targets are set by the surgeon and cardiology team for the valve position and type: heparin is titrated to the centre clotting target and warfarin to the INR target they specify. No APTT or INR figure is stated here — senior / unit protocol confirm, and never borrow a target from a study summary.",
+      "Warfarin is usually started once drains are out and oral intake is established, with INR monitoring at the frequency and by the chart the team prescribes.",
       "Anticoagulation is for life and impacts on future lifestyle — advice leaflets are available for patients who need long-term anticoagulation.",
     ],
   ),
@@ -363,8 +268,8 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
       "Surgery in the first few weeks of life, on CPB via median sternotomy, disconnects the pulmonary branches from the trunk, inserts a valved RV-to-pulmonary-artery conduit (a Rastelli-type reconstruction; the classic Rastelli operation is for TGA with VSD and pulmonary stenosis) and closes the VSD. DiGeorge syndrome is commonly associated, and conduit replacement will be needed as the child grows.",
     ],
     [
-      "Pre-op: caution with oxygen — a mixer should always be in the bed space and always used for hand ventilation; if ventilated, FiO2 is 21%. High saturations usually occur at the expense of systemic blood flow.",
-      "Inotropic support is usually required post-op (source-unit practice); a high CVP may be required due to a noncompliant right ventricle.",
+      "Before surgery, oxygen needs caution: saturations that look reassuring can be bought at the expense of systemic blood flow. Inspired oxygen is set by the senior team, with air/oxygen mixing available for hand ventilation — no saturation or FiO2 figure is stated here.",
+      "Inotropic support is commonly needed after surgery, and a stiff right ventricle may need higher filling pressure, set by the senior team."
     ],
   ),
   lesionTopic(
@@ -374,18 +279,15 @@ const GENERATED_LESION_TOPICS: StudyTopic[] = [
       "Blood flow to the systemic circulation is maintained only via a PDA; a VSD is normally present and there is an association with DiGeorge syndrome. Once the PDA closes the infant becomes unwell and needs prostin to re-open the duct; surgery is delayed until the infant's condition improves after resuscitation.",
     ],
     [
-      "Pre-op prostin (alprostadil) infusion is vital to maintain duct patency and systemic perfusion — IV line patency is extremely important. Dosing context (Harriet Lane 24e formulary, own words): the usual initial dose is 50–100 nanograms/kg/min, reduced to the lowest effective dose once perfusion/oxygenation responds (usual range about 10–400 nanograms/kg/min); this unit's recipe starts lower, at 10 nanograms/kg/min. Watch for apnoea (about 10–12%, especially under 2 kg), hypotension and bradycardia — airway support must be immediately available.",
-      "Pre-op saturations of 80–90% are acceptable; oxygen is used with caution and an oxygen/air mixer is used for hand ventilation.",
+      "Before surgery, a prostaglandin infusion to keep the duct open is vital for systemic perfusion, so line patency matters enormously. Dose and titration come from the formulary and senior direction — no dose figure is stated in this summary. Watch for apnoea, hypotension and bradycardia, with airway support immediately available.",
+      "Saturation targets before surgery are set by the operating team for this physiology, and oxygen is used with caution — no saturation figure is stated here.",
       "Until DiGeorge syndrome is excluded, only irradiated blood should be given.",
     ],
   ),
 ];
 
-/** All lesion study topics: the 3 hand-written + the 15 data-assembled. */
-export const STUDY_TOPICS: StudyTopic[] = [
-  ...BASE_TOPICS,
-  ...GENERATED_LESION_TOPICS,
-];
+/** All lesion study topics, assembled from LESIONS data. */
+export const STUDY_TOPICS: StudyTopic[] = [...GENERATED_LESION_TOPICS];
 
 /* ================================================================== */
 /* Patient Safety topics — JCI, 8th edition                            */
@@ -512,7 +414,7 @@ export const JCI_TOPICS: JciTopic[] = [
       {
         heading: "Standardised handover",
         points: [
-          "Use the same structure every time — SBAR (Situation, Background, Assessment, Recommendation) is the common tool; for theatre-to-ICU cardiac transfers this app's STICH handover serves the same purpose.",
+          "Use the same structure every time — SBAR (Situation, Background, Assessment, Recommendation) is the common tool; for theatre-to-ICU cardiac transfers this app's theatre-to-ICU handover checklist serves the same purpose.",
           "A standard order of information means the receiver can notice what is missing, instead of guessing.",
         ],
       },
@@ -1025,8 +927,7 @@ export const SAFETY_MCQ: SafetyMcq[] = [
 /*                                                                     */
 /* Same traceability rule as JCI_TOPICS above: the `standards` entries  */
 /* codes/topics only; official JCI wording not reproduced (J3). */
-/* standards-only list (ligature artefacts of the PDF text layer       */
-/* restored to the printed wording). Teaching text is our own words.   */
+/* Official wording is not reproduced; teaching text is our own.      */
 /* QPS is deliberately NOT covered here (separate decision).           */
 /* ================================================================== */
 
@@ -1826,8 +1727,8 @@ export const CLINICAL_TOPICS: ClinicalTopic[] = [
       "This topic teaches surfactant therapy for neonatal RDS — CPAP stabilisation with early selective rescue, doses, handling and monitoring — and flags what it does not cover.",
     ],
     keyPoints: [
-      "Beractant (Survanta): 100 mg/kg intratracheally (4 mL/kg of the 25 mg/mL preparation). Divide the dose into 4 aliquots and position the neonate in different positions. May repeat every 6 hours, up to 4 doses.",
-      "Poractant (Curosurf): initial dose 200 mg/kg intratracheally (2.5 mL/kg of the 80 mg/mL preparation); repeat 100 mg/kg (1.25 mL/kg) every 12 hours if needed, maximum 2 further doses (maximum total 5 mL/kg). Some formularies allow 6–12-hourly repeats — the maximum number of doses still applies; follow the product label / local protocol.",
+      "Beractant: 100 mg/kg intratracheally (4 mL/kg of the 25 mg/mL preparation). Divide the dose into 4 aliquots and position the neonate in different positions. May repeat every 6 hours, up to 4 doses.",
+      "Poractant alfa: initial dose 200 mg/kg intratracheally (2.5 mL/kg of the 80 mg/mL preparation); repeat 100 mg/kg (1.25 mL/kg) every 12 hours if needed, maximum 2 further doses (maximum total 5 mL/kg). Some formularies allow 6–12-hourly repeats — the maximum number of doses still applies; follow the product label / local protocol.",
       "Routine prophylaxis for every baby under 27 weeks is outdated practice: stabilise on CPAP and give early selective rescue surfactant when oxygen need rises (commonly FiO₂ > 0.30 on CPAP ≥ 6 cmH₂O), by LISA/MIST where feasible. Prophylactic/very early dosing is a context decision (e.g. an intubated baby with severe RDS), not a blanket rule.",
       "Before any dose: the endotracheal tube must be confirmed in the correct position. During instillation, SpO₂ may drop transiently — monitor closely.",
       "After the dose: check SpO₂, chest X-ray and ABG within 1–2 hours — and reduce FiO₂ and ventilator settings promptly as oxygenation improves, because the improvement can be fast.",
