@@ -65,7 +65,7 @@ test("17A census: exact stats, violations 0, counts, reproducible cap definition
   const { stats, violations } = censusRows(rows, bands);
   console.log("Loop-17A HL census:", JSON.stringify(stats),
     "figureBands:", Object.keys(FIGURE_BANDS).length);
-  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ } /* loop-21A tetany +1 */ /* loop-20A splits +15, phosphorus exception +1 */ /* loop-19A splits +72 */ /* loop-18A splits +61, domperidone duplicate -1 named */);
+  assert.deepEqual(stats, { rows: 2074 /* 2026-12-22 duplicate Aciclovir IV rows -2 */ /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */, mapped: 1955 /* loop-36A +6 */ /* loop-34A +26 */ /* loop-31A +31 */ /* loop-30A +23 */ /* loop-24A +8 */ /* loop-23A +16 */ /* loop-22A atomoxetine +2 calculable */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ /* loop-31A oxcarbazepine +2 */ } /* loop-21A tetany +1 */ /* loop-20A splits +15, phosphorus exception +1 */ /* loop-19A splits +72 */ /* loop-18A splits +61, domperidone duplicate -1 named */);
   assert.deepEqual(violations, []);
   assert.equal(Object.keys(FIGURE_BANDS).length, 372 /* loop-19A +16 */ /* loop-18A +130 */);
   const nc = censusNonCalcRows(non);
@@ -73,8 +73,8 @@ test("17A census: exact stats, violations 0, counts, reproducible cap definition
     populationNotEncodedInLabel: 12, unverifiedInLabel: 2 /* loop-34A -1 */,
     labelledInNotesOnly: 66 /* loop-30A */ /* loop-22A */ });
   assert.deepEqual(nc.violations, []);
-  assert.equal(DRUGS.length, 541 /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ removed */);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A +7 */ /* loop-19A +31 */ /* loop-18A +31 */);
+  assert.equal(DRUGS.length, 540 /* 2026-12-22 duplicate Aciclovir IV removed */ /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ removed */);
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1326 /* 2026-12-22 duplicate Aciclovir IV -2 rows */ /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A +7 */ /* loop-19A +31 */ /* loop-18A +31 */);
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */ /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ + pip-taz entries removed */);
   assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A +8 */ /* loop-19A +40 */ /* loop-18A +27 */);
   assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
@@ -82,16 +82,16 @@ test("17A census: exact stats, violations 0, counts, reproducible cap definition
   // (reaudit-loop16-1: the loop-16A "780" matched no definition).
   const noCap = (extra) => all.filter((r) =>
     r.maxSingleDose_num === undefined && r.maxDailyDose_num === undefined && extra(r)).length;
-  assert.equal(all.length, 2076 /* 2026-12-20 G1+G2 */ /* loop-37A */ /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A */ /* loop-20A */) /* loop-19A */; // loop-18A
-  assert.equal(noCap(() => true), 661 /* I chloramphenicol x2 */ /* 2026-12-20 splits, HL no-max rows */ /* 2026-12-20 dextrose 25 g caps x2 */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A cap harvest */ /* loop-20A */ /* loop-18A */); // no maxSingle/maxDaily
-  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 640 /* loop-37A */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // + adultMax
+  assert.equal(all.length, 2074 /* 2026-12-20 G1+G2 */ /* loop-37A */ /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A */ /* loop-20A */) /* loop-19A */; // loop-18A
+  assert.equal(noCap(() => true), 659 /* 2026-12-22 duplicate rows -2 */ /* I chloramphenicol x2 */ /* 2026-12-20 splits, HL no-max rows */ /* 2026-12-20 dextrose 25 g caps x2 */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A cap harvest */ /* loop-20A */ /* loop-18A */); // no maxSingle/maxDaily
+  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 638 /* loop-37A */ /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // + adultMax
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined), 637 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // + cumulative
+    && r.maxCumulativeDose_num === undefined), 635 /* loop-37A */ /* loop-36A */ /* loop-24A */ /* loop-23A */ /* loop-22A */); // + cumulative
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined && !r.maxDose), 556 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */); // + maxDose string
+    && r.maxCumulativeDose_num === undefined && !r.maxDose), 554 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */); // + maxDose string
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
     && r.maxCumulativeDose_num === undefined && !r.maxDose
-    && r.maxDailyDosePerKg_num === undefined), 479 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */); // + per-kg daily cap
+    && r.maxDailyDosePerKg_num === undefined), 477 /* loop-37A */ /* loop-36A */ /* loop-23A */ /* loop-22A */); // + per-kg daily cap
   assert.equal(all.filter((r) => !r.frequency).length, 43 /* I VZIG x12 */ /* loop-24A */ /* loop-23A */ /* loop-22A */ /* loop-21A frequencies */ /* loop-20A */ /* loop-18A */); // frequency undefined
 });
 

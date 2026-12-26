@@ -57,7 +57,7 @@ test("31A census: exact stats, violations 0, counts, caps, frequency", () => {
   // +1/+1, erythromycin pertussis +1/+2, cromolyn 2-12 yr +2/+2,
   // oxcarbazepine maintenance +3/+3, cefprozil +1/+2);
   // exceptionRows +2 (oxcarbazepine under-2-yr from-birth rows).
-  assert.deepEqual(stats, { rows: 2076 /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */, mapped: 1957 /* loop-36A +6 */ /* loop-34A +26 */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ });
+  assert.deepEqual(stats, { rows: 2074 /* 2026-12-22 duplicate Aciclovir IV rows -2 */ /* 2026-12-20 G1 +19 calc, G2 +10 form */ /* loop-37A penicillamine mirror +1 */ /* loop-36A cefotetan split +6 */ /* loop-34A +26 */, mapped: 1955 /* loop-36A +6 */ /* loop-34A +26 */, named: 119 /* loop-37A */, exceptionRows: 85 /* loop-34A quinidine +2 */ });
   assert.deepEqual(violations, []);
   assert.equal(Object.keys(FIGURE_BANDS).length, 372);
   const nc = censusNonCalcRows(non);
@@ -65,23 +65,23 @@ test("31A census: exact stats, violations 0, counts, caps, frequency", () => {
     populationNotEncodedInLabel: 12, unverifiedInLabel: 2 /* loop-34A -1 */,
     labelledInNotesOnly: 66 });
   assert.deepEqual(nc.violations, []);
-  assert.equal(DRUGS.length, 541);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */);
+  assert.equal(DRUGS.length, 540 /* 2026-12-22 duplicate Aciclovir IV removed */);
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1326 /* 2026-12-22 duplicate Aciclovir IV -2 rows */ /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */);
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */);
   assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */);
   assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
   const noCap = (extra) => all.filter((r) =>
     r.maxSingleDose_num === undefined && r.maxDailyDose_num === undefined && extra(r)).length;
-  assert.equal(all.length, 2076 /* 2026-12-20 G1+G2 */ /* loop-37A */);
-  assert.equal(noCap(() => true), 661 /* I chloramphenicol x2 */ /* 2026-12-20 splits, HL no-max rows */ /* 2026-12-20 dextrose 25 g caps x2 */ /* loop-37A */); // was 689: structured caps added
-  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 640 /* loop-37A */ /* loop-37A */);
+  assert.equal(all.length, 2074 /* 2026-12-20 G1+G2 */ /* loop-37A */);
+  assert.equal(noCap(() => true), 659 /* 2026-12-22 duplicate rows -2 */ /* I chloramphenicol x2 */ /* 2026-12-20 splits, HL no-max rows */ /* 2026-12-20 dextrose 25 g caps x2 */ /* loop-37A */); // was 689: structured caps added
+  assert.equal(noCap((r) => r.adultMaxDose_num === undefined), 638 /* loop-37A */ /* loop-37A */);
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined), 637 /* loop-37A */);
+    && r.maxCumulativeDose_num === undefined), 635 /* loop-37A */);
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
-    && r.maxCumulativeDose_num === undefined && !r.maxDose), 556 /* loop-37A */);
+    && r.maxCumulativeDose_num === undefined && !r.maxDose), 554 /* loop-37A */);
   assert.equal(noCap((r) => r.adultMaxDose_num === undefined
     && r.maxCumulativeDose_num === undefined && !r.maxDose
-    && r.maxDailyDosePerKg_num === undefined), 479 /* loop-37A */);
+    && r.maxDailyDosePerKg_num === undefined), 477 /* loop-37A */);
   assert.equal(all.filter((r) => !r.frequency).length, 43 /* I VZIG x12 */); // was 64
   assert.equal(all.filter((r) => r.min !== undefined && r.max !== undefined
     && r.min > r.max).length, 0);

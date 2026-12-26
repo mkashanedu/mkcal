@@ -11,6 +11,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { AgeBand, LAB_PANELS, LabSex, RangeSet } from "../constants/labRanges";
+import { ageBandForDays, isValidAgeDays } from "./labSubAge";
 import { LabEntryLite } from "./labCalc";
 import { makeSerialQueue } from "./labMutex";
 import { PLAUSIBILITY, plausibilityError } from "./labParse";
@@ -33,6 +34,10 @@ export interface LabHistoryEntry extends LabEntryLite {
   band: AgeBand;
   /** sex selected at confirmation — history flags must match results (M10) */
   sex?: LabSex;
+  /** exact age in days entered at confirmation (2026-12-26) — history
+   *  flags must re-flag at the same exact age, never silently drop
+   *  back to the sub-age composite. Absent = band-only entry. */
+  ageDays?: number;
   /** censored inequality per analyte id — "<2" must never become "2" (M6) */
   censored?: Record<string, "<" | ">" | "≤" | "≥">;
   /** free-text label typed by the user (e.g. bed number) — optional */
@@ -63,6 +68,15 @@ export function sanitizeHistoryEntry(e: unknown, now: number = Date.now()): LabH
     x.sex !== "male" && x.sex !== "female" && x.sex !== "unspecified"
   )
     return null;
+  // Exact age: junk or a band that contradicts it rejects the entry
+  // (reject-don't-repair) — never re-flag a stored result at a
+  // different age than the one it was confirmed under.
+  let ageDays: number | undefined;
+  if (x.ageDays !== undefined && x.ageDays !== null) {
+    if (!isValidAgeDays(x.ageDays)) return null;
+    if (ageBandForDays(x.ageDays) !== x.band) return null;
+    ageDays = x.ageDays;
+  }
   let patientLabel: string | undefined;
   if (x.patientLabel !== undefined && x.patientLabel !== null) {
     if (typeof x.patientLabel !== "string") return null;
@@ -99,6 +113,7 @@ export function sanitizeHistoryEntry(e: unknown, now: number = Date.now()): LabH
     panelId: panel.id,
     band: x.band as AgeBand,
     sex: x.sex === "male" || x.sex === "female" ? x.sex : "unspecified",
+    ageDays,
     censored: Object.keys(censored).length ? censored : undefined,
     patientLabel,
     values,

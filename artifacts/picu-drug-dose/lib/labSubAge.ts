@@ -37,10 +37,14 @@
  *    — a stated reading convention, no number invented. 1 y = 365.25 d,
  *    1 mo = 1/12 y. PCT at exactly 60 d uses the stricter 60 d+ ceiling.
  *
- * STATUS: engine + data + tests only. The Lab Scan UI still asks for a
- * 5-band chip, not an exact age, so NOTHING in the app calls this yet —
- * in-app flags are unchanged until an age input is wired (see
- * peadscal-prepublish-2026-12-20/M3-labs57.md for the wiring spec).
+ * STATUS: wired into the Lab Ranges (Manual Values) UI 2026-12-26
+ * (S-labs-exact-age): optional exact-age input (days/months/years);
+ * where this engine returns a sub-age the flag uses it and the
+ * composite label is replaced by the HL sub-age wording; where it
+ * returns null (HL gap / point ages / adult / no exact age entered)
+ * the labelled 5-band composite stands exactly as before. Custom lab
+ * ranges still win over exact age. CSF RBC has no table here and
+ * ranges:null in labRanges — it stays unflagged at every age.
  */
 import {
   AgeBand, Analyte, LabSex, RangeSet, getRange,
@@ -373,4 +377,75 @@ export function flagValueForAgeDays(
   const exact = subAgeRange(a, ageDays, sex);
   if (exact) return { flag: flagValue(a, band, v, exact.range), exact };
   return { flag: flagValue(a, band, v, getRange(a, band, sex)), exact: null };
+}
+
+// ─── Exact-age input (UI wiring, 2026-12-26) ────────────────────────────────
+
+export type ExactAgeUnit = "days" | "months" | "years";
+
+/** Oldest exact age the UI/storage accepts (adult band; the engine
+ *  itself only refines <18 y). Beyond this is a typing slip, refused. */
+export const MAX_EXACT_AGE_DAYS = 120 * Y;
+
+/**
+ * Parse the optional exact-age field. Empty = no exact age (the
+ * labelled composite stands — NOT an error). Junk, negatives and
+ * absurd ages are an ERROR the UI must show and block on: a typed
+ * age must never silently fall back to composite flagging.
+ * Conversions use the engine's own year (365.25 d, month = year/12),
+ * so "6 months" lands exactly on the HL 6-month boundaries.
+ */
+export function parseExactAge(
+  text: string, unit: ExactAgeUnit,
+): { ageDays: number | null; error: string | null } {
+  const t = typeof text === "string" ? text.trim() : "";
+  if (t === "") return { ageDays: null, error: null };
+  if (!/^\d+(\.\d+)?$/.test(t))
+    return { ageDays: null, error: "Exact age must be a plain number (e.g. 15 days, 6 months, 4 years) — fix it or clear the field." };
+  const v = Number(t);
+  const ageDays = unit === "days" ? v : unit === "months" ? v * MO : v * Y;
+  if (!Number.isFinite(ageDays) || ageDays > MAX_EXACT_AGE_DAYS)
+    return { ageDays: null, error: "That exact age is over 120 years — check the number/unit, or clear the field to use the age band only." };
+  return { ageDays, error: null };
+}
+
+/** Stored/queued exact age shape check (reject-don't-repair, same
+ *  rule as the other lab sanitizers). Null/undefined = not entered. */
+export function isValidAgeDays(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) &&
+    v >= 0 && v <= MAX_EXACT_AGE_DAYS;
+}
+
+/** Human exact age for headers/history/share: "15 days", "6 months",
+ *  "4 years", "4.5 years". Display only — flagging always uses the
+ *  stored ageDays number itself, never this rounded text. */
+export function formatAgeDays(ageDays: number): string {
+  if (!isValidAgeDays(ageDays)) return "";
+  const trim = (x: number) => {
+    const s = (Math.round(x * 10) / 10).toString();
+    return s.endsWith(".0") ? s.slice(0, -2) : s;
+  };
+  if (ageDays < 60) {
+    const d = Math.round(ageDays);
+    return `${d} day${d === 1 ? "" : "s"}`;
+  }
+  if (ageDays < 2 * Y) return `${trim(ageDays / MO)} months`;
+  return `${trim(ageDays / Y)} years`;
+}
+
+/** Text/unit to refill the input when a stored exact age is restored.
+ *  The caller keeps the stored ageDays itself for flagging until the
+ *  user edits the field, so this rounded text can never shift a
+ *  boundary (e.g. 91 days refilled as months). */
+export function exactAgeInputParts(
+  ageDays: number,
+): { text: string; unit: ExactAgeUnit } {
+  if (!isValidAgeDays(ageDays)) return { text: "", unit: "days" };
+  const trim = (x: number) => {
+    const s = (Math.round(x * 100) / 100).toString();
+    return s.endsWith(".00") ? s.slice(0, -3) : s;
+  };
+  if (ageDays < 90) return { text: trim(ageDays), unit: "days" };
+  if (ageDays < 2 * Y) return { text: trim(ageDays / MO), unit: "months" };
+  return { text: trim(ageDays / Y), unit: "years" };
 }

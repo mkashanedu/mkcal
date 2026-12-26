@@ -40,7 +40,7 @@ test("false claims gone from UI source",()=>{
     assert.ok(!/own verified data|verified entries, shown exactly|verified Oct/.test(s),f);
     assert.ok(!s.includes("ventilator management"),f);
   }
-  assert.ok(read("public/manifest.json").includes("541 drug entries (427 with weight-based calculation"));
+  assert.ok(read("public/manifest.json").includes("540 drug entries (426 with weight-based calculation"));
 });
 test("brand-led headers out, citations kept, JCI untouched",()=>{
   for(const [f,s] of all){

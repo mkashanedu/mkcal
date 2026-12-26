@@ -118,7 +118,7 @@ test("no stale hard counts in integrated UI files", () => {
     for (const stale of ["548 medications", "489 drugs", "37 infusion", "44 illustrated"])
       assert.ok(!t.includes(stale), `${p} still contains ${stale}`);
   }
-  assert.equal(DRUGS.length, 541 /* loop-20A Senna dup */ /* loop-19A duplicate HCQ removed */); // 4A dedupe
+  assert.equal(DRUGS.length, 540 /* 2026-12-22 duplicate Aciclovir IV removed */ /* loop-20A Senna dup */ /* loop-19A duplicate HCQ removed */); // 4A dedupe
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */ /* loop-20A Senna dup */ /* loop-19A duplicate HCQ + pip-taz entries removed */);
   assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
 });

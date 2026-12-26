@@ -298,7 +298,12 @@ test("13C-M2 named five + systematic sweep composites; caveat travels; note show
   });
   assert.ok(/sub-age composite band — check exact-age limit/.test(html));
   // results screen shows the note for composite rows even when Normal
-  assert.ok(/a\.id === "bili-t" \|\| \(!custom && isSubAgeComposite\(a, band, panel\.id\)\)/.test(tool),
+  // 2026-12-26 exact-age UI: composite caveat now via compositeFor —
+  // suppressed under custom range AND when an HL exact-age limit was
+  // used (stronger than the old custom-only suppression).
+  assert.ok(/const compositeFor = \(panel: LabPanel, a: Analyte\): boolean =>\s*!isCustom\(panel, a\) && !exactFor\(panel, a\) &&\s*isSubAgeComposite\(a, band, panel\.id\)/.test(tool),
+    "compositeFor suppresses under custom + exact-age");
+  assert.ok(/a\.id === "bili-t" \|\| compositeFor\(panel, a\)/.test(tool),
     "composite note shown when flag Normal");
   assert.ok(/check the note\/source below for the exact-age limit/.test(tool));
 });

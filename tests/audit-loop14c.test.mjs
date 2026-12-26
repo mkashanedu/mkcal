@@ -417,10 +417,14 @@ test("14C-m3 custom range suppresses composite caveat; published keeps it", () =
   const printCustom = buildLabSheetHtml(
     { panel, band: "child", rows: [{ ...row, custom: true }], notes: [], ts: Date.now() });
   assert.ok(!/sub-age composite/.test(printCustom));
-  assert.ok(/!custom && isSubAgeComposite\(a, band, panel\.id\)/.test(tool),
-    "results screen suppresses under custom");
-  assert.ok(/composite: isSubAgeComposite\(a, band, panel\.id\) && !isCustom\(panel, a\)/.test(tool),
-    "share/print rows suppress under custom + panel-scoped");
+  // 2026-12-26 exact-age UI: suppression centralised in compositeFor
+  // (custom range OR HL exact-age limit used -> no composite caveat).
+  assert.ok(/const compositeFor = \(panel: LabPanel, a: Analyte\): boolean =>\s*!isCustom\(panel, a\) && !exactFor\(panel, a\) &&\s*isSubAgeComposite\(a, band, panel\.id\)/.test(tool),
+    "compositeFor suppresses under custom + exact-age");
+  assert.ok(/\{compositeFor\(panel, a\) \? " · ⚠ sub-age composite band/.test(tool),
+    "results screen caveat gated by compositeFor");
+  assert.ok(/composite: compositeFor\(panel, a\)/.test(tool),
+    "share/print rows suppress under custom/exact + panel-scoped");
 });
 
 console.log(results.join("\n"));

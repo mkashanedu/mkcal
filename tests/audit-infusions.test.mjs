@@ -222,7 +222,7 @@ test("F12/unit practice: GTN neat, CaCl2 40, NE 80/160, vaso 0.4 first, dobutami
   assert.ok(drug("alprostadil").standardConcentrations[0].label.startsWith("1 mcg/mL"));
 });
 
-test("F7/F8: esmolol premix-only, cisatracurium note, rocuronium 10 mg/mL, vial override", () => {
+test("F7/F8: esmolol premix-only, cisatracurium note, rocuronium 10 mg/mL, stock vial only", () => {
   const es = drug("esmolol");
   const premix = es.standardConcentrations[1];
   assert.ok(/PREMIXED/.test(premix.label) && premix.undiluted);
@@ -232,11 +232,13 @@ test("F7/F8: esmolol premix-only, cisatracurium note, rocuronium 10 mg/mL, vial 
   const roc = drug("rocuronium-infusion");
   assert.equal(roc.vialConc_per_mL, 10);
   close(computeRecipe(roc, 0, 10, 50).drugML, 5); // 50 mg from 10 mg/mL
-  // Vial-strength override changes draw-up mL, never the amount/concentration.
+  // No custom vial-strength entry (user order 2026-12-22): draw-up always
+  // uses the stock vial strength; an extra argument can never change it.
   const dob = drug("dobutamine");
-  const a = computeRecipe(dob, 1, 10, 50);        // default 12.5 mg/mL
-  const b = computeRecipe(dob, 1, 10, 50, 50);    // actual 50 mg/mL vial
-  close(a.drugML, 20); close(b.drugML, 5);
+  const a = computeRecipe(dob, 1, 10, 50);        // stock 12.5 mg/mL
+  const b = computeRecipe(dob, 1, 10, 50, 50);    // ignored — no override path
+  close(a.drugML, 20); close(b.drugML, 20);
+  assert.equal(a.vialConcUsed, 12.5); assert.equal(b.vialConcUsed, 12.5);
   assert.equal(a.totalAmountStr, b.totalAmountStr);
   close(a.finalConc_per_mL, b.finalConc_per_mL);
 });

@@ -3071,10 +3071,14 @@ test("11C-W3 picker grid context is a real stamp; home change resets tick + bloc
   assert.ok(/patient context changed since that/.test(tool),
     "changed-context same-panel grid stashed labelled, fresh grid opens");
   // home chips reset confirm tick exactly like input chips
+  // (2026-12-26: the band chip goes through pickBand, which resets
+  // the tick and clears a contradicting exact age — count it too)
   const home = tool.slice(tool.indexOf('if (screen.kind === "panels")'),
     tool.indexOf('if (screen.kind === "history")'));
-  assert.ok((home.match(/setConfirmed\(false\)/g) || []).length >= 4,
+  assert.ok((home.match(/setConfirmed\(false\)|pickBand\(b\.id, false\)/g) || []).length >= 4,
     "home band + sex chips reset the confirm tick");
+  assert.ok(/const pickBand = \(b: AgeBand, onGrid: boolean\) => \{[\s\S]*?setConfirmed\(false\)/.test(tool),
+    "pickBand itself resets the confirm tick");
   // behavioural identity: stamp vs changed home context never matches
   const stamp = { band: "child", sex: "female", patientLabel: "Bed 4" };
   assert.equal(scanContextsMatch(stamp, { ...stamp, band: "infant" }), false);

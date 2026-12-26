@@ -68,11 +68,20 @@ test("Glenn end-to-side, Fontan selective, CAVSD/truncus/late-TGA wording", () =
   assert.ok(allTopicText.includes("classic Rastelli operation is for TGA"));
   assert.ok(!allTopicText.includes("cannot undergo the arterial switch without planned cardiac ECMO"));
 });
-test("prostin context, mech-AVR INR, Ross aspirin range", () => {
-  assert.ok(allTopicText.includes("usual initial dose is 50–100 nanograms/kg/min"));
-  assert.ok(allTopicText.includes("apnoea (about 10–12%"));
-  assert.ok(allTopicText.includes("INR of about 2.5–3.5"));
-  assert.ok(allTopicText.includes("commonly 3–6 months"));
+test("prostin context, mech-AVR INR, Ross aspirin: unsourced figures removed, context kept", () => {
+  // 2026-12-26 cardiac/study copyright rewrite: folder-derived
+  // figures (prostin dose, apnoea %, mech-AVR INR target, Ross
+  // aspirin duration) deliberately removed — pin them absent so
+  // they cannot creep back unsourced.
+  assert.ok(!allTopicText.includes("usual initial dose is 50–100 nanograms/kg/min"));
+  assert.ok(!allTopicText.includes("apnoea (about 10–12%"));
+  assert.ok(!allTopicText.includes("INR of about 2.5–3.5"));
+  assert.ok(!allTopicText.includes("commonly 3–6 months"));
+  // Clinical context stays, targets left to the treating team.
+  assert.ok(allTopicText.includes("prostin is required pre-operatively to maintain duct patency"));
+  assert.ok(allTopicText.includes("therapeutic anticoagulation therapy that is continued throughout life"));
+  assert.ok(allTopicText.includes("No APTT or INR figure is stated here"));
+  assert.ok(allTopicText.includes("no long-term anticoagulation"));
 });
 test("delta ratio bands, GCS bands, PALICC-2, KDIGO, Phoenix, jaundice, RDS", () => {
   assert.ok(allTopicText.includes("0.4–0.8 combined high-gap + normal-gap"));

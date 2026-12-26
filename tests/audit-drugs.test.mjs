@@ -38,7 +38,7 @@ const get = (id) => DRUGS.find((d) => d.id === id);
 const fget = (id) => FORMULARY_DRUGS.find((d) => d.id === id);
 
 test("true counts after cleanup", () => {
-  assert.equal(DRUGS.length, 541 /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ removed */); // 4A: cipro/oseltamivir duplicates removed
+  assert.equal(DRUGS.length, 540 /* 2026-12-22 duplicate Aciclovir IV removed */ /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ removed */); // 4A: cipro/oseltamivir duplicates removed
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */ /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ + pip-taz entries removed */);
   assert.equal(new Set(DRUGS.map((d) => d.id)).size, DRUGS.length);
   assert.equal(new Set(FORMULARY_DRUGS.map((d) => d.id)).size, FORMULARY_DRUGS.length);
@@ -160,7 +160,7 @@ test("GTN alias resolves; streptokinase local protocol capped", () => {
   assert.equal(DRUG_ALIASES.gtn, "nitroglycerin");
   const sk = get("streptokinase-intrapleural");
   assert.equal(calculateDose(sk.doses[1], 40, 60).dose, "250000 units");
-  assert.match(sk.reference, /unit weight-based dosing chart/); // branding rule: no hospital name (loop 2D)
+  assert.match(sk.reference, /unit protocol confirmed by user decision/); // branding rule: no hospital name (loop 2D)
   assert.doesNotMatch(sk.reference, /Indus/);
 });
 
@@ -511,7 +511,7 @@ test("3A Misleading 1/2/3/5: every row labelled, digoxin split, citations, appli
 });
 
 test("3A counts: rows after rebuilds", () => {
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A +7 */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */; // loop-13A +4 // 8A neonatal fluconazole table row added
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1326 /* 2026-12-22 duplicate Aciclovir IV -2 rows */ /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A +7 */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */; // loop-13A +4 // 8A neonatal fluconazole table row added
   assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A +8 */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */ /* loop-14A +6 */; // loop-13A +2 // 8A neonatal fluconazole table row added
 });
 
@@ -655,9 +655,9 @@ test("4A Misleading 1-4 + Minor: both-basis labels, hollow class, compound citat
 });
 
 test("4A counts: entries/rows after dedupe + band splits", () => {
-  assert.equal(DRUGS.length, 541 /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ removed */);
+  assert.equal(DRUGS.length, 540 /* 2026-12-22 duplicate Aciclovir IV removed */ /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ removed */);
   assert.equal(FORMULARY_DRUGS.length, 484 /* loop-37A penicillamine mirror */ /* loop-20A duplicate Senna removed */ /* loop-19A duplicate HCQ + pip-taz entries removed */);
-  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1328 /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A +7 */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */; // loop-13A +4 // 8A neonatal fluconazole row
+  assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1326 /* 2026-12-22 duplicate Aciclovir IV -2 rows */ /* G1 2026-12-20 +19 band-split rows */ /* loop-36A +3 */ /* loop-34A +10 */ /* loop-31A +16 */ /* loop-30A +9 */ /* loop-24A +3 */ /* loop-23A +8 */ /* loop-21A tetany +1 */ /* loop-20A +7 */ /* loop-19A +31 */ /* loop-18A +31 */ /* loop-17A +13 */) /* loop-16A +17 */ /* loop-15A +15 */ /* loop-14A +10 */; // loop-13A +4 // 8A neonatal fluconazole row
   assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* 2026-12-20 G2 +10 */ /* loop-37A +1 */ /* loop-36A +3 */ /* loop-34A +17 */ /* loop-31A +15 */ /* loop-30A +12 */ /* loop-24A +5 */ /* loop-23A +8 */ /* loop-20A +8 */ /* loop-19A +40 */ /* loop-18A +27 */ /* loop-17A +13 */) /* loop-16A +14 */ /* loop-15A +18 */ /* loop-14A +6 */; // loop-13A +2 // 8A neonatal fluconazole row
 });
 

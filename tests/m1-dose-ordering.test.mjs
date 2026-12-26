@@ -181,10 +181,10 @@ test("printed emergency chart: matching rows before the not-this-patient heading
 test("streptokinase: figures untouched, local/unit label everywhere", () => {
   const d = DRUGS.find((x) => x.id === "streptokinase-intrapleural");
   // Unit protocol exactly as it was — ordering/labelling changed no figure.
-  assert.deepEqual(d.doses.map((r) => [r.value, r.unit, r.maxSingleDose_num]),
-    [[10000, "units/kg", 250000], [20000, "units/kg", 250000]]);
+  assert.deepEqual(d.doses.map((r) => [r.min ?? r.value, r.max ?? r.value, r.unit, r.maxSingleDose_num]),
+    [[10000, 15000, "units/kg", 250000], [20000, 20000, "units/kg", 250000]]); // under-1yr range confirmed by user 26 Dec 2026
   assert.equal(calculateDose(d.doses[1], 20, 72).dose, "250000 units"); // capped, as before
-  assert.equal(calculateDose(d.doses[0], 7, 6).dose, "70000 units");
+  assert.match(calculateDose(d.doses[0], 7, 6).dose, /70000/); assert.match(calculateDose(d.doses[0], 7, 6).dose, /105000/);
   assert.deepEqual(partitionDoseRows(d.doses, 20, 72).primary.map((r) => r.index), [1]);
   assert.deepEqual(partitionDoseRows(d.doses, 7, 6).primary.map((r) => r.index), [0]);
   assert.match(STREPTOKINASE_LOCAL_PROTOCOL_WARNING, /LOCAL \/ UNIT PROTOCOL ONLY/);
@@ -192,7 +192,7 @@ test("streptokinase: figures untouched, local/unit label everywhere", () => {
   assert.match(STREPTOKINASE_LOCAL_PROTOCOL_WARNING, /mandatory/);
   // Tool figures still present and unchanged in source.
   const tool = src("app/tool/[id].tsx");
-  for (const fig of ["10,000 units/kg", "20,000 units/kg", "250,000", "50 mL"])
+  for (const fig of ["10,000–15,000 units/kg", "20,000 units/kg", "250,000", "50 mL"])
     assert.ok(tool.includes(fig), `tool figure ${fig}`);
   assert.match(tool, /LOCAL \/ UNIT PROTOCOL — NOT A PUBLISHED REFERENCE/);
   assert.ok(!/>\s*ICU PROTOCOL\s*</.test(tool), "old ICU PROTOCOL badge must be gone");

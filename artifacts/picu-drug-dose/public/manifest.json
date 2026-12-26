@@ -1,7 +1,7 @@
 {
   "name": "PeadsCal — Pediatric Drug Dose",
   "short_name": "PeadsCal",
-  "description": "Neonatal and paediatric dose calculator and PICU reference for clinical professionals. 541 drug entries (427 with weight-based calculation, the rest reference dosing with notes), ventilator reference.",
+  "description": "Neonatal and paediatric dose calculator and PICU reference for clinical professionals. 540 drug entries (426 with weight-based calculation, the rest reference dosing with notes), ventilator reference.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

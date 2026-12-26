@@ -220,7 +220,11 @@ await atest("15C-M2 overflow failure = shownSaved + pool at risk; reload dedupes
 await atest("15C-M3 AI explain labels composite/custom; normal composite travels; prompt honours labels", async () => {
   assert.ok(!/callAi\("explain"/.test(tool),
     "AI explain disabled 2026-12-13");
-  assert.ok(/composite: isSubAgeComposite\(a, band, panel\.id\) && !isCustom\(panel, a\)/.test(tool),
+  // 2026-12-26 exact-age UI: compositeFor centralises suppression
+  // (custom range OR HL exact-age limit used).
+  assert.ok(/const compositeFor = \(panel: LabPanel, a: Analyte\): boolean =>\s*!isCustom\(panel, a\) && !exactFor\(panel, a\) &&\s*isSubAgeComposite\(a, band, panel\.id\)/.test(tool),
+    "compositeFor suppresses under custom + exact-age");
+  assert.ok(/composite: compositeFor\(panel, a\)/.test(tool),
     "composite suppressed under custom, as other surfaces");
   assert.ok(!/aiContextNotes/.test(tool),
     "AI explain context removed 2026-12-13");
@@ -361,8 +365,8 @@ await atest("15C-m2 purge partial reported; backup list bounded; retry completes
 
 /* m3 — composite caveat on confirm grid + settings */
 test("15C-m3 composite marker on confirm-grid hint and settings default line", () => {
-  assert.ok(/composite=\{!isCustom\(panel, a\) && isSubAgeComposite\(a, band, panel\.id\)\}/.test(tool),
-    "confirm grid passes composite (suppressed under custom)");
+  assert.ok(/composite=\{compositeFor\(panel, a\)\}/.test(tool),
+    "confirm grid passes composite (suppressed under custom/exact-age)");
   assert.ok(/⚠ sub-age composite — exact-age limit may differ/.test(tool),
     "rangeHint carries exact-age marker");
   assert.ok(/isSubAgeComposite\(analyte, band, panel\.id\)/.test(settings) &&

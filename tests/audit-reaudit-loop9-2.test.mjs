@@ -160,7 +160,13 @@ test("M1 census resets present across components", () => {
   assert.ok(src("components/BPGrowthCalc.tsx").includes("useSyncedWeightText(setWtStr)"), "BPGrowth weight syncs");
   assert.ok(src("app/(tabs)/toxicology.tsx").includes('setDigLevel("")'), "tox digoxin clears");
   assert.ok(src("components/features/PewsTool.tsx").includes("usePatientChangeReset"), "PEWS resets");
-  assert.ok(src("components/cardiac/PostOpCards.tsx").includes("usePatientChangeReset"), "PostOp resets");
+  // 2026-12-26 cardiac rewrite: PostOpCards is static guidance (BP
+  // calculator removed) — no patient-bound state exists to reset.
+  // Pin the absence: if state/input returns, usePatientChangeReset
+  // must return with it.
+  const postOp = src("components/cardiac/PostOpCards.tsx");
+  assert.ok(!/TextInput|useState|useRef/.test(postOp),
+    "PostOp static: nothing patient-bound to reset (else reset hook required)");
 });
 
 // M3 drain/IO labels

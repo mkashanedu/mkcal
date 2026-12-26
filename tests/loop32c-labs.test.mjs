@@ -98,10 +98,12 @@ await (async () => {
   const pdf = "data:application/pdf;base64,AAAA";
   const base = { id: "q1", ts: 2000, panelId: "cbc", band: "child", sex: "female",
     patientLabel: "Bed 4", images: [img] };
-  // Valid entry preserved exactly.
+  // Valid entry preserved exactly. (2026-12-26 exact-age: sanitizer
+  // always carries ageDays — undefined for a legacy band-only entry,
+  // same as pdf: undefined; identity checks treat it as no exact age.)
   assert.deepEqual(Q.sanitizeQueuedScan(base, 2000),
     { id: "q1", ts: 2000, panelId: "cbc", band: "child", sex: "female",
-      patientLabel: "Bed 4", images: [img], pdf: undefined });
+      patientLabel: "Bed 4", ageDays: undefined, images: [img], pdf: undefined });
   cases++;
 
   const revoked = (target) => { const r = Proxy.revocable(target, {}); r.revoke(); return r.proxy; };

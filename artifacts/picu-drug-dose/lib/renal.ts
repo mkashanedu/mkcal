@@ -30,7 +30,7 @@ const RENALLY_CLEARED_NO_TABLE = new Set<string>([
   "fx-allopurinol",
   "fx-atenolol",
   "fx-valacyclovir",
-  "fx-aciclovir-iv",
+  "acyclovir",
   // Audit F-11: renal adjustment mentioned in text, previously no badge.
   "fx-amoxicillin-clavulanate",
   "fx-cetirizine",

@@ -129,11 +129,11 @@ test("drug/infusion/antidote counts derived", () => {
 });
 const whatsNew = read("artifacts/picu-drug-dose/constants/whatsNew.ts");
 const sw = read("artifacts/picu-drug-dose/public/sw.js");
-test("whatsNew top v18 (local, unreleased); sw cache v18", () => {
-  assert.match(whatsNew, /WHATS_NEW[^=]*=\s*\[\s*\{\s*version: "v18"/);
+test("whatsNew top v19 (local, unreleased); sw cache v19", () => {
+  assert.match(whatsNew, /WHATS_NEW[^=]*=\s*\[\s*\{\s*version: "v19"/);
   assert.ok(whatsNew.includes("No lab photo or audio is sent anywhere"));
   assert.ok(!whatsNew.includes("Every dose row was checked"), "no 100% dose claim (N)");
-  assert.ok(sw.includes('CACHE_NAME = "peadscal-v18"'));
+  assert.ok(sw.includes('CACHE_NAME = "peadscal-v19"'));
 });
 test("whatsNew v16 privacy point truthful", () => {
   assert.ok(whatsNew.includes("attested identifier-free lab photos"));

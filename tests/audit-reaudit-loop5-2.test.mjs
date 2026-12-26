@@ -138,7 +138,14 @@ test("M3 BIG fractional GCS rejected (no parseInt truncation); strictNumber cens
   for (const f of domainUi) {
     const body = src(f).replace(/\/\/.*$/gm, "");
     assert.ok(!/parseFloat\(|parseInt\(/.test(body), `${f} still truncates typed input`);
-    if (f !== "app/emergency-sheet.tsx") assert.match(body, /strictNumber/, f); // sheet has no typed input
+    // 2026-12-26 cardiac rewrite: PostOpCards is static guidance now
+    // (BP-limit calculator + typed inputs removed), so strictNumber
+    // has nothing to parse there. Pin the absence instead: if typed
+    // input/state returns, this fails and strictNumber must return.
+    if (f === "components/cardiac/PostOpCards.tsx") {
+      assert.ok(!/TextInput|useState|useRef/.test(body),
+        "PostOp static: no typed input/state (else strictNumber required)");
+    } else if (f !== "app/emergency-sheet.tsx") assert.match(body, /strictNumber/, f); // sheet has no typed input
   }
 });
 
