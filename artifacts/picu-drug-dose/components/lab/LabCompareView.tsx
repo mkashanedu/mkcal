@@ -21,6 +21,7 @@ import { lt } from "@/lib/labI18n";
 import { CustomRanges, LabHistoryEntry, getCustomRange } from "@/lib/labStore";
 import { effectiveRange } from "@/lib/labParse";
 import { getRange } from "@/constants/labRanges";
+import { formatAgeDays, subAgeRange } from "@/lib/labSubAge";
 
 const ACCENT = "#0D9488";
 // loop28: null-prototype — a junk flag never resolves via Object.prototype.
@@ -49,7 +50,11 @@ export function LabCompareView({ isDark, lang, a, b, customs, onBack }: {
     const v = entry.values[analyteId];
     if (!an || an.kind !== "numeric" || typeof v !== "number") return null;
     const custom = getCustomRange(customs, panelId, analyteId, entry.band, entry.sex ?? "unspecified");
-    const range = effectiveRange(custom, getRange(an, entry.band, entry.sex ?? "unspecified"), an.flagMode);
+    const exact = !custom && entry.ageDays !== undefined
+      ? subAgeRange(an, entry.ageDays, entry.sex ?? "unspecified") : null;
+    const range = custom
+      ? effectiveRange(custom, getRange(an, entry.band, entry.sex ?? "unspecified"), an.flagMode)
+      : effectiveRange(null, exact ? exact.range : getRange(an, entry.band, entry.sex ?? "unspecified"), an.flagMode);
     const censor = entry.censored?.[analyteId];
     return censor
       ? flagCensoredValue(an, entry.band, v, censor, range)
@@ -80,7 +85,13 @@ export function LabCompareView({ isDark, lang, a, b, customs, onBack }: {
     const panel = LAB_PANELS.find((x) => x.id === panelId);
     const an = panel?.analytes.find((x) => x.id === id);
     const custom = an ? getCustomRange(customs, panelId, id, entry.band, entry.sex ?? "unspecified") : null;
-    const range = an ? effectiveRange(custom, getRange(an, entry.band, entry.sex ?? "unspecified"), an.flagMode) : null;
+    const exact = an && !custom && entry.ageDays !== undefined
+      ? subAgeRange(an, entry.ageDays, entry.sex ?? "unspecified") : null;
+    const range = an
+      ? custom
+        ? effectiveRange(custom, getRange(an, entry.band, entry.sex ?? "unspecified"), an.flagMode)
+        : effectiveRange(null, exact ? exact.range : getRange(an, entry.band, entry.sex ?? "unspecified"), an.flagMode)
+      : null;
     const alert = typeof v === "string" && qualitativeAlert(id, v);
     const attention = typeof v === "string" && !alert && qualitativeAttention(id, v);
     return (
@@ -94,7 +105,7 @@ export function LabCompareView({ isDark, lang, a, b, customs, onBack }: {
         {an && an.kind === "numeric" ? (
           <Text style={{ fontSize: Math.round(9.5 * ts), color: p.tm, textAlign: "right" }}>
             {range ? `${custom ? "Custom" : "Ref"} ${formatLabRange(an, range)}` : formatLabRange(an, range)}
-            {!custom && isSubAgeComposite(an, entry.band, panelId) ? " · ⚠ sub-age composite" : ""}
+            {exact ? ` · exact age: ${exact.label}` : !custom && isSubAgeComposite(an, entry.band, panelId) ? " · ⚠ sub-age composite" : ""}
           </Text>
         ) : null}
       </View>
@@ -114,13 +125,13 @@ export function LabCompareView({ isDark, lang, a, b, customs, onBack }: {
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "800", color: ACCENT }}>A · {pa.title}</Text>
             <Text style={{ fontSize: Math.round(11 * ts), color: p.tm }}>
-              {new Date(a.ts).toLocaleString()} · {bandOf(a)}{a.sex && a.sex !== "unspecified" ? ` · ${a.sex}` : ""}{a.patientLabel ? ` · ${a.patientLabel}` : ""}
+              {new Date(a.ts).toLocaleString()} · {bandOf(a)}{a.ageDays !== undefined ? ` · exact age ${formatAgeDays(a.ageDays)}` : ""}{a.sex && a.sex !== "unspecified" ? ` · ${a.sex}` : ""}{a.patientLabel ? ` · ${a.patientLabel}` : ""}
             </Text>
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "800", color: "#7C3AED" }}>B · {pb.title}</Text>
             <Text style={{ fontSize: Math.round(11 * ts), color: p.tm }}>
-              {new Date(b.ts).toLocaleString()} · {bandOf(b)}{b.sex && b.sex !== "unspecified" ? ` · ${b.sex}` : ""}{b.patientLabel ? ` · ${b.patientLabel}` : ""}
+              {new Date(b.ts).toLocaleString()} · {bandOf(b)}{b.ageDays !== undefined ? ` · exact age ${formatAgeDays(b.ageDays)}` : ""}{b.sex && b.sex !== "unspecified" ? ` · ${b.sex}` : ""}{b.patientLabel ? ` · ${b.patientLabel}` : ""}
             </Text>
           </View>
         </View>

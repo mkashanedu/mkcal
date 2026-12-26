@@ -266,6 +266,42 @@ export default function CalculatorScreen() {
             </Text>
           ) : null}
 
+          {/* Quick weight pills — directly under Weight, labelled kg, so they
+              can never be read as age chips (2026-12-22 second-review fix) */}
+          <Text style={{ color: isDark ? "#83ACA1" : "#5B6B7C", fontFamily: "Inter_600SemiBold", fontSize: 11, marginTop: 6 }}>
+            Quick weight (kg)
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.quickWeightList}
+          >
+            {QUICK_WEIGHTS.map((w) => (
+              <Pressable
+                key={w}
+                onPress={() => setWeight(w)} // central syncs text in current unit
+                style={[
+                  styles.quickWeightBtn,
+                  {
+                    backgroundColor: weight === w ? colors.tint : isDark ? "#0D1B2A" : "#FFFFFF",
+                    borderColor: weight === w ? colors.tint : isDark ? "#1D5243" : "#E2E8F0",
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.quickWeightText,
+                    {
+                      color: weight === w ? "#FFFFFF" : isDark ? "#83ACA1" : "#4A5568",
+                      fontFamily: weight === w ? "Inter_600SemiBold" : "Inter_400Regular",
+                    },
+                  ]}
+                >
+                  {w} kg
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
           <SamePatientCorrection isDark={isDark} />
           {/* Row 2 — Age */}
           <View style={styles.inputRow}>
@@ -311,38 +347,6 @@ export default function CalculatorScreen() {
             </Text>
           )}
 
-          {/* Quick weight pills */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.quickWeightList}
-          >
-            {QUICK_WEIGHTS.map((w) => (
-              <Pressable
-                key={w}
-                onPress={() => setWeight(w)} // central syncs text in current unit
-                style={[
-                  styles.quickWeightBtn,
-                  {
-                    backgroundColor: weight === w ? colors.tint : isDark ? "#0D1B2A" : "#FFFFFF",
-                    borderColor: weight === w ? colors.tint : isDark ? "#1D5243" : "#E2E8F0",
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.quickWeightText,
-                    {
-                      color: weight === w ? "#FFFFFF" : isDark ? "#83ACA1" : "#4A5568",
-                      fontFamily: weight === w ? "Inter_600SemiBold" : "Inter_400Regular",
-                    },
-                  ]}
-                >
-                  {w}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
         </View>
 
         {/* Search bar */}

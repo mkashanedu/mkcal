@@ -2255,7 +2255,7 @@ export default function ToolDetailScreen() {
             <View style={{backgroundColor:isDark?"#041B16":"#F0FDFA",borderRadius:10,padding:12,borderLeftWidth:4,borderLeftColor:"#0D9488"}}>
               <Text style={{fontSize: Math.round(13 * activeTextScale),fontWeight:"800",color:"#0D9488",marginBottom:8}}>Age &lt; 1 Year</Text>
               {[
-                {lbl:"Dose",val:"10,000 units/kg"},
+                {lbl:"Dose",val:"10,000–15,000 units/kg"},
                 {lbl:"Diluent",val:"50 mL Normal Saline"},
                 {lbl:"Infuse over",val:"1 hour (via ICD)"},
                 {lbl:"Dwell time",val:"4 hours (clamp drain after infusion)"},

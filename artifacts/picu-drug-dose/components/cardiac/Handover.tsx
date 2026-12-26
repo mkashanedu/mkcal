@@ -1,11 +1,8 @@
 /**
- * Handover — Surgery To Intensive Care Handover (S.T.I.C.H. protocol).
- * Source: ICU Cardiac Information Folder — S.T.I.C.H. protocol + Appendix A
- * (see ~/workspace/peadscal-megabatch/sections/01-stich-handover.md).
- *
- * DECLARATION ORDER: module-level data constants first, helper
- * components next, exported screen component LAST. Do not reorder —
- * a past TDZ bug crashed the app.
+ * Theatre-to-ICU handover after cardiac surgery.
+ * PeadsCal's own general checklist, written for this app. It does not
+ * replace the unit's handover form or protocol: timings, staffing and
+ * bed-space contents follow senior / unit protocol.
  */
 import React from "react";
 import { View } from "react-native";
@@ -21,140 +18,127 @@ import {
 import { HandoverAi } from "@/components/cardiac/HandoverAi";
 
 const BEFORE_TRANSFER_ITEMS: string[] = [
-  "Theatre nurse brings the Patient Transfer Form to the allocated ICU nurse, with the expected arrival time",
-  "ICU nurse confirms the bed space allocated for the patient",
-  "Allocated nurse alerts the ICU consultant and registrar of the expected arrival time — and flags non-routine or problematic cases",
-  "Parents phoned to come and wait in the parents' room",
-  "Correct patient weight entered into the ventilator",
-  "Ventilator configured as set out on the Transfer Form and run on a test lung",
-  "Neoflow sensor calibrated if required",
-  "Bed space fully set up for a post-op cardiac child (Appendix A)",
+  "Theatre team tells the allocated ICU nurse the expected arrival time and anything non-routine about the case",
+  "Bed space confirmed for this child, and the ICU consultant and registrar alerted",
+  "Parents told where to wait and how they will be updated",
+  "Ventilator set up for this child's weight, checked on a test lung, with the correct circuit and flow sensor for the child's size",
+  "Monitoring, suction, drain equipment, pacing box and infusion pumps ready and checked at the bed space",
 ];
 
 const ARRIVAL_PRESENT_ITEMS: string[] = [
-  "Allocated ICU nurse",
-  "Nurse team leader",
-  "ICU consultant",
-  "Allocated PICU registrar",
-  "Cardiac surgical consultant",
-  "Anaesthetic consultant",
-  "Cardiology consultant / registrar, if possible",
+  "Allocated ICU nurse and nurse team leader",
+  "ICU consultant and allocated registrar",
+  "Cardiac surgical and anaesthetic consultants",
+  "Cardiology input where the case needs it",
 ];
 
 const TECHNOLOGY_TRANSFER_ITEMS: string[] = [
-  "1. Monitoring configured — Technician/Nurse",
-  "2. Transducers inserted and zeroed — Technician/Nurse",
-  "3. Ventilation configured and confirmed — Anaesthetist/Nurse",
-  "4. Syringe drivers set up and plugged in — Nurse",
-  "5. Pacing box functional and placed appropriately — Nurse",
-  "6. Drains labelled and placed on suction — Nurse",
+  "Monitoring connected and traces confirmed",
+  "Pressure transducers levelled and zeroed",
+  "Ventilation transferred and confirmed on ICU equipment",
+  "Infusion pumps transferred, plugged in and running",
+  "Pacing box checked and positioned where it can be reached",
+  "Drains labelled by site and connected to suction as prescribed",
 ];
 
 const SAFETY_CHECK_ITEMS: string[] = [
-  "Equipment appropriately configured and plugged in",
-  "Patient appropriately ventilated",
-  "Patient appropriately monitored",
-  "Patient stable",
-  "ICU team identified and present",
+  "Equipment connected, powered and alarming correctly",
+  "Child ventilated and oxygenating as expected",
+  "Monitoring showing sensible traces for this child",
+  "Child haemodynamically stable enough for the verbal handover to proceed",
+  "Receiving team present and identified",
 ];
 
 const INFORMATION_HANDOVER_ITEMS: string[] = [
-  "Anaesthetist speaks ALONE and UNINTERRUPTED, giving information per the Information Transfer Aid Memoir; confirms when complete, then takes questions",
-  "Consultant surgeon then speaks ALONE and UNINTERRUPTED with the surgical information; confirms when complete, then takes questions",
-  "ICU team then asks for clarification of any areas of confusion or concern",
-  "Nurse and ICU team re-check against the Information Transfer Aid Memoir that all necessary information was obtained",
+  "One speaker at a time, without interruption: anaesthetic account first, then the surgical account",
+  "Each speaker says when they have finished, then questions are taken",
+  "Receiving team asks about anything unclear rather than assuming",
+  "Key facts are checked back against the written handover form before the theatre team leaves",
 ];
 
 const DISCUSSION_ITEMS: string[] = [
-  "Anticipated problems identified, potential solutions discussed and documented",
-  "Recovery plan options: wake and wean immediately / review in 2–6 hours then wake and wean if appropriate / leave ventilated overnight",
-  "Need for muscle relaxants",
-  "BP targets where this is a high priority",
-  "ICU team then performs its own physical examination of the child — not just looking at or treating the numbers",
-  "Care plan reviewed again at the evening ward round, with anticipated problems and solutions set up for the night team",
+  "Problems the team expects, and what will be done about each, agreed and documented",
+  "Ventilation plan agreed: wake and wean, review later, or stay ventilated — senior decision for this child",
+  "Whether muscle relaxation is still needed",
+  "Blood-pressure and saturation targets for this child, set by the senior team — no target figure is stated here",
+  "Receiving team examines the child themselves, not only the monitor numbers",
+  "Plan reviewed again on the evening round so the night team inherits anticipated problems, not surprises",
 ];
 
 const NURSE_MUST_ITEMS: string[] = [
-  "Check monitoring limits and ventilator alarms are appropriate",
-  "Check pacemaker connections are correct and settings are appropriate (ask if in doubt)",
-  "Check doses and concentrations of all infusions and that they are being delivered into the patient",
-  "Take / order post-op bloods — FBC, biochemistry profile, LFTs, CRP, clotting",
-  "Paired arterial and mixed venous blood gases within 30 minutes of arrival",
-  "Check NG tube is in the stomach — document length at nares and pH",
-  "Undertake a brief physical assessment of the patient",
-  "Bring parents to see their child as soon as the condition permits (ideally after the surgeon has spoken to them)",
+  "Alarm limits and ventilator settings appropriate for this child",
+  "Pacing connections and settings match the prescription — ask if in doubt",
+  "Every infusion checked: drug, concentration, rate, line and that it is reaching the patient",
+  "Post-op blood tests sent as prescribed",
+  "Blood gas taken promptly after arrival, as unit protocol directs",
+  "Gastric tube position checked and documented before use",
+  "Brief physical assessment of the child, documented",
+  "Parents brought to see their child as soon as the condition and the surgical update allow",
 ];
 
 const REGISTRAR_MUST_ITEMS: string[] = [
-  "Physically examine the child",
-  "Check cardiac rhythm — 12-lead ECG if any abnormality is noted",
-  "If paced, confirm settings are appropriate and the pacemaker is working properly (ask if in doubt)",
-  "CXR obtained and reviewed within 30 minutes of arrival",
-  "Cardiac ECHO for all patients within 30 minutes of arrival (via cardiology registrar / consultant)",
-  "Complete the ICU drug chart with ongoing drug timings from the anaesthetic chart (paracetamol, antibiotics) and case-appropriate PRNs (opiate boluses, sedative boluses, electrolytes, anti-emetics)",
+  "Examine the child in person",
+  "Check the rhythm; record a full ECG if anything is abnormal",
+  "If paced, confirm the settings are right and capture is reliable — ask if in doubt",
+  "Chest X-ray obtained and reviewed promptly after arrival",
+  "Echocardiogram arranged as the cardiology/surgical team direct",
+  "Drug chart completed, carrying over timings already given in theatre and sensible as-needed prescriptions",
 ];
 
 const FORM_FIELD_ITEMS: string[] = [
-  "Monitoring lines — number",
-  "Central line location (Left / Right; internal jugular / femoral)",
-  "Arterial line(s) (Left / Right; femoral / brachial / radial)",
-  "LA line",
-  "Analgesia — morphine / fentanyl / paravertebral / other",
-  "Chest drains — pericardial, mediastinal, L pleural, R pleural, PD cannula, other drains",
-  "Other info — paced mode; wires present; chest open (Y/N)",
-  "Patient name, DOB, date, ICU extension numbers",
+  "Lines in place: monitoring, central (site and side), arterial (site and side), left atrial if present",
+  "Analgesia plan and what has already been given",
+  "Drains by site, and any other drains or catheters",
+  "Pacing: wires present, mode, box in use",
+  "Chest open or closed",
+  "Patient identity, date, and how to contact the theatre and surgical teams",
 ];
 
 const BED_SPACE_ITEMS: string[] = [
-  "Ventilator set up and checked with the child's weight, running on a test lung",
-  "Correct circuit + Neoflow sensor if ≤5 kg",
-  "Oxygen mixer for all post-op cardiac patients (bag on lower FiO2, not just 100%) + green rebreathing circuit",
-  "Functioning high-grade suction, set up and checked",
-  "Low-grade drain suction set at 4–5 kPa and checked",
-  "Monitor — ECG printer module, 2 pressure modules (Art + CVP), saturation module + probe, ECG module + spare electrodes, ETCO2 module + pedicap, 2 temperature modules (core + peripheral)",
-  "Set-up for 2–3 drains + drain holders, 2 drain clamps + roller clamp",
-  "Spare pacing box and leads, with batteries checked (if wires)",
-  "At least 3 syringe drivers + 2 Baxter pumps, plugged in and charging",
-  "Expected fluids ready — 5% dextrose, 0.9% saline, filling fluid (Gelofusine or HAS 4.5%) + giving sets",
-  "Emergency drug chart pinned on the wall",
-  "Observation charts + red folder",
-  "Nappy scales",
-  "Self-inflating bag of correct size",
-  "Sharps bin not more than ¾ full",
+  "Ventilator checked on a test lung with this child's weight and circuit",
+  "Oxygen/air mixing available so hand ventilation is not limited to pure oxygen, with a self-inflating bag of the right size",
+  "Airway suction working; drain suction available at the level prescribed — senior / unit protocol confirm, no suction figure is stated here",
+  "Monitor modules for ECG, pressures, saturation, expired carbon dioxide and temperature, with spare electrodes",
+  "Drain stands, clamps and holders ready",
+  "Spare pacing box and leads with batteries checked, if wires are expected",
+  "Enough infusion pumps, plugged in and charging",
+  "Fluids the team expects to use, ready with giving sets — choice per senior / unit protocol",
+  "Emergency drug chart and observation charts at the bed space",
+  "Scales for weighing nappies/drainage, and a sharps container that is not overfilled",
 ];
 
 export function Handover({ isDark }: { isDark: boolean }) {
   return (
     <View style={{ gap: 12 }}>
-      <CScreenHead isDark={isDark} color="#0D9488" kicker="STICH PROTOCOL">
-        Surgery To Intensive Care Handover — no case discussion until the formal handover and all safety checks are complete.
+      <CScreenHead isDark={isDark} color="#0D9488" kicker="THEATRE TO ICU">
+        Theatre-to-ICU handover after cardiac surgery — settle the child and the equipment first, then talk: no case discussion until the transfer and safety checks are complete.
       </CScreenHead>
 
       <HandoverAi isDark={isDark} />
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>Before transfer (≈30 min prior)</CTitle>
+        <CTitle isDark={isDark}>Before the child arrives</CTitle>
         <CChecklist isDark={isDark} items={BEFORE_TRANSFER_ITEMS} />
       </CCard>
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>Arrival — who must be present</CTitle>
+        <CTitle isDark={isDark}>Who should be there on arrival</CTitle>
         <CBullets isDark={isDark} items={ARRIVAL_PRESENT_ITEMS} />
         <CBody isDark={isDark} style={{ marginTop: 8 }}>
-          The anaesthetist remains responsible for the patient until handover is complete. Monitoring and other technology is transferred to ICU equipment BEFORE the anaesthetic handover starts.
+          The anaesthetist stays responsible for the child until handover is complete, and monitoring is moved onto ICU equipment before the verbal handover begins.
         </CBody>
       </CCard>
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>A — Technology transfer, in this order</CTitle>
+        <CTitle isDark={isDark}>A — Move the technology first</CTitle>
         <CBullets isDark={isDark} items={TECHNOLOGY_TRANSFER_ITEMS} />
         <CBody isDark={isDark} style={{ marginTop: 8 }}>
-          The anaesthetist / registrar updates HMIS with the blood products used in theatre and the location of any unused blood products.
+          Record which blood products were used in theatre and where any unused products are.
         </CBody>
       </CCard>
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>B — Safety check (anaesthetist, before any verbal handover)</CTitle>
+        <CTitle isDark={isDark}>B — Safety check before any verbal handover</CTitle>
         <CChecklist isDark={isDark} items={SAFETY_CHECK_ITEMS} />
       </CCard>
 
@@ -164,32 +148,32 @@ export function Handover({ isDark }: { isDark: boolean }) {
       </CCard>
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>Discussion &amp; care plan</CTitle>
+        <CTitle isDark={isDark}>Discussion and care plan</CTitle>
         <CBullets isDark={isDark} items={DISCUSSION_ITEMS} />
       </CCard>
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>Allocated ICU nurse — MUST</CTitle>
+        <CTitle isDark={isDark}>Allocated nurse — must do</CTitle>
         <CChecklist isDark={isDark} items={NURSE_MUST_ITEMS} />
       </CCard>
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>ICU registrar — MUST</CTitle>
+        <CTitle isDark={isDark}>Registrar — must do</CTitle>
         <CChecklist isDark={isDark} items={REGISTRAR_MUST_ITEMS} />
       </CCard>
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>Handover form — fields to complete</CTitle>
+        <CTitle isDark={isDark}>Written handover — fields to complete</CTitle>
         <CBullets isDark={isDark} items={FORM_FIELD_ITEMS} />
       </CCard>
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>Bed-space set-up — Appendix A essentials</CTitle>
+        <CTitle isDark={isDark}>Bed-space set-up essentials</CTitle>
         <CChecklist isDark={isDark} items={BED_SPACE_ITEMS} />
       </CCard>
 
       <CRef isDark={isDark}>
-        Ref: ICU Cardiac Information Folder — Surgery To Intensive Care Handover (S.T.I.C.H. protocol) + Appendix A
+        Ref: PeadsCal own general checklist (specialist review pending) · timings, staffing, targets and bed-space contents: senior / unit protocol confirm.
       </CRef>
     </View>
   );

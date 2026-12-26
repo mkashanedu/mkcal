@@ -57,6 +57,10 @@ import { useWeight } from "@/context/WeightContext";
 import { AI_PHOTO_FEATURES_ENABLED } from "@/constants/features";
 import { drugHints } from "@/lib/labDrugHints";
 import {
+  ExactAgeUnit, SubAgeRange, ageBandForDays, exactAgeInputParts,
+  formatAgeDays, isValidAgeDays, parseExactAge, subAgeRange,
+} from "@/lib/labSubAge";
+import {
   LabReminder, addReminderChecked, armAllReminders, loadRemindersResult,
   purgeDroppedReminders, removeReminder, requestNotificationPermission,
 } from "@/lib/labReminders";
@@ -426,11 +430,18 @@ type Screen =
   | { kind: "settings" }
   | { kind: "calc" };
 
-interface ScanContext {
+/** Patient identity every grid/scan/stash is bound to. ageDays is the
+ *  optional exact age (2026-12-26); null = band-only, flags stay on
+ *  the labelled sub-age composite. Exact age is NEVER auto-filled
+ *  from WeightContext — a report may be another patient's. */
+interface PatientContext {
   band: AgeBand;
   sex: LabSex;
   patientLabel: string;
   bandTouched: boolean;
+  ageDays: number | null;
+}
+interface ScanContext extends PatientContext {
   /** panel the scan was picked for (null = auto-detect) */
   panelId: string | null;
   /** typed values on that panel at pick time (failure restore) */
@@ -451,7 +462,7 @@ interface StashedEntry {
   unitSel: Record<string, number>;
   conflicts: Record<string, (number | string)[]>;
   uncertainIds: Record<string, boolean>;
-  context: { band: AgeBand; sex: LabSex; patientLabel: string; bandTouched: boolean };
+  context: PatientContext;
 }
 let stashSeq = 0;
 
@@ -462,6 +473,13 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
   const [band, setBand] = useState<AgeBand>("child");
   const [bandTouched, setBandTouched] = useState(false);
   const [sex, setSex] = useState<LabSex>("unspecified");
+  // Exact age (optional): text/unit are the field, exactAgeDays is
+  // the number flags actually use (kept verbatim on restore so a
+  // rounded refill text can never shift an HL boundary).
+  const [ageText, setAgeText] = useState("");
+  const [ageUnit, setAgeUnit] = useState<ExactAgeUnit>("days");
+  const [exactAgeDays, setExactAgeDays] = useState<number | null>(null);
+  const [ageError, setAgeError] = useState<string | null>(null);
   const [screen, setScreen] = useState<Screen>({ kind: "panels" });
   const [values, setValues] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState(false);
@@ -547,13 +565,13 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
   const unitSelRef = useRef<Record<string, number>>({});
   const conflictsRef = useRef<Record<string, (number | string)[]>>({});
   const uncertainRef = useRef<Record<string, boolean>>({});
-  const contextRef = useRef({ band: "child" as AgeBand, sex: "unspecified" as LabSex, patientLabel: "", bandTouched: false });
+  const contextRef = useRef<PatientContext>({ band: "child", sex: "unspecified", patientLabel: "", bandTouched: false, ageDays: null });
   // loop11 W3: the context the LIVE GRID was entered under, stamped
   // when the grid opens (or when context is changed ON the input
   // screen, where the grid is visible). Home-screen band/sex changes
   // do NOT restamp it — capture/picker/merge compare against this
   // real identity, never a capture-time stamp of the new context.
-  const gridContextRef = useRef<{ band: AgeBand; sex: LabSex; patientLabel: string; bandTouched: boolean } | null>(null);
+  const gridContextRef = useRef<PatientContext | null>(null);
   // loop11 W1 + loop12 W1: queued scans whose put-back failed — a
   // LIST, never a single slot: a second failure adds a hold, it can
   // never overwrite the first. Holds are also persisted on-device
@@ -885,7 +903,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
   unitSelRef.current = unitSel;
   conflictsRef.current = conflicts;
   uncertainRef.current = uncertainIds;
-  contextRef.current = { band, sex, patientLabel, bandTouched };
+  contextRef.current = { band, sex, patientLabel, bandTouched, ageDays: exactAgeDays };
   if (screen.kind === "input" || screen.kind === "results")
     lastInputPanelRef.current = screen.panel;
 
@@ -1138,6 +1156,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     setValues({}); setConflicts({}); setConfirmed(false); setScanMsg(null);
     gridContextRef.current = null;
     setPatientLabel(""); setBand("child"); setBandTouched(false); setSex("unspecified");
+    setAgeText(""); setAgeUnit("days"); setExactAgeDays(null); setAgeError(null);
     setUnitSel({}); setSessionVals({}); setSessionPanelId(null); setHistorySaveState(null);
     setHistorySaveMsg(null); setUncertainIds({});
     lastSavedRef.current = "";
@@ -1155,12 +1174,88 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     setShareMsg(null); setReminderMsg(null);
   };
 
-  /** effective range: custom low/high, but published critical thresholds
-   *  remain as a safety net — a custom range can never delete/loosen them */
-  const effRange = (panel: LabPanel, a: Analyte): RangeSet | null =>
-    effectiveRange(getCustomRange(customs, panel.id, a.id, band, sex), getRange(a, band, sex), a.flagMode);
   const isCustom = (panel: LabPanel, a: Analyte): boolean =>
     !!getCustomRange(customs, panel.id, a.id, band, sex);
+  /** HL exact-age sub-age for this row, or null: no exact age entered,
+   *  a custom lab range wins (own lab's range beats HL), HL gives no
+   *  continuous band at this age, or the band is unflagged. Null =
+   *  the labelled 5-band composite stands, exactly as before. */
+  const exactFor = (panel: LabPanel, a: Analyte): SubAgeRange | null =>
+    exactAgeDays !== null && !isCustom(panel, a)
+      ? subAgeRange(a, exactAgeDays, sex)
+      : null;
+  /** Composite caveat applies only when no exact-age limit was used. */
+  const compositeFor = (panel: LabPanel, a: Analyte): boolean =>
+    !isCustom(panel, a) && !exactFor(panel, a) &&
+    isSubAgeComposite(a, band, panel.id);
+  const exactLabelFor = (panel: LabPanel, a: Analyte): string | undefined => {
+    const ex = exactFor(panel, a);
+    return ex ? `${ex.label} (${ex.source})` : undefined;
+  };
+  /** effective range: custom low/high, but published critical thresholds
+   *  remain as a safety net — a custom range can never delete/loosen them.
+   *  Without a custom range, an entered exact age flags against the HL
+   *  sub-age interval (critical/category tiers carried over unchanged
+   *  by the engine); otherwise the 5-band composite range. */
+  const effRange = (panel: LabPanel, a: Analyte): RangeSet | null => {
+    const custom = getCustomRange(customs, panel.id, a.id, band, sex);
+    if (custom)
+      return effectiveRange(custom, getRange(a, band, sex), a.flagMode);
+    const ex = exactFor(panel, a);
+    return effectiveRange(null, ex ? ex.range : getRange(a, band, sex), a.flagMode);
+  };
+
+  /** Set/clear the exact-age field from a stored context (restore,
+   *  queued scan, stash). The stored ageDays number itself is kept
+   *  for flagging; the field text is only a refill display. */
+  const applyExactAge = (days: number | null) => {
+    if (days === null || !isValidAgeDays(days)) {
+      setExactAgeDays(null); setAgeText(""); setAgeError(null);
+      return;
+    }
+    const parts = exactAgeInputParts(days);
+    setExactAgeDays(days); setAgeText(parts.text);
+    setAgeUnit(parts.unit); setAgeError(null);
+  };
+  /** Exact-age field edit. A valid age derives (and confirms) the
+   *  band; empty = band-only composite; junk = named error and
+   *  results block — never a silent composite fallback. On the grid
+   *  the grid context restamps with the visible change; on the home
+   *  screen it does not (same rule as band/sex chips). */
+  const onExactAge = (text: string, unit: ExactAgeUnit, onGrid: boolean) => {
+    stopVoice(); resultGenRef.current += 1; setConfirmed(false);
+    setAgeText(text); setAgeUnit(unit);
+    const { ageDays, error } = parseExactAge(text, unit);
+    setAgeError(error); setExactAgeDays(ageDays);
+    if (ageDays !== null) {
+      const b = ageBandForDays(ageDays);
+      if (b) {
+        setBand(b); setBandTouched(true);
+        if (onGrid && gridContextRef.current)
+          gridContextRef.current = { ...gridContextRef.current, band: b, bandTouched: true, ageDays };
+      }
+    } else if (onGrid && gridContextRef.current) {
+      gridContextRef.current = { ...gridContextRef.current, ageDays: null };
+    }
+  };
+  /** Band chip tap = band-only mode, EXCEPT re-tapping the band the
+   *  entered exact age derives (the queued-scan re-confirmation),
+   *  which keeps the exact age. Any other band clears it, so band
+   *  and exact age can never contradict each other. */
+  const pickBand = (b: AgeBand, onGrid: boolean) => {
+    stopVoice(); resultGenRef.current += 1;
+    setBand(b); setBandTouched(true); setConfirmed(false);
+    const keepExact =
+      exactAgeDays !== null && ageBandForDays(exactAgeDays) === b;
+    if (!keepExact && (exactAgeDays !== null || ageText.trim() !== "")) {
+      setExactAgeDays(null); setAgeText(""); setAgeError(null);
+    }
+    if (onGrid && gridContextRef.current)
+      gridContextRef.current = {
+        ...gridContextRef.current, band: b, bandTouched: true,
+        ageDays: keepExact ? exactAgeDays : null,
+      };
+  };
 
   // ── units ──
   const altIndex = (a: Analyte): number => unitSel[a.id] ?? -1;
@@ -1269,7 +1364,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     msg?: string,
     conflictMap?: Record<string, (number | string)[]>,
     uncertainMap?: Record<string, boolean>,
-    context?: { band?: AgeBand; sex?: LabSex; patientLabel?: string; bandTouched?: boolean },
+    context?: Partial<PatientContext>,
   ) => {
     stopVoice(); // voice never crosses panels/patients (M5)
     confirmRecorder.current.invalidate(); // late save callbacks cannot stamp here (W5)
@@ -1285,11 +1380,19 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     // plus the band guard itself: results stay blocked until the band
     // has been tapped for this patient. A queued scan passes its stored
     // context with bandTouched=false so the band is re-confirmed.
+    // Exact age travels with the context or not at all: a context
+    // that carries ageDays (even null) replaces the field; a manual
+    // open (no context) keeps the current patient's exact age.
+    const ctxAge = context?.ageDays !== undefined
+      ? (context.ageDays !== null && isValidAgeDays(context.ageDays)
+          ? context.ageDays : null)
+      : undefined;
     if (context) {
       if (context.band) setBand(context.band);
       if (context.sex) setSex(context.sex);
       if (context.patientLabel !== undefined) setPatientLabel(context.patientLabel);
       if (context.bandTouched !== undefined) setBandTouched(context.bandTouched);
+      if (ctxAge !== undefined) applyExactAge(ctxAge);
     }
     // loop11 W3: stamp the grid with the context it opens under.
     gridContextRef.current = {
@@ -1297,6 +1400,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
       sex: context?.sex ?? contextRef.current.sex,
       patientLabel: context?.patientLabel ?? contextRef.current.patientLabel,
       bandTouched: context?.bandTouched ?? contextRef.current.bandTouched,
+      ageDays: ctxAge !== undefined ? ctxAge : contextRef.current.ageDays,
     };
     setUnitSel({});
     lastSavedRef.current = "";
@@ -1319,7 +1423,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
   const applyScanResponse = (
     r: ScanResponse,
     panel: LabPanel | null,
-    context?: { band?: AgeBand; sex?: LabSex; patientLabel?: string; bandTouched?: boolean },
+    context?: Partial<PatientContext>,
   ): "opened" | "unidentified" | "empty" | "refused-full" => {
     const target = panel ?? LAB_PANELS.find((x) => x.id === r.detectedPanel);
     if (!target) {
@@ -1414,6 +1518,8 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
       context &&
       ((context.band && context.band !== liveCtx.band) ||
         (context.sex && context.sex !== liveCtx.sex) ||
+        (context.ageDays !== undefined &&
+          (context.ageDays ?? null) !== (liveCtx.ageDays ?? null)) ||
         (context.patientLabel !== undefined && context.patientLabel !== liveCtx.patientLabel));
     const hasConflicts = Object.keys(mergedMarks.conflicts).length > 0;
     const nUncertain = Object.keys(mergedMarks.uncertain).length;
@@ -1426,7 +1532,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
           ? "Photo read complete — CHECK every value against the printed report, correct anything wrong, then confirm below."
           : `Report detected as “${target.title}” — if that is wrong, go back and pick the panel yourself. CHECK every value against the printed report before confirming.`) +
         (contextRestored
-          ? " Opened under the patient context from when the photo was picked — band/sex/label changes made while it was reading were not applied to this report; check the context above."
+          ? " Opened under the patient context from when the photo was picked — band/sex/exact-age/label changes made while it was reading were not applied to this report; check the context above."
           : "") +
         mergeNote +
         (hasConflicts ? " Some values were read differently on different photos — they are highlighted below (readings are labelled in the primary unit)." : "") +
@@ -1572,7 +1678,8 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
             panel: target, values: applied.prefill, unitSel: {},
             conflicts: applied.conflicts, uncertainIds: applied.uncertain,
             context: { band: context.band, sex: context.sex,
-              patientLabel: context.patientLabel, bandTouched: context.bandTouched },
+              patientLabel: context.patientLabel, bandTouched: context.bandTouched,
+              ageDays: context.ageDays },
           });
           setScanMsg(outcome === "refused-full"
             ? `A scan for the previous patient finished after New patient, but the preserved-entry list is full so it could NOT be held — rescan that report for that patient.${stashRefusalNote(outcome)}`
@@ -1611,12 +1718,13 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
         // Offline / unreachable — queue the REDACTED scan on this device
         // only, under the context captured at pick time (loop6 M4);
         // sent only on explicit "Send now" — never auto-drained.
-        const ctx = context ?? { band, sex, patientLabel, bandTouched, panelId: panel?.id ?? null, typedValues: {}, typedUnitSel: {} };
+        const ctx = context ?? { band, sex, patientLabel, bandTouched, ageDays: exactAgeDays, panelId: panel?.id ?? null, typedValues: {}, typedUnitSel: {} };
         const res = await enqueueScanChecked({
           panelId: panel ? panel.id : null,
           band: ctx.band,
           sex: ctx.sex,
           patientLabel: ctx.patientLabel.trim() || undefined,
+          ageDays: ctx.ageDays ?? undefined,
           images: "images" in payload ? payload.images : [],
           pdf: "pdf" in payload ? payload.pdf : undefined,
         }).catch(() => null);
@@ -1718,6 +1826,9 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
             band: item.band,
             sex: item.sex ?? "unspecified",
             patientLabel: item.patientLabel ?? "",
+            // Exact age queued with the scan reopens with it; band
+            // re-confirmation (tap the derived band chip) keeps it.
+            ageDays: item.ageDays ?? null,
             bandTouched: false,
           });
           // loop10 W2: stash-full landing refused — gate restores
@@ -1857,7 +1968,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     // Patient context + panel + typed entry captured at PICK time
     // (M4/W1), not enqueue/landing time.
     const context: ScanContext = {
-      band, sex, patientLabel, bandTouched,
+      band, sex, patientLabel, ageDays: exactAgeDays, bandTouched,
       panelId: panel?.id ?? null,
       typedValues: panel && screen.kind === "input" && screen.panel.id === panel.id ? { ...values } : {},
       typedUnitSel: panel && screen.kind === "input" && screen.panel.id === panel.id ? { ...unitSel } : {},
@@ -1937,6 +2048,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
         if (
           live.kind !== "input" || live.panel.id !== boundPanelId ||
           liveCtx.band !== boundCtx.band || liveCtx.sex !== boundCtx.sex ||
+          (liveCtx.ageDays ?? null) !== (boundCtx.ageDays ?? null) ||
           liveCtx.patientLabel !== boundCtx.patientLabel ||
           (unitSelRef.current[a.id] ?? -1) !== boundUnitIdx
         ) {
@@ -2059,6 +2171,55 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
       </View>
     ) : null;
 
+  /** Optional exact-age field (home + grid). Valid age derives the
+   *  band and flags use HL exact-age limits where HL gives them;
+   *  empty keeps the labelled sub-age composite; junk blocks. */
+  const renderExactAgeInput = (onGrid: boolean) => (
+    <View style={{ marginTop: 10 }}>
+      <Text style={{ fontSize: Math.round(12 * ts), fontWeight: "800", color: p.tp, marginBottom: 6 }}>
+        Exact age (optional — recommended)
+      </Text>
+      <View style={{ flexDirection: "row", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+        <TextInput
+          style={{
+            width: 96, color: p.tp, backgroundColor: p.inputBg,
+            borderColor: ageError ? "#DC2626" : p.border, borderWidth: ageError ? 2 : 1,
+            borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9,
+            fontSize: Math.round(15 * ts), fontWeight: "700",
+          }}
+          value={ageText}
+          onChangeText={(v) => onExactAge(v, ageUnit, onGrid)}
+          keyboardType="decimal-pad"
+          placeholder="e.g. 15"
+          placeholderTextColor={p.tm}
+        />
+        {(["days", "months", "years"] as ExactAgeUnit[]).map((u) => (
+          <CChip key={u} isDark={isDark} label={u[0].toUpperCase() + u.slice(1)} color={ACCENT}
+            selected={ageUnit === u} onPress={() => onExactAge(ageText, u, onGrid)} />
+        ))}
+        {ageText.trim() !== "" ? (
+          <TouchableOpacity onPress={() => onExactAge("", ageUnit, onGrid)} style={{ padding: 6 }}>
+            <Feather name="x" size={16} color={p.tm} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {ageError ? (
+        <Text style={{ fontSize: Math.round(12 * ts), fontWeight: "800", color: "#DC2626", marginTop: 6, lineHeight: Math.round(16 * ts) }}>
+          ⚠ {ageError} Results stay blocked until this is fixed or cleared.
+        </Text>
+      ) : exactAgeDays !== null ? (
+        <Text style={{ fontSize: Math.round(11.5 * ts), color: ACCENT, marginTop: 6, lineHeight: Math.round(16 * ts) }}>
+          Exact age {formatAgeDays(exactAgeDays)} ({AGE_BANDS.find((b) => b.id === band)?.label} band) — flags use Harriet Lane exact-age limits where HL gives them; any row without one stays labelled “sub-age composite”.
+          {exactAgeDays >= 18 * 365.25 ? " Exact-age refinement is paediatric (<18 years) only, so adult rows use the adult band." : ""}
+        </Text>
+      ) : (
+        <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginTop: 6, lineHeight: Math.round(16 * ts) }}>
+          No exact age — flags use the age-band ranges above, which span several exact ages and are labelled “sub-age composite” where that matters. Enter the exact age (days for a neonate) for HL exact-age limits where available.
+        </Text>
+      )}
+    </View>
+  );
+
   const renderPending = () =>
     AI_PHOTO_FEATURES_ENABLED && pending.length > 0 ? (
       <CCard isDark={isDark}>
@@ -2084,7 +2245,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
                     {pl ? pl.title : "Auto-detect report"}
                   </Text>
                   <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, marginTop: 1 }}>
-                    {new Date(item.ts).toLocaleString()} · {item.pdf ? "PDF" : `${item.images.length} photo${item.images.length === 1 ? "" : "s"}`} · {itemBand}{item.sex && item.sex !== "unspecified" ? ` · ${item.sex}` : ""}{item.patientLabel ? ` · ${item.patientLabel}` : ""}
+                    {new Date(item.ts).toLocaleString()} · {item.pdf ? "PDF" : `${item.images.length} photo${item.images.length === 1 ? "" : "s"}`} · {itemBand}{item.ageDays !== undefined ? ` · exact age ${formatAgeDays(item.ageDays)}` : ""}{item.sex && item.sex !== "unspecified" ? ` · ${item.sex}` : ""}{item.patientLabel ? ` · ${item.patientLabel}` : ""}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -2166,7 +2327,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
               <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tp, lineHeight: Math.round(17 * ts) }}>
                 ⚠ Held scan {idx + 1} of {restoreFailedScans.length}: {pl ? pl.title : "Auto-detect report"}
                 {item.patientLabel ? ` · ${item.patientLabel}` : ""}
-                {` · ${itemBand} · ${new Date(item.ts).toLocaleString()} · ${item.pdf ? "PDF" : `${item.images.length} photo${item.images.length === 1 ? "" : "s"}`}`}
+                {` · ${itemBand}${item.ageDays !== undefined ? ` · exact age ${formatAgeDays(item.ageDays)}` : ""} · ${new Date(item.ts).toLocaleString()} · ${item.pdf ? "PDF" : `${item.images.length} photo${item.images.length === 1 ? "" : "s"}`}`}
                 {" — it could NOT be put back under Pending scans. "}
                 {holdSaveState === "saved"
                   ? "It is saved on this device in this held list, so leaving Lab Scan will not lose it; put it back when you can, or discard it and rescan."
@@ -2255,7 +2416,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
             <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tp, lineHeight: Math.round(17 * ts) }}>
               Preserved typed entry: {st.panel.title}
               {st.context.patientLabel.trim() ? ` · ${st.context.patientLabel.trim()}` : " · previous patient (unlabelled)"}
-              {` · ${AGE_BANDS.find((b) => b.id === st.context.band)?.label ?? st.context.band}${st.context.sex !== "unspecified" ? ` · ${st.context.sex}` : ""}`} — it was kept when the scan opened, not deleted. Check it belongs to the patient in front of you before restoring. Restoring it preserves the current grid in its place (swap), so nothing is wiped.
+              {` · ${AGE_BANDS.find((b) => b.id === st.context.band)?.label ?? st.context.band}${st.context.ageDays !== null && st.context.ageDays !== undefined ? ` · exact age ${formatAgeDays(st.context.ageDays)}` : ""}${st.context.sex !== "unspecified" ? ` · ${st.context.sex}` : ""}`} — it was kept when the scan opened, not deleted. Check it belongs to the patient in front of you before restoring. Restoring it preserves the current grid in its place (swap), so nothing is wiped.
             </Text>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <TouchableOpacity
@@ -2434,18 +2595,20 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
             {AGE_BANDS.map((b) => (
-              <CChip key={b.id} isDark={isDark} label={`${b.label} · ${b.sub}`} color={ACCENT} selected={band === b.id} onPress={() => { stopVoice(); resultGenRef.current += 1; setBand(b.id); setBandTouched(true); setConfirmed(false); }} />
+              <CChip key={b.id} isDark={isDark} label={`${b.label} · ${b.sub}`} color={ACCENT} selected={band === b.id} onPress={() => pickBand(b.id, false)} />
             ))}
           </View>
           {!bandTouched ? (
             <Text style={{ fontSize: Math.round(12 * ts), fontWeight: "800", color: "#D97706", marginTop: 8 }}>
-              ⚠ Age band has not been confirmed for this patient (currently showing {AGE_BANDS.find((b) => b.id === band)?.label}) — tap the correct band before confirming any result.
+              ⚠ Age band has not been confirmed for this patient (currently showing {AGE_BANDS.find((b) => b.id === band)?.label}) — tap the correct band, or enter the exact age below, before confirming any result.
             </Text>
           ) : null}
-          {bandTouched || sex !== "unspecified" || patientLabel.trim() !== "" ? (
+          {renderExactAgeInput(false)}
+          {bandTouched || sex !== "unspecified" || patientLabel.trim() !== "" || exactAgeDays !== null ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8 }}>
               <Text style={{ flex: 1, fontSize: Math.round(12 * ts), fontWeight: "700", color: p.tm }}>
                 Patient context: {AGE_BANDS.find((b) => b.id === band)?.label}
+                {exactAgeDays !== null ? ` · exact age ${formatAgeDays(exactAgeDays)}` : ""}
                 {sex !== "unspecified" ? ` · ${sex}` : ""}
                 {patientLabel.trim() ? ` · ${patientLabel.trim()}` : ""} — kept across panels for the same patient{!bandTouched ? " (age band NOT yet re-confirmed for this patient)" : ""}.
               </Text>
@@ -2939,12 +3102,13 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     if (uncertainEntered > 0) return; // amber values must be checked first (H3)
     if (unresolvedConflicts > 0) return; // C1
     if (sexRequired) return; // W7
+    if (ageError) return; // typed exact age is junk — never silent composite
     // persist to on-device history (primary units) + session seed for calcs
     const entryValues: Record<string, number | string> = { ...numericVals };
     panel.analytes.forEach((a) => {
       if (a.kind === "qualitative" && (values[a.id] ?? "").trim() !== "") entryValues[a.id] = values[a.id];
     });
-    const fingerprint = `${panel.id}|${band}|${sex}|${patientLabel.trim()}|${JSON.stringify(entryValues)}|${JSON.stringify(censoredMap)}`;
+    const fingerprint = `${panel.id}|${band}|${sex}|${exactAgeDays ?? ""}|${patientLabel.trim()}|${JSON.stringify(entryValues)}|${JSON.stringify(censoredMap)}`;
     const prevSaved = savedEntryRef.current;
     // loop7 W5: record fingerprint+ts SYNCHRONOUSLY at confirm, before
     // the async save — a double-tap / edit+re-show inside the save
@@ -2978,6 +3142,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
       setHistorySaveMsg(null);
       saveHistoryEntryChecked({
         ts: tsNow, panelId: panel.id, band, sex,
+        ageDays: exactAgeDays ?? undefined,
         censored: Object.keys(censoredMap).length ? censoredMap : undefined,
         patientLabel: patientLabel.trim() || undefined, values: entryValues,
       }).then((res) => {
@@ -3044,20 +3209,22 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
           <CTitle isDark={isDark} color={ACCENT}>{panel.title}</CTitle>
           <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, marginBottom: 6 }}>
             {lt(lang, "ageBand")}: {AGE_BANDS.find((b) => b.id === band)?.label}
+            {exactAgeDays !== null ? ` · exact age ${formatAgeDays(exactAgeDays)}` : " · no exact age (sub-age composite bands)"}
             {sex !== "unspecified" ? ` · ${sex}` : ""}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
             {AGE_BANDS.map((b) => (
-              <CChip key={b.id} isDark={isDark} label={b.label} color={ACCENT} selected={band === b.id} onPress={() => { stopVoice(); resultGenRef.current += 1; setBand(b.id); setBandTouched(true); setConfirmed(false); if (gridContextRef.current) gridContextRef.current = { ...gridContextRef.current, band: b.id, bandTouched: true }; }} />
+              <CChip key={b.id} isDark={isDark} label={b.label} color={ACCENT} selected={band === b.id} onPress={() => pickBand(b.id, true)} />
             ))}
             <CChip isDark={isDark} label="Female" color={ACCENT} selected={sex === "female"} onPress={() => { stopVoice(); resultGenRef.current += 1; const nx = sex === "female" ? "unspecified" : "female"; setSex(nx); setConfirmed(false); if (gridContextRef.current) gridContextRef.current = { ...gridContextRef.current, sex: nx }; }} />
             <CChip isDark={isDark} label="Male" color={ACCENT} selected={sex === "male"} onPress={() => { stopVoice(); resultGenRef.current += 1; const nx = sex === "male" ? "unspecified" : "male"; setSex(nx); setConfirmed(false); if (gridContextRef.current) gridContextRef.current = { ...gridContextRef.current, sex: nx }; }} />
           </View>
           {!bandTouched ? (
             <Text style={{ fontSize: Math.round(12 * ts), fontWeight: "800", color: "#D97706", marginBottom: 8 }}>
-              ⚠ Confirm the age band for THIS patient (tap above) — results stay blocked until you do. A neonate flagged against child ranges is dangerous.
+              ⚠ Confirm the age band for THIS patient (tap above{exactAgeDays !== null ? " — re-tapping the band your exact age derives keeps the exact age" : ""}, or enter the exact age below) — results stay blocked until you do. A neonate flagged against child ranges is dangerous.
             </Text>
           ) : null}
+          {renderExactAgeInput(true)}
           {sexRequired ? (
             <Text style={{ fontSize: Math.round(12 * ts), fontWeight: "800", color: "#D97706", marginBottom: 8 }}>
               ⚠ Select Female or Male above — an entered result has sex-specific reference limits, and results stay blocked until sex is chosen.
@@ -3137,7 +3304,8 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
                 a={a}
                 range={effRange(panel, a)}
                 custom={isCustom(panel, a)}
-                composite={!isCustom(panel, a) && isSubAgeComposite(a, band, panel.id)}
+                composite={compositeFor(panel, a)}
+                exactLabel={exactFor(panel, a)?.label}
                 isDark={isDark}
                 value={values[a.id] ?? ""}
                 onChange={(v) => { stopVoice(); setValue(a.id, v); }}
@@ -3197,11 +3365,11 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
           onPress={showResults}
           activeOpacity={0.8}
           style={{
-            backgroundColor: confirmed && enteredCount > 0 && validationErrors.length === 0 && bandTouched && uncertainEntered === 0 && unresolvedConflicts === 0 && !sexRequired && !loadsPending.customs && !loadsPending.history ? ACCENT : p.chipBg,
+            backgroundColor: confirmed && enteredCount > 0 && validationErrors.length === 0 && bandTouched && uncertainEntered === 0 && unresolvedConflicts === 0 && !sexRequired && !ageError && !loadsPending.customs && !loadsPending.history ? ACCENT : p.chipBg,
             borderRadius: 12, padding: 15, alignItems: "center",
           }}
         >
-          <Text style={{ fontSize: Math.round(15 * ts), fontWeight: "800", color: confirmed && enteredCount > 0 && validationErrors.length === 0 && bandTouched && uncertainEntered === 0 && unresolvedConflicts === 0 && !sexRequired && !loadsPending.customs && !loadsPending.history ? "#FFF" : p.tm }}>
+          <Text style={{ fontSize: Math.round(15 * ts), fontWeight: "800", color: confirmed && enteredCount > 0 && validationErrors.length === 0 && bandTouched && uncertainEntered === 0 && unresolvedConflicts === 0 && !sexRequired && !ageError && !loadsPending.customs && !loadsPending.history ? "#FFF" : p.tm }}>
             {(loadsPending.customs || loadsPending.history)
               ? "Still loading custom ranges/history — results blocked until loaded"
               : unresolvedConflicts > 0
@@ -3210,6 +3378,8 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
                 ? `Check the ${uncertainEntered} amber value(s) first — tap “Checked” on each`
                 : sexRequired
                   ? "Select Female or Male first — sex-specific limits apply"
+                  : ageError
+                    ? "Fix or clear the exact age first"
                   : `${lt(lang, "showResults")} ${enteredCount > 0 ? `(${enteredCount} ${lt(lang, "valuesWord")})` : ""}`}
           </Text>
         </TouchableOpacity>
@@ -3279,6 +3449,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     buildHandoverSummary({
       panel,
       band,
+      ageText: exactAgeDays !== null ? formatAgeDays(exactAgeDays) : undefined,
       sex,
       patientLabel: patientLabel.trim() || undefined,
       ts: resultTs || Date.now(),
@@ -3296,7 +3467,8 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
           flag: flags[a.id] ?? "none",
           rangeText: formatLabRange(a, effRange(panel, a)),
           custom: isCustom(panel, a),
-          composite: isSubAgeComposite(a, band, panel.id) && !isCustom(panel, a),
+          composite: compositeFor(panel, a),
+          exactLabel: exactLabelFor(panel, a),
           unverified: a.unverified,
         }];
       }),
@@ -3401,7 +3573,8 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
       display: `${censoredMap[a.id] ?? ""}${v} ${a.unit}`.trim(),
       flag: flags[a.id] ?? "none",
       rangeText,
-      composite: isSubAgeComposite(a, band, panel.id) && !isCustom(panel, a),
+      composite: compositeFor(panel, a),
+      exactLabel: exactLabelFor(panel, a),
       custom: isCustom(panel, a),
       unverified: a.unverified,
     }];
@@ -3411,6 +3584,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
     const html = buildLabSheetHtml({
       panel,
       band,
+      ageText: exactAgeDays !== null ? formatAgeDays(exactAgeDays) : undefined,
       sex,
       patientLabel: patientLabel.trim() || undefined,
       rows: printRows,
@@ -3487,7 +3661,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
       <CCard isDark={isDark}>
         <CTitle isDark={isDark} color={ACCENT}>{panel.title} — {lt(lang, "resultsWord")}</CTitle>
         <Text style={{ fontSize: Math.round(12.5 * ts), color: p.tm, marginBottom: 2 }}>
-          {lt(lang, "ageBand")}: {bandLabel}{sex !== "unspecified" ? ` · ${sex}` : ""}{patientLabel.trim() ? ` · ${patientLabel.trim()}` : ""} · {abnormalCount} of {enteredFlags} {lt(lang, "flaggedOutside")}
+          {lt(lang, "ageBand")}: {bandLabel}{exactAgeDays !== null ? ` · exact age ${formatAgeDays(exactAgeDays)}` : " · no exact age (sub-age composite bands)"}{sex !== "unspecified" ? ` · ${sex}` : ""}{patientLabel.trim() ? ` · ${patientLabel.trim()}` : ""} · {abnormalCount} of {enteredFlags} {lt(lang, "flaggedOutside")}
           {censoredCount > 0 ? ` · ${censoredCount} censored (bound only)` : ""}
           {borderlineCount > 0 ? ` · ${borderlineCount} borderline` : ""}
         </Text>
@@ -3559,7 +3733,8 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
                     ? `${custom ? lt(lang, "customRange") : lt(lang, "reference")} (${bandLabel.toLowerCase()}${sex !== "unspecified" && isSexSpecific(a, band) ? `, ${sex}` : ""}): ${formatLabRange(a, r)}`
                     : lt(lang, "refPending")}
                   {custom && def ? ` · ${lt(lang, "defaultWord")}: ${formatLabRange(a, def)}` : ""}
-                  {!custom && isSubAgeComposite(a, band, panel.id) ? " · ⚠ sub-age composite band — check the note/source below for the exact-age limit" : ""}
+                  {exactLabelFor(panel, a) ? ` · exact age: ${exactLabelFor(panel, a)}` : ""}
+                  {compositeFor(panel, a) ? " · ⚠ sub-age composite band — check the note/source below for the exact-age limit" : ""}
                   {a.unverified ? " · ⚠ UNVERIFIED RANGE — not checked against Harriet Lane/Nelson; confirm with your lab" : ""}
                   {a.source ? ` · ${a.source}` : ""}
                 </Text>
@@ -3577,7 +3752,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
                 {/* loop13 M2: composite rows show their note even
                     when the flag is Normal — that is exactly when
                     the exact-age limit can differ from the flag. */}
-                {a.note && (f !== "normal" && f !== "none" || a.id === "bili-t" || (!custom && isSubAgeComposite(a, band, panel.id))) ? (
+                {a.note && (f !== "normal" && f !== "none" || a.id === "bili-t" || compositeFor(panel, a)) ? (
                   <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm, lineHeight: Math.round(16 * ts) }}>{a.note}</Text>
                 ) : null}
               </View>
@@ -3809,7 +3984,7 @@ export function LabScanTool({ isDark }: { isDark: boolean }) {
 
 // ─── one analyte row in the confirm grid ─────────────────────────────────────
 function AnalyteRow({
-  a, range, custom, composite, isDark, value, onChange, unit, hasAltUnits, onCycleUnit, voiceOk, listening, onVoice,
+  a, range, custom, composite, exactLabel, isDark, value, onChange, unit, hasAltUnits, onCycleUnit, voiceOk, listening, onVoice,
   conflictValues, onPickConflict, onResolveConflict, uncertain, uncertainLabel, onMarkChecked,
 }: {
   a: Analyte;
@@ -3817,6 +3992,8 @@ function AnalyteRow({
   custom: boolean;
   /** loop15 m3: sub-age composite band (suppressed under custom) */
   composite?: boolean;
+  /** HL exact-age sub-age wording when the exact limit is in use */
+  exactLabel?: string;
   isDark: boolean;
   value: string;
   onChange: (v: string) => void;
@@ -3852,7 +4029,7 @@ function AnalyteRow({
       const alts = ANALYTE_ALT_UNITS[a.id];
       const inAlt = unit !== a.unit && alts;
       const alt = inAlt ? alts.find((x) => x.unit === unit) : undefined;
-      rangeHint = `${custom ? "Custom" : "Ref"} ${formatLabRange(a, range, unit, alt ? alt.factor : 1)}${composite ? " · ⚠ sub-age composite — exact-age limit may differ" : ""}${a.unverified ? " · UNVERIFIED" : ""}`;
+      rangeHint = `${custom ? "Custom" : "Ref"} ${formatLabRange(a, range, unit, alt ? alt.factor : 1)}${exactLabel ? ` · exact age: ${exactLabel}` : composite ? " · ⚠ sub-age composite — exact-age limit may differ" : ""}${a.unverified ? " · UNVERIFIED" : ""}`;
     } else {
       // UNVERIFIED tag on EVERY surface (loop6 u1): even with no range
       // for this band, an unverified analyte says so in the grid.

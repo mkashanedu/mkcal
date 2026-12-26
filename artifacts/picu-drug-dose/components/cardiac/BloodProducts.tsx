@@ -1,7 +1,8 @@
 /**
- * BloodProducts — weight-based post-bypass blood product volumes from
- * the app's existing Pediatric Transfusion protocol, plus post-bypass
- * points from the ICU Cardiac Information Folder.
+ * BloodProducts — weight-based blood product volumes from Harriet
+ * Lane 24e Table 14.15, plus PeadsCal's own general post-bypass
+ * reminders. Targets beyond that table are senior / unit-protocol
+ * decisions and are not stated as figures here.
  *
  * DECLARATION ORDER: module constants first, helpers next, the exported
  * component last. Do not move the component above anything it references
@@ -89,28 +90,28 @@ export function BloodProducts({ isDark }: { isDark: boolean }) {
             "PRBC max rate 2–4 mL/kg/hr; transfuse within 4 hours of leaving the blood bank. Restrictive threshold generally Hb <7 g/dL in stable patients.",
             "FFP 15 mL/kg — unlikely to have significant effect if INR ≤1.6; give promptly after thawing per blood-bank instruction.",
             "Platelet targets: > 50K for bleeding, > 100K pre-surgery. Equivalent unit ≈50 mL; apheresis unit ≈300 mL — never chart bare 'units' without the product type.",
-            "Cryoprecipitate for hypofibrinogenaemia; post-bypass bleeding usually aims fibrinogen ≥150 mg/dL per surgical protocol (<100 mg/dL is late).",
+            "Cryoprecipitate is the product for low fibrinogen (Harriet Lane 24e Table 14.15); the fibrinogen level to aim for after bypass is set by the surgical team — no target figure is stated here, senior / unit protocol confirm.",
             "NO routine premedication (little evidence) — consider antipyretic premedication only for FUTURE transfusions after a febrile reaction.",
           ]}
         />
       </CCard>
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>After bypass — folder points</CTitle>
+        <CTitle isDark={isDark}>After bypass — general reminders</CTitle>
         <CBullets
           isDark={isDark}
           items={[
-            "If drain losses are replaced mL-for-mL, check haemoglobin at least every 6 hours to avoid haemodilution.",
-            "Send a clotting screen as soon as possible on return and correct any abnormal clotting.",
-            "Ionised calcium falls with citrated blood products — monitor frequently and correct during bleeding/transfusion.",
-            "Keep 1 unit of cross-matched blood available in the laboratory while the chest is open and for chest closure.",
-            "If DiGeorge syndrome is not excluded, give IRRADIATED blood only — it takes longer to obtain.",
+            "If drain losses are replaced volume-for-volume, recheck haemoglobin at the frequency the senior team sets so dilution is not missed — no interval figure is stated here.",
+            "Send clotting tests promptly on arrival and correct abnormalities as the senior team directs.",
+            "Citrated blood products lower ionised calcium — monitor it during bleeding and transfusion and correct as directed.",
+            "Keep cross-matched blood available while the chest is open and for closure, in the amount the surgical team directs.",
+            "Until DiGeorge syndrome is excluded, use irradiated blood products as directed — they can take longer to obtain, so order early.",
           ]}
         />
       </CCard>
 
       <CRef isDark={isDark}>
-        Ref: Harriet Lane 24e Tables 14.15–14.16 (volumes/rules) · ICU Cardiac Information Folder, undated (post-bypass points)
+        Ref: Harriet Lane 24e Tables 14.15–14.16 (volumes and giving rules) · post-bypass reminders: PeadsCal own general guidance, senior / unit protocol confirm
       </CRef>
     </View>
   );

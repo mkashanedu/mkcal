@@ -15,6 +15,7 @@ import { Flag, flagCensoredValue, flagLabel, flagValue, qualitativeAlert, qualit
 import { lt } from "@/lib/labI18n";
 import { CustomRanges, LabHistoryEntry, getCustomRange } from "@/lib/labStore";
 import { effectiveRange } from "@/lib/labParse";
+import { formatAgeDays, subAgeRange } from "@/lib/labSubAge";
 import { LabCompareView } from "@/components/lab/LabCompareView";
 
 const ACCENT = "#0D9488";
@@ -226,7 +227,7 @@ export function LabHistoryView({ isDark, lang, history, customs, onDelete, onCle
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: Math.round(14 * ts), fontWeight: "800", color: p.tp }}>{panel.title}</Text>
                 <Text style={{ fontSize: Math.round(11.5 * ts), color: p.tm }}>
-                  {new Date(e.ts).toLocaleString()} · {bandLabel}{e.sex && e.sex !== "unspecified" ? ` · ${e.sex}` : ""}{e.patientLabel ? ` · ${e.patientLabel}` : ""}
+                  {new Date(e.ts).toLocaleString()} · {bandLabel}{e.ageDays !== undefined ? ` · exact age ${formatAgeDays(e.ageDays)}` : ""}{e.sex && e.sex !== "unspecified" ? ` · ${e.sex}` : ""}{e.patientLabel ? ` · ${e.patientLabel}` : ""}
                 </Text>
               </View>
               {confirmDeleteId === e.id ? (
@@ -266,7 +267,13 @@ export function LabHistoryView({ isDark, lang, history, customs, onDelete, onCle
                   );
                 }
                 const custom = getCustomRange(customs, panel.id, a.id, e.band, e.sex ?? "unspecified");
-                const range = effectiveRange(custom, getRange(a, e.band, e.sex ?? "unspecified"), a.flagMode);
+                // Stored exact age re-flags at that age (custom still
+                // wins); no stored age = labelled composite as before.
+                const exact = !custom && e.ageDays !== undefined
+                  ? subAgeRange(a, e.ageDays, e.sex ?? "unspecified") : null;
+                const range = custom
+                  ? effectiveRange(custom, getRange(a, e.band, e.sex ?? "unspecified"), a.flagMode)
+                  : effectiveRange(null, exact ? exact.range : getRange(a, e.band, e.sex ?? "unspecified"), a.flagMode);
                 const censor = e.censored?.[a.id];
                 const f = censor
                   ? flagCensoredValue(a, e.band, v, censor, range)
@@ -275,7 +282,7 @@ export function LabHistoryView({ isDark, lang, history, customs, onDelete, onCle
                   <View key={a.id} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
                     <Text style={{ flex: 1, fontSize: Math.round(12.5 * ts), color: p.tm }}>
                       {a.name}{a.unverified ? " · UNVERIFIED" : ""} · {range ? `${custom ? "Custom lab range" : "Ref"} ${formatLabRange(a, range)}` : formatLabRange(a, range)}
-                      {!custom && isSubAgeComposite(a, e.band, panel.id) ? " · ⚠ sub-age composite" : ""}
+                      {exact ? ` · exact age: ${exact.label}` : !custom && isSubAgeComposite(a, e.band, panel.id) ? " · ⚠ sub-age composite" : ""}
                     </Text>
                     <Text style={{ fontSize: Math.round(12.5 * ts), fontWeight: "700", color: p.tp }}>{censor ?? ""}{v} {a.unit}</Text>
                     {f !== "normal" && f !== "none" ? (

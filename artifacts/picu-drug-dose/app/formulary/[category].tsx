@@ -22,6 +22,7 @@ import {
 import { useTheme } from "@/context/ThemeContext";
 import { useWeight } from "@/context/WeightContext";
 import { matchesDrugQuery } from "@/lib/search";
+import { formatDoseNum } from "@/lib/formatDose";
 
 export default function FormularyCategoryScreen() {
   const { category } = useLocalSearchParams<{ category: string }>();
@@ -188,8 +189,8 @@ export default function FormularyCategoryScreen() {
                   <Feather name="activity" size={12} color={textMuted} style={{ marginRight: 5 }} />
                   <Text style={[styles.dosePreviewText, { color: textMuted, fontFamily: "Inter_400Regular" }]} numberOfLines={1}>
                     {item.dosing[0].perKg
-                      ? `${item.dosing[0].value ?? `${item.dosing[0].min}–${item.dosing[0].max}`} ${item.dosing[0].unit}`
-                      : `${item.dosing[0].value ?? `${item.dosing[0].min}–${item.dosing[0].max}`} ${item.dosing[0].unit} (fixed)`}
+                      ? `${item.dosing[0].value !== undefined ? formatDoseNum(item.dosing[0].value) : `${formatDoseNum(item.dosing[0].min ?? 0)}–${formatDoseNum(item.dosing[0].max ?? 0)}`} ${item.dosing[0].unit}`
+                      : `${item.dosing[0].value !== undefined ? formatDoseNum(item.dosing[0].value) : `${formatDoseNum(item.dosing[0].min ?? 0)}–${formatDoseNum(item.dosing[0].max ?? 0)}`} ${item.dosing[0].unit} (fixed)`}
                     {item.dosing[0].route ? ` · ${item.dosing[0].route}` : ""}
                   </Text>
                 </View>

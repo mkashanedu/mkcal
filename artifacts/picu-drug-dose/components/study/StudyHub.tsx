@@ -4,11 +4,9 @@
  *
  * Lesion topic content comes from constants/studyTopics.ts, derived
  * only from the entries in constants/lesionPathways.ts.
- * Patient Safety topics (also in studyTopics.ts) list codes/topics, not official text:
- codes/topics only; official JCI wording not reproduced (J3).
- * of the JCI Accreditation Standards for Hospitals, 8th Edition
- * (2025), shown in a quoted block with the source line; all teaching
- * text around the quotes is our own wording. Most lesion diagrams
+ * Patient Safety topics (also in studyTopics.ts) list standard
+ * codes and topic titles only; official JCI wording is not
+ * reproduced, and all teaching text is our own wording. Most lesion diagrams
  * are real open-licence anatomical images from Wikimedia Commons
  * (each credited under the image and in the hub's Image Credits);
  * the lesions with no open-licence diagram keep our original,

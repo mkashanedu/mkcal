@@ -65,7 +65,7 @@ function ResultDetail({ label, value, textColor, mutedColor }: { label: string; 
   );
 }
 
-function RecipeCard({ recipe, drug, diluent, vialLabel, isDark, vialConfirmed }: { recipe: RecipeResult; drug: any; diluent: string; vialLabel: string; isDark: boolean; vialConfirmed: boolean }) {
+function RecipeCard({ recipe, drug, diluent, vialLabel, isDark }: { recipe: RecipeResult; drug: any; diluent: string; vialLabel: string; isDark: boolean }) {
   const MUTED = isDark ? "#83ACA1" : C.textMuted;
   const SEC   = isDark ? "#83ACA1" : C.textSecondary;
   const TEXT  = isDark ? "#C9E8DF" : C.text;
@@ -83,8 +83,8 @@ function RecipeCard({ recipe, drug, diluent, vialLabel, isDark, vialConfirmed }:
           <Feather name="droplet" size={11} color={drug.color} />
           <Text style={[styles.recipeItemLabel, { color: drug.color }]}>{drug.name}</Text>
           <Text style={[styles.recipeItemSub, { color: SEC }]}>({vialLabel})</Text>
-          <Text style={[styles.recipeItemValue, { color: drug.color }]}>{vialConfirmed || recipe.undiluted ? `${drugMLStr} mL` : "— mL"}</Text>
-          <Text style={[styles.recipeItemAmt, { color: MUTED }]}>{recipe.totalAmountStr}{vialConfirmed || recipe.undiluted ? "" : " (confirm vial ↓)"}</Text>
+          <Text style={[styles.recipeItemValue, { color: drug.color }]}>{`${drugMLStr} mL`}</Text>
+          <Text style={[styles.recipeItemAmt, { color: MUTED }]}>{recipe.totalAmountStr}</Text>
         </View>
         <View style={styles.recipePlusCol}><Text style={[styles.recipePlus, { color: MUTED }]}>+</Text></View>
         <View style={[styles.recipeItem, { backgroundColor: "#2563EB18", borderColor: "#2563EB40" }]}>
@@ -116,7 +116,7 @@ function RecipeCard({ recipe, drug, diluent, vialLabel, isDark, vialConfirmed }:
           <Text style={styles.recipeWarnText}>RESCALED: labelled preparation is {recipe.sourceVolumeML} mL; shown for a {recipe.syringeML} mL container. Concentration is unchanged but the TOTAL amount differs — label the container with the concentration, not just the total.</Text>
         </View>
       )}
-      {recipe.tooSmall && vialConfirmed && (
+      {recipe.tooSmall && (
         <View style={styles.recipeWarnRow}>
           <Feather name="alert-triangle" size={11} color="#B7791F" />
           <Text style={styles.recipeWarnText}>Drug volume is very small ({drugMLStr} mL) — use a tuberculin syringe for precision</Text>
@@ -150,8 +150,6 @@ export default function InfusionDetailScreen() {
   const [dilutionUnit, setDilutionUnit] = useState<ConcentrationUnit>("mg");
   const [dilutionVol_mL, setDilutionVol_mL]   = useState("50");
   const [syringeML, setSyringeML] = useState<number>(50);
-  const [vialConfirmed, setVialConfirmed] = useState(false);
-  const [vialConcInput, setVialConcInput] = useState("");
   const [guardConfirmed, setGuardConfirmed] = useState(false);
   const [unitSwitchError, setUnitSwitchError] = useState("");
   const [bandLabel, setBandLabel] = useState<string | undefined>(undefined);
@@ -165,19 +163,16 @@ export default function InfusionDetailScreen() {
     setDoseUnit(selectedDrug?.primaryUnit ?? "mcg/kg/min");
     setSelectedConcIdx(0); setConcMode("standard");
     setDilutionAmount(""); setDilutionUnit("mg"); setDilutionVol_mL("50"); setSyringeML(50);
-    setVialConfirmed(false); setVialConcInput(""); setGuardConfirmed(false); setUnitSwitchError("");
+    setGuardConfirmed(false); setUnitSwitchError("");
   });
 
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     // New drug/preparation: default to its LABELLED volume (no silent
-    // bag->syringe rescaling), vial confirmation and guardrail
-    // confirmation start unset.
+    // bag->syringe rescaling); guardrail confirmation starts unset.
     const c = selectedDrug?.standardConcentrations[selectedConcIdx];
     if (c) setSyringeML(c.totalVolume_mL);
-    setVialConfirmed(false);
-    setVialConcInput("");
     setGuardConfirmed(false);
   }, [selectedDrug, selectedConcIdx]);
 
@@ -234,14 +229,10 @@ export default function InfusionDetailScreen() {
     });
   }, [doseNum, doseUnit, weightNum, concentration, selectedDrug]);
 
-  const vialConcOverride = parseFloat(vialConcInput);
   const recipe = useMemo((): RecipeResult | null => {
     if (!selectedDrug || concMode !== "standard") return null;
-    return computeRecipe(
-      selectedDrug, selectedConcIdx, weightNum, syringeML,
-      vialConcOverride > 0 ? vialConcOverride : undefined,
-    );
-  }, [selectedDrug, selectedConcIdx, weightNum, syringeML, concMode, vialConcOverride]);
+    return computeRecipe(selectedDrug, selectedConcIdx, weightNum, syringeML);
+  }, [selectedDrug, selectedConcIdx, weightNum, syringeML, concMode]);
 
   const containerML = concMode === "dilution" ? parseFloat(dilutionVol_mL) || 0 : syringeML;
   const guardrails = useMemo(() => {
@@ -402,8 +393,8 @@ export default function InfusionDetailScreen() {
                           ? formatDoseValue(rangeInCurrentUnit.min)
                           : `${formatDoseValue(rangeInCurrentUnit.min)} – ${formatDoseValue(rangeInCurrentUnit.max)}`)
                       : (selectedDrug.minDose === selectedDrug.maxDose
-                          ? `${selectedDrug.minDose}`
-                          : `${selectedDrug.minDose} – ${selectedDrug.maxDose}`)}
+                          ? formatDoseValue(selectedDrug.minDose)
+                          : `${formatDoseValue(selectedDrug.minDose)} – ${formatDoseValue(selectedDrug.maxDose)}`)}
                   </Text>
                   <Text style={[styles.doseRangeUnit, { color: MUTED }]}>{rangeInCurrentUnit ? doseUnit : selectedDrug.primaryUnit}</Text>
                 </View>
@@ -413,7 +404,7 @@ export default function InfusionDetailScreen() {
                 <TouchableOpacity style={styles.typicalBtn} onPress={() => { setDoseInput(String(resolvedRange?.typicalDose)); setDoseUnit(selectedDrug.primaryUnit); setUnitSwitchError(""); }}>
                   <Feather name="zap" size={12} color={selectedDrug.color} />
                   <Text style={[styles.typicalBtnText, { color: selectedDrug.color }]}>
-                    Typical: {resolvedRange?.typicalDose} {selectedDrug.primaryUnit}
+                    Typical: {formatDoseValue(resolvedRange?.typicalDose ?? 0)} {selectedDrug.primaryUnit}
                   </Text>
                 </TouchableOpacity>
               )}
@@ -436,12 +427,12 @@ export default function InfusionDetailScreen() {
                 <View style={styles.unitRow}>
                   {selectedDrug.selectableBands.map((b) => (
                     <TouchableOpacity key={b.label} style={[styles.unitChip, { borderColor: BORDER, backgroundColor: BG }, (bandLabel ?? selectedDrug.selectableBands![0].label) === b.label && { backgroundColor: selectedDrug.color, borderColor: selectedDrug.color }]} onPress={() => setBandLabel(b.label)}>
-                      <Text style={[styles.unitChipText, { color: SEC }, (bandLabel ?? selectedDrug.selectableBands![0].label) === b.label && { color: "#fff", fontWeight: "700" }]}>{b.label}: {b.minDose}–{b.maxDose}</Text>
+                      <Text style={[styles.unitChipText, { color: SEC }, (bandLabel ?? selectedDrug.selectableBands![0].label) === b.label && { color: "#fff", fontWeight: "700" }]}>{b.label}: {formatDoseValue(b.minDose)}–{formatDoseValue(b.maxDose)}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
               )}
-              {!!resolvedRange?.label && <Text style={[styles.rangeNote, { color: TEXT, fontWeight: "700" }]}>Band applied: {resolvedRange.label} ({resolvedRange.minDose}–{resolvedRange.maxDose} {selectedDrug.primaryUnit}){resolvedRange.note ? " — " + resolvedRange.note : ""}</Text>}
+              {!!resolvedRange?.label && <Text style={[styles.rangeNote, { color: TEXT, fontWeight: "700" }]}>Band applied: {resolvedRange.label} ({formatDoseValue(resolvedRange.minDose)}–{formatDoseValue(resolvedRange.maxDose)} {selectedDrug.primaryUnit}){resolvedRange.note ? " — " + resolvedRange.note : ""}</Text>}
               {!!resolvedRange?.warning && <Text style={[styles.rangeNote, { color: "#B91C1C", fontWeight: "700" }]} accessibilityRole="alert">{resolvedRange.warning}</Text>}
               {!!selectedDrug.rangeNote && (
                 <Text style={[styles.rangeNote, { color: MUTED }]}>{selectedDrug.rangeNote}</Text>
@@ -613,29 +604,6 @@ export default function InfusionDetailScreen() {
                   </Text>
                 </View>
 
-                {recipe && !recipe.undiluted && (
-                  <View style={[styles.vialConfirmBox, { borderColor: vialConfirmed ? selectedDrug.color : "#D97706", backgroundColor: BG }]}>
-                    <TouchableOpacity style={styles.vialConfirmRow} onPress={() => setVialConfirmed((v) => !v)} activeOpacity={0.8}>
-                      <Feather name={vialConfirmed ? "check-square" : "square"} size={18} color={vialConfirmed ? selectedDrug.color : "#D97706"} />
-                      <Text style={[styles.vialConfirmText, { color: TEXT }]}>
-                        I checked the vial in hand: {recipe.vialConcUsed} {recipe.vialUnit}/mL. Draw-up mL is calculated from THIS strength.
-                      </Text>
-                    </TouchableOpacity>
-                    <View style={styles.vialOverrideRow}>
-                      <Text style={[styles.vialOverrideLabel, { color: MUTED }]}>Different vial? Enter its strength ({recipe.vialUnit}/mL):</Text>
-                      <TextInput
-                        style={[styles.vialOverrideInput, { borderColor: BORDER, color: TEXT }]}
-                        value={vialConcInput}
-                        onChangeText={(t) => { setVialConcInput(t); setVialConfirmed(false); }}
-                        keyboardType="decimal-pad"
-                        placeholder={String(selectedDrug.standardConcentrations[selectedConcIdx]?.vialConc_per_mL ?? selectedDrug.vialConc_per_mL)}
-                        placeholderTextColor={MUTED}
-                        selectTextOnFocus
-                      />
-                    </View>
-                  </View>
-                )}
-
                 {recipe === null && weightNum <= 0 && (
                   <View style={[styles.recipePlaceholder, { backgroundColor: BG, borderColor: BORDER }]}>
                     <Feather name="info" size={14} color={MUTED} />
@@ -653,7 +621,7 @@ export default function InfusionDetailScreen() {
                 )}
 
                 {recipe?.isValid && !recipe.tooConcentrated && (
-                  <RecipeCard recipe={recipe} drug={selectedDrug} diluent={selectedDrug.diluent} vialLabel={selectedDrug.standardConcentrations[selectedConcIdx]?.vialLabel ?? selectedDrug.vialLabel} isDark={isDark} vialConfirmed={vialConfirmed} />
+                  <RecipeCard recipe={recipe} drug={selectedDrug} diluent={selectedDrug.diluent} vialLabel={selectedDrug.standardConcentrations[selectedConcIdx]?.vialLabel ?? selectedDrug.vialLabel} isDark={isDark} />
                 )}
               </View>
             )}
@@ -892,12 +860,6 @@ const styles = StyleSheet.create({
   dilutionUnitRow: { flexDirection: "row", gap: 6, marginTop: 6 },
   dilutionUnitChip: { borderWidth: 1.5, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
   dilutionUnitChipText: { fontSize: 12, fontWeight: "600" },
-  vialConfirmBox: { borderWidth: 1.5, borderRadius: 12, padding: 12, marginBottom: 12, gap: 10 },
-  vialConfirmRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  vialConfirmText: { flex: 1, fontSize: 13, fontWeight: "600", lineHeight: 18 },
-  vialOverrideRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  vialOverrideLabel: { flex: 1, fontSize: 12 },
-  vialOverrideInput: { borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15, fontWeight: "700", minWidth: 80, textAlign: "center" },
   guardBox: { borderRadius: 12, padding: 12, marginTop: 10, gap: 8, borderWidth: 1.5 },
   guardDanger: { backgroundColor: "#FEF2F2", borderColor: "#DC2626" },
   guardWarn: { backgroundColor: "#FFFBEB", borderColor: "#D97706" },

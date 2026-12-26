@@ -39,7 +39,7 @@ export function ClinicalDiagram({ kind, isDark }: { kind: ClinicalDiagramKind; i
           <Path d="M150 72 L178 88" stroke={stroke} strokeWidth={2.2} strokeLinecap="round" />
           <Path d="M150 85 C 185 60, 205 60, 235 78 C 262 94, 262 118, 235 128 C 205 140, 180 132, 165 112 C 155 99, 150 92, 150 85" fill={teal + "30"} stroke={teal} strokeWidth={1.5} />
           <Path d="M150 85 C 150 100, 145 118, 128 126 C 105 136, 82 128, 74 108 C 67 90, 78 70, 98 64 C 122 57, 145 66, 150 85" fill={teal + "18"} stroke={teal} strokeWidth={1.5} />
-          {label(110, 152, "Plateau < 28 · Driving ≤ 15 cmH₂O", red, 9)}
+          {label(110, 152, "PALICC-2: Plateau < 28 · Driving ≤ 15 cmH₂O", red, 9)}
           {label(215, 40, "Lungs", teal)}
         </>
       )}

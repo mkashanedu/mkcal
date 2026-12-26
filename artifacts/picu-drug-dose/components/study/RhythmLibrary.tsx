@@ -7,7 +7,7 @@
  *
  * Recognition points are universally standard ECG criteria only.
  * A first-action line is given ONLY where this app already carries
- * verified content — the Emergency tab's PALS shock energies, the
+ * verified content — shock energies verified in Harriet Lane 24e, the
  * JET crisis card and the Pacing Helper. Everywhere else the action
  * is "recognise + escalate/call for help"; no dose is invented here.
  *
@@ -211,7 +211,7 @@ const RHYTHMS: RhythmInfo[] = [
       "Classic in the first days after congenital cardiac surgery",
       "Loss of AV synchrony drops cardiac output in the post-op heart",
     ],
-    action: "Follow the JET crisis card (Cardiac hub): cool to 35 °C, correct K⁺/Mg²⁺ aggressively, amiodarone first-line per the formulary — consultant-led.",
+    action: "Follow the JET card (Cardiac hub): correct potassium/magnesium to senior-set targets, treat fever and pain, and let the consultant choose drug, temperature and pacing strategy — no cooling or electrolyte figure is stated here.",
   },
   {
     id: "pvcs",
@@ -237,7 +237,7 @@ const RHYTHMS: RhythmInfo[] = [
       "Fast, wide-complex",
       "Associated with a prolonged QT interval",
     ],
-    action: "Emergency: if pulseless (or unstable polymorphic VT) → unsynchronised defibrillation 2 J/kg first, then 4 J/kg, then ≥4 J/kg (max 10 J/kg, capped at 200 J adult max) + CPR — the same PALS sequence as VF. Magnesium sulfate 25–50 mg/kg IV (max 2 g), stop QT-prolonging drugs, correct potassium (and other electrolytes), and get expert help immediately. With a pulse and stable: magnesium, stop the QT culprit, correct K⁺/electrolytes and urgent cardiology/consultant management — do not shock a stable perfusing rhythm.",
+    action: "Emergency: if pulseless (or unstable polymorphic VT) → unsynchronised defibrillation 2 J/kg first, then 4 J/kg, then ≥4 J/kg (max 10 J/kg, capped at 200 J adult max) + CPR — the same PALS sequence as VF. Magnesium sulfate per the formulary / Emergency tab (dose not restated here), stop QT-prolonging drugs, correct potassium (and other electrolytes), and get expert help immediately. With a pulse and stable: magnesium, stop the QT culprit, correct K⁺/electrolytes and urgent cardiology/consultant management — do not shock a stable perfusing rhythm.",
   },
 ];
 
@@ -313,8 +313,10 @@ export function RhythmLibrary({ isDark }: { isDark: boolean }) {
           </Text>
         </View>
         <Text style={{ fontSize: Math.round(11 * ts), color: p.tm, marginTop: 10 }}>
-          Strips are schematic training traces. Shock energies, the JET card and the Pacing Helper referenced
-          above are this app's own verified content (Emergency tab · Cardiac hub).
+          Strips are schematic training traces and rate ranges are recognition aids, not treatment
+          thresholds. Shock energies are verified in Harriet Lane 24e (defibrillation and synchronised
+          cardioversion); the JET card and Pacing Helper are PeadsCal general guidance — senior / unit
+          protocol confirm for the individual child.
         </Text>
       </CCard>
     </View>

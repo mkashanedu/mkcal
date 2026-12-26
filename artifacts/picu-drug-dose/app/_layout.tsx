@@ -173,15 +173,21 @@ export default function RootLayout() {
               <FavoritesProvider>
                 <HistoryProvider>
                 <DrawerProvider>
-                  <GestureHandlerRootView>
-                    <KeyboardProvider>
-                      <WebIconFonts />
-                      <RootLayoutNav />
-                      <DisclaimerModal />
-                      <AppDrawer />
-                      <SyncBridge />
-                      <StartupRedirect />
-                    </KeyboardProvider>
+                  <GestureHandlerRootView style={{ flex: 1, alignItems: "center", backgroundColor: "#041B16" }}>
+                    {/* Desktop guard (2026-12-22): the app is a phone layout —
+                        on a wide screen it stays a centred column instead of
+                        stretching edge to edge. On phones width is 100%, so
+                        nothing changes. */}
+                    <View style={{ flex: 1, width: "100%", maxWidth: 600 }}>
+                      <KeyboardProvider>
+                        <WebIconFonts />
+                        <RootLayoutNav />
+                        <DisclaimerModal />
+                        <AppDrawer />
+                        <SyncBridge />
+                        <StartupRedirect />
+                      </KeyboardProvider>
+                    </View>
                   </GestureHandlerRootView>
                 </DrawerProvider>
                 </HistoryProvider>

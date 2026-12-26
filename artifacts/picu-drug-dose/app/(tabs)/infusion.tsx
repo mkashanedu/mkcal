@@ -228,8 +228,8 @@ export default function InfusionScreen() {
             </Text>
             <Text style={[styles.hintSubtitle, { color: MUTED }]}>
               Tap any drug above to open its calculator. Every calculator checks the dose
-              against its displayed range and absolute caps, and asks you to confirm the
-              vial strength before showing draw-up volume.
+              against its displayed range and absolute caps, and shows the stock vial
+              used for the draw-up volume — check it matches your vial label.
             </Text>
           </View>
 

@@ -36,7 +36,7 @@ const TILES: PcicuTile[] = [
   },
   {
     key: "handover",
-    title: "STICH Handover",
+    title: "Theatre-to-ICU Handover",
     subtitle: "Theatre → ICU handover · technology transfer · nurse & registrar must-dos",
     icon: "repeat",
     color: "#0D9488",
@@ -44,7 +44,7 @@ const TILES: PcicuTile[] = [
   {
     key: "jet",
     title: "JET Protocol",
-    subtitle: "Junctional ectopic tachycardia — cooling · electrolytes · amiodarone",
+    subtitle: "Junctional ectopic tachycardia — recognise · electrolytes · senior options",
     icon: "activity",
     color: "#DC2626",
   },
@@ -58,28 +58,28 @@ const TILES: PcicuTile[] = [
   {
     key: "postop-htn",
     title: "Post-Op Hypertension",
-    subtitle: "BP limits · esmolol & SNP titration · centile table",
+    subtitle: "Set limits with the team · drug ranges with sources",
     icon: "trending-up",
     color: "#B45309",
   },
   {
     key: "pht-crisis",
     title: "Pulmonary Hypertension Crisis",
-    subtitle: "Crisis signs · fentanyl · hand-ventilate 100% O2",
+    subtitle: "Crisis signs · oxygen · inhaled nitric oxide",
     icon: "wind",
     color: "#7C3AED",
   },
   {
     key: "pacing",
     title: "Epicardial Pacing Helper",
-    subtitle: "Modes DDD · VVI · AAI · hourly record · threshold checks",
+    subtitle: "Modes DDD · VVI · AAI · pacing record · threshold checks",
     icon: "zap",
     color: "#0369A1",
   },
   {
     key: "drain-tracker",
     title: "Chest Drain Tracker",
-    subtitle: "Drain losses mL/kg · 10 mL/kg/hr alert · removal analgesia",
+    subtitle: "Drain losses by weight · loss-rate alerts · removal care",
     icon: "clipboard",
     color: "#0369A1",
   },
@@ -167,13 +167,13 @@ export function PcicuHub({ isDark }: { isDark: boolean }) {
   return (
     <View style={{ gap: 12 }}>
       <CScreenHead isDark={isDark} color="#E53E3E" kicker="PCICU · CARDIAC SURGERY">
-        Post-op cardiac surgery tools — lesion pathways, handover, pacing, drains and problem cards. Lesion pathways are PeadsCal's own general guidance (Nelson 22e / Harriet Lane 24e as reference texts, specialist review pending); the remaining problem cards are older unit-folder-derived material, labelled per card and not yet rewritten.
+        Post-op cardiac surgery tools — lesion pathways, handover, pacing, drains and problem cards. These cards are PeadsCal's own general guidance (Nelson 22e / Harriet Lane 24e as reference texts where cited, specialist review pending); they do not replace senior or unit-protocol decisions for the individual child.
       </CScreenHead>
       {TILES.map((tile) => (
         <PcicuTileCard key={tile.key} isDark={isDark} tile={tile} />
       ))}
       <CRef isDark={isDark}>
-        References: lesion pathways — Nelson 22e · Harriet Lane 24e (specialist review pending); other cards — ICU Cardiac Information Folder (undated — labelled per card) · Harriet Lane 24e · AHA PALS 2025
+        References: PeadsCal own general guidance · Harriet Lane 24e / Nelson 22e where a card cites them (specialist review pending) · targets and doses not cited on a card: senior / unit protocol confirm
       </CRef>
     </View>
   );

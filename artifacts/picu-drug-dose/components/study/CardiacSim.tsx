@@ -337,7 +337,7 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
             <CTitle isDark={isDark} color={ACCENT}>Case Actions</CTitle>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {(c.kind === "jet" || c.kind === "lcos") ? (
-                <ActionToggle isDark={isDark} label="Cool to 35 °C (paralysed)" on={st.cooled} onPress={() => set({ cooled: !st.cooled })} />
+                <ActionToggle isDark={isDark} label="Temperature control, consultant-led (sim, paralysed)" on={st.cooled} onPress={() => set({ cooled: !st.cooled })} />
               ) : null}
               {c.kind === "jet" ? (
                 <>
@@ -352,7 +352,7 @@ export function CardiacSim({ isDark }: { isDark: boolean }) {
                 </>
               ) : null}
               {(c.kind === "lcos" || c.kind === "tamponade") ? (
-                <ActionToggle isDark={isDark} label="Fluid bolus 5–10 mL/kg (this step)" on={st.fluidBolus} onPress={() => set({ fluidBolus: !st.fluidBolus })} />
+                <ActionToggle isDark={isDark} label="Cautious fluid bolus 5–10 mL/kg, HL Table 1.4 (sim step)" on={st.fluidBolus} onPress={() => set({ fluidBolus: !st.fluidBolus })} />
               ) : null}
               <ActionToggle
                 isDark={isDark}

@@ -700,7 +700,7 @@ export function VentSim({ isDark, onOpenTopic }: { isDark: boolean; onOpenTopic:
             ["Ppeak (PC) = Pinsp + PEEP", state.settings.mode === "pressure" ? `${state.settings.pinsp} + ${state.settings.peep} = ${r.pip.toFixed(0)} cmH₂O` : `measured ${r.pip.toFixed(0)} cmH₂O (volume mode)`],
             ["Minute ventilation = f × Vt ÷ 1000", r.spontRate > 0 ? `${st.rate} × ${Math.round(r.vtMl)} + ${r.spontRate} × ${Math.round(r.spontVtMl)} mL (supported) = ${r.mvL.toFixed(2)} L/min` : `${r.totalRate} × ${Math.round(r.vtMl)} mL = ${r.mvL.toFixed(2)} L/min`],
             ["Alveolar MV = (Vt − Vd) × f ÷ 1000", r.spontRate > 0 ? `(${Math.round(r.vtMl)} − ${r.vdMl}) × ${st.rate} + (${Math.round(r.spontVtMl)} − ${r.vdMl}) × ${r.spontRate} = ${r.vaL.toFixed(2)} L/min` : `(${Math.round(r.vtMl)} − ${r.vdMl}) × ${r.totalRate} = ${r.vaL.toFixed(2)} L/min`],
-            ["Dead space ≈ 2 mL/kg (anatomic)", `${r.anatomicVdMl.toFixed(0)} mL anatomic · ${r.vdMl} mL total model (incl. circuit/HME) · Vd/Vt ${r.vdVt.toFixed(2)}`],
+            ["Dead space ≈ 2 mL/kg (simulator model assumption, not a patient target)", `${r.anatomicVdMl.toFixed(0)} mL anatomic · ${r.vdMl} mL total model (incl. circuit/HME) · Vd/Vt ${r.vdVt.toFixed(2)}`],
             ["MAP = Ti/(Ti+Te) × (Ppeak − PEEP) + PEEP", `${r.map.toFixed(1)} cmH₂O`],
             ["Static compliance = Vt ÷ (Pplat − PEEP)", `${r.cstat.toFixed(1)} mL/cmH₂O`],
             ["Dynamic compliance = Vt ÷ (Ppeak − PEEP)", `${r.cdyn.toFixed(1)} mL/cmH₂O`],

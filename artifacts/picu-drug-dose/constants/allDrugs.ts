@@ -10,8 +10,31 @@ import { CONVERTED_DRUGS } from "./formularyConverted";
 import { applyPopulationCeilings } from "./populationCeiling";
 import { applyClinicalSafetyPatches } from "./clinicalSafetyPatches";
 
-const norm = (s: string) =>
-  s.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+// Spelling-variant canon (2026-12-22 second-review fix): the same drug
+// under its British/US spelling (Aciclovir vs Acyclovir, Adrenaline vs
+// Epinephrine, …) is ONE drug — a converted entry that only differs by
+// spelling from a hand-checked entry is a duplicate and is dropped.
+const VARIANTS: Record<string, string> = {
+  aciclovir: "acyclovir",
+  adrenaline: "epinephrine",
+  noradrenaline: "norepinephrine",
+  paracetamol: "acetaminophen",
+  salbutamol: "albuterol",
+  frusemide: "furosemide",
+  lignocaine: "lidocaine",
+  amoxycillin: "amoxicillin",
+  ciclosporin: "cyclosporine",
+  suxamethonium: "succinylcholine",
+  cefalexin: "cephalexin",
+  phenobarbitone: "phenobarbital",
+  rifampicin: "rifampin",
+  chlorphenamine: "chlorpheniramine",
+};
+const norm = (s: string) => {
+  let out = s.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  for (const [a, b] of Object.entries(VARIANTS)) out = out.replace(new RegExp(`\\b${a}\\b`, "g"), b);
+  return out;
+};
 
 const seen = new Set(BASE_DRUGS.map((d) => norm(d.name)));
 const converted = CONVERTED_DRUGS.filter((d) => {

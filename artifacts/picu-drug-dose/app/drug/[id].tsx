@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 import { CATEGORIES, DRUGS, calculateDose } from "@/constants/allDrugs";
-import { INFUSION_DRUGS, computeRecipe } from "@/constants/infusions";
+import { INFUSION_DRUGS, computeRecipe, formatDoseValue } from "@/constants/infusions";
 import { useTheme } from "@/context/ThemeContext";
 import { useWeight, usePatientChangeReset } from "@/context/WeightContext";
 import { useFavorites } from "@/context/FavoritesContext";
@@ -691,7 +691,7 @@ export default function DrugDetailScreen() {
                   {infusionMatch.name} infusion
                 </Text>
                 <Text style={{ fontSize: 12.5, color: isDark ? "#A8B8DC" : "#4A5568", fontFamily: "Inter_400Regular", marginTop: 2 }}>
-                  {infusionMatch.minDose}–{infusionMatch.maxDose} {infusionMatch.primaryUnit} · {infusionMatch.standardConcentrations.length} standard concentrations
+                  {formatDoseValue(infusionMatch.minDose)}–{formatDoseValue(infusionMatch.maxDose)} {infusionMatch.primaryUnit} · {infusionMatch.standardConcentrations.length} standard concentrations
                 </Text>
                 {(() => {
                   const r = computeRecipe(infusionMatch, 0, weight, 50);

@@ -1,7 +1,14 @@
 /**
- * DrainTracker — interactive chest-drain charting plus the folder's
- * drain-loss thresholds, drain care, tamponade signs and drain-removal
- * analgesia guideline.
+ * DrainTracker — interactive chest-drain charting, drain care,
+ * tamponade signs and drain-removal care.
+ *
+ * PeadsCal's own general guidance. The rolling-window alert triggers
+ * in lib/drainTracker are app alert triggers, not published
+ * thresholds: no post-op drain-loss threshold was verified against
+ * Harriet Lane 24e, so the card labels them as triggers and tells
+ * the user to escalate earlier whenever concerned and to confirm
+ * thresholds with senior / unit protocol. No drug dose for drain
+ * removal is stated here.
  *
  * DECLARATION ORDER: module constants first, helpers next, the exported
  * component last. Do not move the component above anything it references
@@ -506,7 +513,7 @@ export function DrainTracker({ isDark }: { isDark: boolean }) {
           isDark={isDark}
           color="#DC2626"
           title="Call the surgeon"
-          text={`Worst 60-min loss in this chart ${windows.worst60MlPerKg.toFixed(1)} mL/kg across all drains (≥10), window ended ${formatDateTime(windows.worst60EndMs)}${nowMs - windows.worst60EndMs > 60 * 60000 ? " — this window is NOT in the last hour (late-charted or earlier loss): confirm the surgeon was informed at the time" : ""} — folder guideline: 10 mL/kg/hour in the first hour is the absolute indication to call the surgeon. A small later entry does not clear this alert.`}
+          text={`Worst 60-min loss in this chart ${windows.worst60MlPerKg.toFixed(1)} mL/kg across all drains (≥10), window ended ${formatDateTime(windows.worst60EndMs)}${nowMs - windows.worst60EndMs > 60 * 60000 ? " — this window is NOT in the last hour (late-charted or earlier loss): confirm the surgeon was informed at the time" : ""} — this is the app alert trigger (10 mL/kg/hour over a rolling hour), not a published threshold — call the surgeon now, and confirm your unit threshold with senior / unit protocol. A small later entry does not clear this alert.`}
         />
       ) : null}
 
@@ -515,19 +522,19 @@ export function DrainTracker({ isDark }: { isDark: boolean }) {
           isDark={isDark}
           color="#D97706"
           title="Surgical review"
-          text={`Worst 30-min loss in this chart ${windows.worst30MlPerKg.toFixed(1)} mL/kg across all drains (≥5), window ended ${formatDateTime(windows.worst30EndMs)}${nowMs - windows.worst30EndMs > 30 * 60000 ? " — this window is NOT in the last 30 min (late-charted or earlier loss): confirm surgical review happened" : ""} — folder guideline: 5 mL/kg at 30 minutes post-op should get a surgical review. Do not wait for the clotting profile.`}
+          text={`Worst 30-min loss in this chart ${windows.worst30MlPerKg.toFixed(1)} mL/kg across all drains (≥5), window ended ${formatDateTime(windows.worst30EndMs)}${nowMs - windows.worst30EndMs > 30 * 60000 ? " — this window is NOT in the last 30 min (late-charted or earlier loss): confirm surgical review happened" : ""} — this is the app alert trigger, not a published threshold — get a surgical review now, do not wait for the clotting profile, and confirm your unit threshold with senior / unit protocol.`}
         />
       ) : null}
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>Drain-loss thresholds (folder guideline — undated, unverified against HL/Nelson)</CTitle>
+        <CTitle isDark={isDark}>Drain-loss alerts — app triggers, senior / unit protocol confirm</CTitle>
         <CBullets
           isDark={isDark}
           items={[
-            "Call the surgeon: drain loss of 10 mL/kg/hour in the first hour (tracker: any rolling 60-min sum ≥10 mL/kg, all drains).",
-            "Surgical review: 5 mL/kg loss at 30 minutes post-op (tracker: any rolling 30-min sum ≥5 mL/kg). Do not wait for the clotting profile — if concerned, speak to the intensive care consultant.",
-            "Keep a close eye on drain losses every hour and on overall fluid balance.",
-            "If replacing losses mL-for-mL, check the child's haemoglobin (even on a gas) at least every 6 hours to avoid haemodilution.",
+            "Red alert trigger: loss of 10 mL/kg/hour over any rolling hour, summed across all drains — call the surgeon. This trigger is built into the app; it is not a Harriet Lane 24e threshold, so confirm the threshold your unit uses and escalate earlier whenever you are concerned.",
+            "Amber alert trigger: loss reaching the app trigger over a rolling half hour, summed across all drains — get a surgical review and do not wait for the clotting profile. Confirm your unit threshold with senior / unit protocol.",
+            "Watch drain losses and overall fluid balance closely, at the frequency the senior team sets.",
+            "If losses are replaced volume-for-volume, recheck haemoglobin at the frequency the senior team sets so dilution is not missed — no interval figure is stated here.",
           ]}
         />
       </CCard>
@@ -537,13 +544,11 @@ export function DrainTracker({ isDark }: { isDark: boolean }) {
         <CBullets
           isDark={isDark}
           items={[
-            "Drains on low-grade suction < 5 kPa, positioned on the floor in stands, water level at zero or above, marked at the current fluid level on return.",
-            "Label each drain by site (pleural left/right, mediastinal, pericardial) — never 1, 2, 3.",
-            "In the first 4–6 hours check and manually manipulate drains every 10–15 minutes or they will block.",
-            "Clear by gently tapping with a metal drain clamp or gentle milking.",
-            "Violent stripping with roller clamps ONLY if the drain is blocked with impending tamponade (stripping generates high negative pressures — pain and more bleeding).",
-            "Note any air leak.",
-            "Keep drains unkinked and positioned to promote drainage.",
+            "Drains on suction at the level prescribed, bottles in stands below the child, water level and current fluid level marked on arrival — no suction figure is stated here, senior / unit protocol confirm.",
+            "Label every drain by site (pleural left/right, mediastinal, pericardial) — never by number alone.",
+            "Early after surgery drains block easily: check them frequently and keep them patent by the gentle method your unit teaches — no interval figure is stated here.",
+            "Forceful stripping generates high negative pressure, pain and more bleeding: only if a blocked drain threatens tamponade and senior staff direct it.",
+            "Note and report any air leak, and keep tubing unkinked and positioned to drain.",
           ]}
         />
       </CCard>
@@ -553,63 +558,36 @@ export function DrainTracker({ isDark }: { isDark: boolean }) {
         color="#DC2626"
         title="Cardiac tamponade — signs"
         items={[
-          "Rising filling pressures (CVP, LAP).",
+          "Filling pressures climbing (central venous, and left atrial if monitored).",
           "Tachycardia.",
-          "Then hypotension and loss of cardiac output.",
-          "Typically after drains that were draining suddenly stop (blocked).",
-          "Confirm with echocardiogram if suspected (not if output already lost).",
-          "Treatment is to re-open the chest and ensure drain patency.",
+          "Then blood pressure and cardiac output fall.",
+          "Classically after drains that were draining suddenly stop, suggesting blockage.",
+          "Echocardiogram can confirm it if the child is stable enough — do not delay escalation for imaging if output is already lost.",
+          "Treatment is surgical: re-open the chest and restore drain patency.",
         ]}
       />
 
       <CCard isDark={isDark}>
-        <CTitle isDark={isDark}>Drain removal analgesia (local guideline)</CTitle>
-        <CBody isDark={isDark} style={{ marginBottom: 8 }}>Topical — consider for intubated and extubated children.</CBody>
+        <CTitle isDark={isDark}>Drain removal — comfort and safety</CTitle>
+        <CBody isDark={isDark} style={{ marginBottom: 8 }}>
+          Analgesia and sedation for drain removal are prescribed for the individual child from the formulary and unit protocol. No drug, dose, fasting or age figure is stated on this card — senior / unit protocol confirm.
+        </CBody>
         <CBullets
           isDark={isDark}
           items={[
-            "LAT solution (lidocaine 4%, adrenaline 0.1%, tetracaine 0.5%): 1–3 years max 2 mL; over 3 years max 3 mL. Apply 30 minutes before the procedure by dropping from a syringe onto the site, secure with an easy-to-remove dressing, remains effective 15 minutes after removal — test the area by touch before the procedure.",
-            "EMLA cream (under 1 year): apply a large blob to the site(s) under an occlusive dressing 2 hours before the procedure; remains effective for up to 15 minutes. Dose (per EMLA 5% SmPC / product monograph — the folder's own dose line contains a mg/g unit error): neonates 0–3 months (term, at least 37 weeks) or under 5 kg: up to 1 g on max 10 cm² for 1 hour, one application only in 24 hrs; infants 3–12 months and over 5 kg: up to 2 g on max 20 cm² for 1 hour (max 4 hrs). Do not use in infants up to 12 months who are receiving methaemoglobin-inducing agents.",
-          ]}
-        />
-        <CTitle isDark={isDark} color={ACCENT}>Intubated patients</CTitle>
-        <CBullets
-          isDark={isDark}
-          items={[
-            "No fasting needed — aspirate the NG/gastrostomy tube.",
-            "Morphine bolus 20–100 micrograms/kg ± midazolam bolus 50–100 micrograms/kg.",
-            "OR fentanyl bolus 1–3 micrograms/kg ± midazolam 50–100 micrograms/kg.",
-            "Ensure adequate monitoring and ventilator support — the bolus may cause apnoea.",
-          ]}
-        />
-        <CTitle isDark={isDark} color={ACCENT}>Extubated patients — fasting</CTitle>
-        <CBullets
-          isDark={isDark}
-          items={[
-            "Fast 6 hours after food, 4 hours after milk, 2 hours after clear fluids (no fizzy drinks or fresh fruit juice) before drug administration.",
-            "Sucrose for babies up to 3 months: 1 mL of 24% sucrose orally via syringe 2 minutes before the procedure.",
-            "Under 2 years: ketamine IV 0.5–2.0 mg/kg, or a bolus of NCA fentanyl, or a bolus of NCA morphine.",
-            "Over 2 years: propofol IV 1.0–2.0 mg/kg (airway provision necessary) or ketamine 0.5–2.0 mg/kg.",
-            "Sevoflurane — anaesthetist or ICU trainee/consultant only.",
-            "Entonox (50% nitrous oxide / 50% oxygen) for children over 6 years — trained personnel only.",
-          ]}
-        />
-        <CTitle isDark={isDark} color={ACCENT}>Equipment</CTitle>
-        <CBullets
-          isDark={isDark}
-          items={[
-            "Pre-bagged drain removal equipment if available.",
-            "Trolley + adequate lighting + adjustable cot at the bedside.",
-            "Sharps container, plastic apron, non-sterile gloves.",
-            "Adhesive remover pads, protective inco pad, dressing pack, suture removal pack, sterile scissors, gauze swabs (± jelonet), 2 × 0.9% saline ampoules, steri-strips, Opsite post-op dressing.",
-            "Clinical waste bags + crystals for drain fluid (sluice).",
-            "If an anaesthetic agent is used, arrange timing with the anaesthetist.",
+            "Plan it: agree timing, who will be present, and what analgesia or sedation is prescribed before equipment is opened.",
+            "Topical anaesthetic preparations are an option for some children; product, amount and application time follow the product information and unit protocol.",
+            "For an intubated child, aspirate the gastric tube as directed and ensure monitoring and ventilator support are ready, because sedation boluses can cause apnoea.",
+            "For an extubated child, confirm fasting with the anaesthetist or senior team for that child's feed type before sedating drugs are given.",
+            "Sucrose, inhaled agents and other comfort measures are used only where unit protocol and trained staff support them.",
+            "Equipment ready beforehand: trolley, good lighting, adjustable cot, sharps container, gloves and apron, adhesive remover, dressing and suture-removal packs, sterile scissors and gauze, saline, adhesive strips and a post-op dressing.",
+            "Dispose of drain fluid and clinical waste by your unit's sluice procedure.",
           ]}
         />
       </CCard>
 
       <CRef isDark={isDark}>
-        Ref: ICU Cardiac Information Folder (undated — thresholds folder-derived, not in Harriet Lane 24e) — General post-op guidelines (chest drain management); Analgesia for Chest Drain Removal in ICU (local guideline). EMLA cream dosing per EMLA 5% SmPC / product monograph (folder dose line corrected).
+        Ref: PeadsCal own general guidance (specialist review pending) · rolling-window figures are app alert triggers, not Harriet Lane 24e thresholds — thresholds, suction, analgesia and fasting: senior / unit protocol confirm.
       </CRef>
     </View>
   );
