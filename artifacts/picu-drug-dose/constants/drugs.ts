@@ -1815,7 +1815,7 @@ export const DRUGS: Drug[] = [
   {
     id: "suxamethonium",
     name: "Suxamethonium",
-    genericName: "Succinylcholine — Scoline / Kinz",
+    genericName: "Succinylcholine (Scoline)",
     highAlert: true,
     category: "nmbd",
     indications: ["Rapid sequence intubation (RSI) — 1st choice for short procedure", "Laryngospasm", "Emergency intubation requiring rapid onset"],
@@ -1873,7 +1873,7 @@ export const DRUGS: Drug[] = [
   {
     id: "ketamine-rsi",
     name: "Ketamine (RSI / Induction)",
-    genericName: "Kinz — RSI induction agent",
+    genericName: "RSI induction agent",
     highAlert: true,
     category: "nmbd",
     indications: ["RSI induction (hemodynamically unstable patients)", "Procedural sedation induction", "Status asthmaticus with intubation"],
@@ -4041,13 +4041,13 @@ export const DRUGS: Drug[] = [
     highAlert: true,
     indications: ["Complicated parapneumonic effusion / empyema — intrapleural fibrinolysis (local protocol only)"],
     doses: [
-      { value: 10000, unit: "units/kg", perKg: true, route: "Intrapleural via chest drain", frequency: "Once daily × 3 days (local protocol)", label: "Local protocol — neonate/infant under 1 year (standing local-protocol decision)", maxAgeMonths: 12, maxAgeExclusive: true, maxDose: "250000 units/dose", maxSingleDose_num: 250000, notes: "LOCAL PROTOCOL dose kept by unit decision. NOTE: this under-1-year figure is BELOW the unit sheet range 15,000–25,000 units/kg intrapleural (maximum 250,000 units/dose) — confirm with the consultant before use. Not a Harriet Lane dose. Specialist decision only." },
+      { min: 10000, max: 15000, unit: "units/kg", perKg: true, route: "Intrapleural via chest drain", frequency: "Once daily × 3 days (local protocol)", label: "Local protocol — neonate/infant under 1 year: 10,000–15,000 units/kg (unit decision 26 Dec 2026)", maxAgeMonths: 12, maxAgeExclusive: true, maxDose: "250000 units/dose", maxSingleDose_num: 250000, notes: "LOCAL PROTOCOL dose kept by unit decision. Under-1-year dose confirmed at 10,000–15,000 units/kg intrapleural by unit decision (26 Dec 2026), maximum 250,000 units/dose. Not a Harriet Lane dose. Specialist decision only." },
       { value: 20000, unit: "units/kg", perKg: true, route: "Intrapleural via chest drain", frequency: "Once daily × 3 days (local protocol)", label: "Local protocol — age 1 year and older", minAgeMonths: 12, maxDose: "250000 units/dose", maxSingleDose_num: 250000, notes: "LOCAL PROTOCOL dose kept by unit decision, within the unit sheet range 15,000–25,000 units/kg intrapleural with maximum 250,000 units/dose; the age split is local practice. Not a Harriet Lane dose. Specialist decision only." },
     ],
     warnings: ["Bleeding risk — check coagulation and drain output", "Fever/allergic reaction possible; streptokinase is antigenic", "Evidence and dosing regimens vary — confirm against current local protocol before every use"],
     formulations: ["Streptokinase vial — reconstitute per local protocol (unit practice: in 50 mL, 1 hr instil + 4 hr dwell)"],
     monitoring: ["Drain volume/character", "Haemoglobin and coagulation", "Temperature and allergic reaction"],
-    reference: "unit weight-based dosing chart + PEADS dose sheet (unit practice): 15,000–25,000 units/kg intrapleural, maximum 250,000 units/dose | Local protocol kept by user decision | No Harriet Lane 24e monograph; Nelson 22e mentions streptokinase without this intrapleural regimen",
+    reference: "unit protocol confirmed by user decision 26 Dec 2026: under 1 year 10,000–15,000 units/kg, 1 year and older 20,000 units/kg intrapleural, maximum 250,000 units/dose | No Harriet Lane 24e monograph; Nelson 22e mentions streptokinase without this intrapleural regimen",
   },
 ];
 
@@ -4499,13 +4499,13 @@ export function calculateDose(
     return finish(
       doseRange.min * weightKg,
       doseRange.max * weightKg,
-      `(${doseRange.min} – ${doseRange.max} ${doseRange.unit})`
+      `(${formatDoseNumber(doseRange.min)} – ${formatDoseNumber(doseRange.max)} ${doseRange.unit})`
     );
   }
   if (doseRange.value !== undefined) {
     if (!(doseRange.value > 0)) return { dose: "—", range: "Invalid dose data — do not use" };
     const raw = doseRange.value * weightKg;
-    return finish(raw, raw, `(${doseRange.value} ${doseRange.unit})`);
+    return finish(raw, raw, `(${formatDoseNumber(doseRange.value)} ${doseRange.unit})`);
   }
   if (doseRange.min !== undefined && doseRange.max !== undefined) {
     if (!(doseRange.min > 0) || !(doseRange.max >= doseRange.min)) {
@@ -4514,7 +4514,7 @@ export function calculateDose(
     return finish(
       doseRange.min * weightKg,
       doseRange.max * weightKg,
-      `(${doseRange.min} – ${doseRange.max} ${doseRange.unit})`
+      `(${formatDoseNumber(doseRange.min)} – ${formatDoseNumber(doseRange.max)} ${doseRange.unit})`
     );
   }
   return { dose: "—", range: "—" };
