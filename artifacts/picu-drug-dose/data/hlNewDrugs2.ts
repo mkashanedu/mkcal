@@ -9,7 +9,7 @@ import type { FormularyDrug } from './formularyData';
 export const HL_NEW_DRUGS_2: FormularyDrug[] = [
     {
         "id": "f-cyanocobalamin-vitamin-b-tablet",
-        "name": "Cyanocobalamin/vitamin B",
+        "name": "Cyanocobalamin/Vitamin B12",
         "drugClass": "Vitamin (synthetic), water soluble A/",
         "category": "tablet",
         "indications": [
@@ -1344,7 +1344,7 @@ export const HL_NEW_DRUGS_2: FormularyDrug[] = [
     },
     {
         "id": "f-esmolol-hcl-inotrope",
-        "name": "Esmolol HCL",
+        "name": "Esmolol HCl",
         "drugClass": "agent, antihypertensive agent, class II antiarrhythmic",
         "category": "ivInfusion",
         "indications": ["Supraventricular tachycardia rate control", "Hypertension (monograph use)"],
@@ -1416,7 +1416,7 @@ export const HL_NEW_DRUGS_2: FormularyDrug[] = [
     },
     {
         "id": "f-ethambutol-hcl-syrup",
-        "name": "Ethambutol HCL",
+        "name": "Ethambutol HCl",
         "drugClass": "Antituberculosis drug",
         "category": "syrup",
         "indications": ["Tuberculosis (combination therapy)"],
@@ -2312,7 +2312,7 @@ export const HL_NEW_DRUGS_2: FormularyDrug[] = [
     },
     {
         "id": "f-glucagon-hcl-ivInfusion",
-        "name": "Glucagon HCL",
+        "name": "Glucagon HCl",
         "drugClass": "Antihypoglycemic agent",
         "category": "ivInfusion",
         "indications": ["Hypoglycaemia (rescue treatment)"],
@@ -2753,7 +2753,7 @@ export const HL_NEW_DRUGS_2: FormularyDrug[] = [
     },
     {
         "id": "f-hydromorphone-hcl-syrup",
-        "name": "Hydromorphone HCL",
+        "name": "Hydromorphone HCl",
         "drugClass": "Narcotic, analgesic",
         "category": "syrup",
         "indications": ["Moderate-to-severe pain (opioid analgesia)"],

@@ -2281,7 +2281,7 @@ export const HL_NEW_DRUGS_4: FormularyDrug[] = [
  },
  {
   "id": "f-tetracycline-hcl-syrup",
-  "name": "Tetracycline HCL",
+  "name": "Tetracycline HCl",
   "drugClass": "Antibiotic",
   "category": "syrup",
   "indications": ["Bacterial infections (susceptible organisms; age restrictions in notes)"],
@@ -2703,7 +2703,7 @@ export const HL_NEW_DRUGS_4: FormularyDrug[] = [
  },
  {
   "id": "f-trimethobenzamide-hcl-ivInfusion",
-  "name": "Trimethobenzamide HCL",
+  "name": "Trimethobenzamide HCl",
   "drugClass": "Antiemetic",
   "category": "syrup",
   "indications": ["Nausea and vomiting (antiemetic)"],

@@ -14,6 +14,7 @@
  * lib/aiClient.ts discards its reply if it changes any number.
  */
 import { DRUGS, Drug, DoseRange } from "@/constants/allDrugs";
+import { formatDoseNum } from "@/lib/formatDose";
 import { INFUSION_DRUGS, InfusionDrug } from "@/constants/infusions";
 import { LESIONS, LesionPathway } from "@/constants/lesionPathways";
 import { LAB_PANELS } from "@/constants/labRanges";
@@ -35,11 +36,11 @@ export interface GroundingEntry {
 export function formatDoseRange(d: DoseRange): string {
   const amount =
     d.value !== undefined
-      ? `${d.value} ${d.unit}`
+      ? `${formatDoseNum(d.value)} ${d.unit}`
       : d.min !== undefined && d.max !== undefined
-        ? `${d.min}–${d.max} ${d.unit}`
+        ? `${formatDoseNum(d.min)}–${formatDoseNum(d.max)} ${d.unit}`
         : d.min !== undefined
-          ? `${d.min} ${d.unit}`
+          ? `${formatDoseNum(d.min)} ${d.unit}`
           : `${d.max ?? ""} ${d.unit}`.trim();
   return [
     d.label ? `${d.label}: ` : "",
@@ -146,7 +147,7 @@ function questionMentions(question: string, phrase: string): boolean {
 
 export function infusionToEntry(d: InfusionDrug): GroundingEntry {
   const doses = [
-    `Dose range: ${d.minDose}–${d.maxDose} ${d.primaryUnit}${d.typicalDose !== undefined ? ` · typical ${d.typicalDose} ${d.primaryUnit}` : ""}`,
+    `Dose range: ${formatDoseNum(d.minDose)}–${formatDoseNum(d.maxDose)} ${d.primaryUnit}${d.typicalDose !== undefined ? ` · typical ${formatDoseNum(d.typicalDose)} ${d.primaryUnit}` : ""}`,
     ...d.standardConcentrations.map((c) => `Preparation: ${c.label}`),
     `Vial: ${d.vialLabel} · Diluent: ${d.diluent}`,
   ];

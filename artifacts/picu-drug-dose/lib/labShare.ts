@@ -26,11 +26,16 @@ export interface SummaryRow {
   custom?: boolean;
   /** sub-age composite band caveat must travel (M-2) */
   composite?: boolean;
+  /** HL exact-age sub-age used for this row (2026-12-26) — replaces
+   *  the composite caveat; never both */
+  exactLabel?: string;
 }
 
 export function buildHandoverSummary(opts: {
   panel: LabPanel;
   band: AgeBand;
+  /** formatted exact age ("15 days") when entered */
+  ageText?: string;
   sex?: string;
   patientLabel?: string;
   rows: SummaryRow[];
@@ -41,7 +46,7 @@ export function buildHandoverSummary(opts: {
   const when = new Date(opts.ts).toLocaleString();
   const lines: string[] = [];
   lines.push(`LAB RESULT — ${opts.panel.title}`);
-  lines.push(`Age band: ${bandLabel}${opts.sex && opts.sex !== "unspecified" ? ` · ${opts.sex}` : ""}${opts.patientLabel ? ` · ${opts.patientLabel}` : ""} · ${when}`);
+  lines.push(`Age band: ${bandLabel}${opts.ageText ? ` · exact age ${opts.ageText}` : ""}${opts.sex && opts.sex !== "unspecified" ? ` · ${opts.sex}` : ""}${opts.patientLabel ? ` · ${opts.patientLabel}` : ""} · ${when}`);
   lines.push("");
   for (const r of opts.rows) {
     const flag = r.alert
@@ -54,12 +59,15 @@ export function buildHandoverSummary(opts: {
     const unv = r.unverified ? "  [UNVERIFIED RANGE]" : "";
     // loop14 m3: under a custom range the exact-age composite note
     // no longer describes the flagging limit — do not attach it.
-    const composite = r.composite && !r.custom;
+    const composite = r.composite && !r.custom && !r.exactLabel;
+    const exactNote = r.exactLabel && !r.custom ? `; exact age: ${r.exactLabel}` : "";
     const range = r.rangeText
-      ? ` (${r.custom ? "Custom lab range " : ""}${r.rangeText}${composite ? "; sub-age composite band — check exact-age limit" : ""})`
+      ? ` (${r.custom ? "Custom lab range " : ""}${r.rangeText}${composite ? "; sub-age composite band — check exact-age limit" : ""}${exactNote})`
       : composite
         ? " (sub-age composite band — check exact-age limit)"
-        : "";
+        : exactNote
+          ? ` (${exactNote.slice(2)})`
+          : "";
     lines.push(`• ${r.name}: ${r.display}${flag}${range}${unv}`);
   }
   if (opts.notes.length > 0) {

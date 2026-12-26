@@ -95,6 +95,8 @@ export interface ScanContextLike {
   sex?: string;
   patientLabel?: string;
   bandTouched?: boolean;
+  /** exact age in days (2026-12-26); null = band-only context */
+  ageDays?: number | null;
 }
 
 /** Live grid may merge into a landing scan ONLY when panel AND patient
@@ -116,6 +118,11 @@ export function scanContextsMatch(
   return (
     (scan.band === undefined || scan.band === live.band) &&
     (scan.sex === undefined || scan.sex === live.sex) &&
+    // Exact age is patient identity too: a grid typed at 15 days
+    // must never merge into / resume under a 6-month context (or
+    // band-only) just because band/sex/label agree.
+    (scan.ageDays === undefined ||
+      (scan.ageDays ?? null) === (live.ageDays ?? null)) &&
     (scan.patientLabel === undefined ||
       scan.patientLabel.trim() === liveLabel.trim())
   );
@@ -718,7 +725,7 @@ export interface StashEntryLike {
   unitSel: Record<string, number>;
   conflicts: Record<string, (number | string)[]>;
   uncertainIds: Record<string, boolean>;
-  context: { band: string; sex: string; patientLabel: string; bandTouched: boolean };
+  context: { band: string; sex: string; patientLabel: string; bandTouched: boolean; ageDays?: number | null };
 }
 
 export const MAX_STASH_ENTRIES = 10;
@@ -801,6 +808,10 @@ export function stashEntryKey(e: StashEntryLike): string {
     normUncertain(e.uncertainIds),
     e.context.band, e.context.sex, (e.context.patientLabel ?? "").trim(),
     String(e.context.bandTouched),
+    // Exact age is identity: same values at 15 days vs 6 months are
+    // different preserved entries, never deduped into one.
+    e.context.ageDays === undefined || e.context.ageDays === null
+      ? "" : String(e.context.ageDays),
   ].join("|");
 }
 

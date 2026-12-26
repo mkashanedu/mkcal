@@ -30,6 +30,9 @@ export interface PrintRow {
   composite?: boolean;
   /** range is a local custom override — composite caveat suppressed (loop14 m3) */
   custom?: boolean;
+  /** HL exact-age sub-age used for this row (2026-12-26) — replaces
+   *  the composite caveat; never both */
+  exactLabel?: string;
 }
 
 const esc = (s: string): string =>
@@ -42,6 +45,8 @@ const esc = (s: string): string =>
 export function buildLabSheetHtml(opts: {
   panel: LabPanel;
   band: AgeBand;
+  /** formatted exact age ("15 days") when entered */
+  ageText?: string;
   sex?: string;
   patientLabel?: string;
   rows: PrintRow[];
@@ -63,7 +68,7 @@ export function buildLabSheetHtml(opts: {
         r.alert || r.flag === "critical-low" || r.flag === "critical-high"
           ? `<strong>${esc(flagWord)}</strong>`
           : esc(flagWord);
-      const rangeCell = `${r.rangeText ?? ""}${r.composite && !r.custom ? " · sub-age composite band — check exact-age limit" : ""}${r.unverified ? " [UNVERIFIED RANGE]" : ""}`.trim();
+      const rangeCell = `${r.rangeText ?? ""}${r.composite && !r.custom && !r.exactLabel ? " · sub-age composite band — check exact-age limit" : ""}${r.exactLabel && !r.custom ? ` · exact age: ${r.exactLabel}` : ""}${r.unverified ? " [UNVERIFIED RANGE]" : ""}`.trim();
       return `<tr><td>${esc(r.name)}</td><td class="v">${esc(r.display)}</td><td>${flagCell}</td><td class="r">${esc(rangeCell)}</td></tr>`;
     })
     .join("\n");
@@ -92,7 +97,7 @@ export function buildLabSheetHtml(opts: {
 </style></head><body>
 <h1>PeadsCal</h1>
 <div class="sub"><strong>${esc(opts.panel.title)}</strong><br>
-${esc(when)} · Age band: ${esc(bandLabel)}${opts.sex && opts.sex !== "unspecified" ? ` · ${esc(opts.sex)}` : ""}${opts.patientLabel ? ` · ${esc(opts.patientLabel)}` : ""}</div>
+${esc(when)} · Age band: ${esc(bandLabel)}${opts.ageText ? ` · exact age ${esc(opts.ageText)}` : ""}${opts.sex && opts.sex !== "unspecified" ? ` · ${esc(opts.sex)}` : ""}${opts.patientLabel ? ` · ${esc(opts.patientLabel)}` : ""}</div>
 <table>
 <tr><th>Test</th><th>Result</th><th>Flag</th><th>Reference</th></tr>
 ${rowsHtml}

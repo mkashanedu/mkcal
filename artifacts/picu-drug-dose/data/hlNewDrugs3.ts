@@ -775,7 +775,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  },
  {
   "id": "f-mefloquine-hcl-tablet",
-  "name": "Mefloquine HCL",
+  "name": "Mefloquine HCl",
   "drugClass": "Antimalarial",
   "category": "tablet",
   "indications": ["Malaria prophylaxis", "Malaria treatment"],
@@ -868,7 +868,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  },
  {
   "id": "f-methadone-hcl-syrup",
-  "name": "Methadone HCL",
+  "name": "Methadone HCl",
   "drugClass": "Narcotic, analgesic",
   "category": "ivInfusion",
   "indications": [
@@ -974,7 +974,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  },
  {
   "id": "f-methylphenidate-hcl-syrup",
-  "name": "Methylphenidate HCL",
+  "name": "Methylphenidate HCl",
   "drugClass": "CNS stimulant",
   "category": "syrup",
   "indications": ["Attention-deficit/hyperactivity disorder"],
@@ -1114,7 +1114,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  },
  {
   "id": "f-mineral-oil-tablet",
-  "name": "Mineral OIL",
+  "name": "Mineral Oil",
   "drugClass": "Laxative, lubricant",
   "category": "ivInfusion",
   "indications": [
@@ -1144,7 +1144,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    "Diarrhea, cramps",
    "Lipid pneumonitis via aspiration"
   ],
-  "reference": "Harriet Lane 24e Ch.31, p.1112 (Mineral OIL monograph)"
+  "reference": "Harriet Lane 24e Ch.31, p.1112 (Mineral Oil monograph)"
  },
  {
   "id": "f-minocycline-tablet",
@@ -1361,8 +1361,8 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  },
  {
   "id": "f-mometasone-furoate-fomoterol-fumarate-nebulizer",
-  "name": "Mometasone Furoate / Fomoterol Fumarate",
-  "drugClass": "In combination with fomoterol: Dulera Corticosteroid",
+  "name": "Mometasone Furoate / Formoterol Fumarate",
+  "drugClass": "In combination with formoterol: Dulera Corticosteroid",
   "category": "nebulizer",
   "indications": ["Asthma maintenance (combination inhaler)", "Allergic rhinitis (nasal mometasone in monograph)"],
   "contraindications": [],
@@ -1401,7 +1401,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
    "Check: especially with long-term use; linear growth in children"
   ],
   "adverseReactions": [],
-  "reference": "Harriet Lane 24e Ch.31, p.1114 (Mometasone furoate ± fomoterol fumarate monograph)"
+  "reference": "Harriet Lane 24e Ch.31, p.1114 (Mometasone furoate ± formoterol fumarate monograph)"
  },
   {
   "id": "f-morphine-sulfate-syrup",
@@ -1847,7 +1847,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  },
  {
   "id": "f-niacin-vitamin-b-tablet",
-  "name": "Niacin/vitamin B",
+  "name": "Niacin/Vitamin B3",
   "drugClass": "Vitamin, water soluble A/",
   "category": "tablet",
   "indications": ["Niacin deficiency / pellagra", "Dyslipidaemia (monograph use, specialist)"],
@@ -3007,7 +3007,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  },
  {
   "id": "f-phenazopyridine-hcl-syrup",
-  "name": "Phenazopyridine HCL",
+  "name": "Phenazopyridine HCl",
   "drugClass": "[OTC], many other brands and generics",
   "category": "syrup",
   "indications": [
@@ -3083,7 +3083,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  },
  {
   "id": "f-phenylephrine-hcl-syrup",
-  "name": "Phenylephrine HCL",
+  "name": "Phenylephrine HCl",
   "drugClass": "others, and generics",
   "category": "ivInfusion",
   "indications": ["Hypotension / shock (vasopressor bolus rows)", "Nasal/ocular decongestant forms (monograph)"],
@@ -3196,7 +3196,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
  },
  {
   "id": "f-pilocarpine-hcl-tablet",
-  "name": "Pilocarpine HCL",
+  "name": "Pilocarpine HCl",
   "drugClass": "as Isopto Carpine",
   "category": "topical",
   "indications": [

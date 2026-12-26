@@ -17,6 +17,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { AgeBand, LAB_PANELS, LabSex } from "../constants/labRanges";
+import { ageBandForDays, isValidAgeDays } from "./labSubAge";
 import { makeSerialQueue } from "./labMutex";
 
 const QUEUE_KEY = "lab_scan_queue_v1";
@@ -34,6 +35,8 @@ export interface QueuedScan {
   /** patient context captured at queue time (W5) — on-device only */
   sex?: LabSex;
   patientLabel?: string;
+  /** exact age in days at queue time (2026-12-26), if entered */
+  ageDays?: number;
   /** redacted, downscaled data URLs — safe to keep on-device */
   images: string[];
   /** redacted-flow does not apply to PDFs: the PDF data URL, sent as-is */
@@ -219,6 +222,7 @@ export function sanitizeQueuedScan(e: unknown, now: number = Date.now()): Queued
     const imagesRaw = x.images;
     const pdfRaw = x.pdf;
     const labelRaw = x.patientLabel;
+    const ageDaysRaw = x.ageDays;
     if (typeof id !== "string" || id.length === 0 || id.length > 80) return null;
     if (typeof ts !== "number" || !Number.isFinite(ts)) return null;
     if (ts > now + 5 * 60_000) return null; // future timestamp
@@ -230,6 +234,15 @@ export function sanitizeQueuedScan(e: unknown, now: number = Date.now()): Queued
         sex !== "male" && sex !== "female" && sex !== "unspecified")
       return null;
     if (typeof band !== "string" || !BAND_IDS.includes(band)) return null;
+    // Exact age (2026-12-26): junk, or a band contradicting it,
+    // rejects — a queued scan must never reopen at a different age
+    // than it was queued under (reject-don't-repair).
+    let ageDays: number | undefined;
+    if (ageDaysRaw !== undefined && ageDaysRaw !== null) {
+      if (!isValidAgeDays(ageDaysRaw)) return null;
+      if (ageBandForDays(ageDaysRaw) !== band) return null;
+      ageDays = ageDaysRaw;
+    }
     const panelId =
       panelRaw === null || panelRaw === undefined
         ? null
@@ -283,6 +296,7 @@ export function sanitizeQueuedScan(e: unknown, now: number = Date.now()): Queued
       band: band as AgeBand,
       sex: sex === "male" || sex === "female" ? sex : "unspecified",
       patientLabel,
+      ageDays,
       images,
       pdf,
     };
@@ -403,7 +417,8 @@ export async function enqueueScanChecked(
         const x = entry as Record<string, unknown>;
         snapshot = {
           panelId: x.panelId, band: x.band, sex: x.sex,
-          patientLabel: x.patientLabel, images: x.images, pdf: x.pdf,
+          patientLabel: x.patientLabel, ageDays: x.ageDays,
+          images: x.images, pdf: x.pdf,
         };
       }
     } catch {
@@ -427,6 +442,7 @@ export async function enqueueScanChecked(
         x.panelId === item.panelId && x.band === item.band &&
         (x.sex ?? "unspecified") === (item.sex ?? "unspecified") &&
         (x.patientLabel ?? "") === (item.patientLabel ?? "") &&
+        (x.ageDays ?? null) === (item.ageDays ?? null) &&
         (x.pdf ?? "") === (item.pdf ?? "") &&
         x.images.length === item.images.length &&
         x.images.every((img, i) => img === item.images[i]),
@@ -488,6 +504,7 @@ export function queuedScansSamePayload(a: QueuedScan, b: QueuedScan): boolean {
     ca.id === cb.id && ca.ts === cb.ts && ca.panelId === cb.panelId &&
     ca.band === cb.band && (ca.sex ?? "unspecified") === (cb.sex ?? "unspecified") &&
     (ca.patientLabel ?? "") === (cb.patientLabel ?? "") &&
+    (ca.ageDays ?? null) === (cb.ageDays ?? null) &&
     (ca.pdf ?? "") === (cb.pdf ?? "") &&
     ca.images.length === cb.images.length &&
     ca.images.every((img, i) => img === cb.images[i])
@@ -700,13 +717,15 @@ function holdGateChars(item: QueuedScan): number | null {
     const panelId = x.panelId;
     const sex = x.sex;
     const patientLabel = x.patientLabel;
+    const ageDays = x.ageDays;
     const images = x.images;
     const pdf = x.pdf;
     // Loop36: changing-getter consistency — every gate field
     // must read identically twice (see header). Plain data does.
     if (x.id !== id || x.ts !== ts || x.band !== band ||
         x.panelId !== panelId || x.sex !== sex ||
-        x.patientLabel !== patientLabel || x.images !== images ||
+        x.patientLabel !== patientLabel || x.ageDays !== ageDays ||
+        x.images !== images ||
         x.pdf !== pdf)
       return null;
     // Loop36: sanitizeQueuedScan rejects images:null (array or
@@ -732,6 +751,11 @@ function holdGateChars(item: QueuedScan): number | null {
       const label = patientLabel.trim();
       if (label.length > 80 || /[\u0000-\u001f\u007f]/.test(label))
         return null;
+    }
+    // Exact-age metadata mirror of sanitizeQueuedScan (2026-12-26).
+    if (ageDays !== undefined && ageDays !== null) {
+      if (!isValidAgeDays(ageDays)) return null;
+      if (ageBandForDays(ageDays) !== band) return null;
     }
     const hasPdf = pdf !== undefined && pdf !== null;
     if (hasPdf && (typeof pdf !== "string" || pdf.length === 0))
@@ -835,6 +859,9 @@ export function holdPayloadHash(item: QueuedScan): string {
     const payloadChars = imageList.reduce((n, i) => n + i.length, 0) +
       (typeof pdf === "string" ? pdf.length : 0);
     if (payloadChars > 28_000_000) return "unreadable";
+    // ageDays deliberately NOT in the hash (2026-12-26): persisted
+    // tombstones from before exact age existed must keep matching,
+    // and a tombstone already requires the same id+ts.
     const s = JSON.stringify([
       panelId, band, sex ?? "unspecified",
       patientLabel ?? "", pdf ?? "", imageList,

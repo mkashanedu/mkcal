@@ -126,7 +126,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   // ════════════════════════════════════════════════════════════
   {
     id: "f-acyclovir-tab",
-    name: "Acyclovir",
+    name: "Acyclovir (Oral)",
     drugClass: "Antiviral (Nucleoside Analogue)",
     category: "tablet",
     indications: ["Herpes simplex (HSV) infections", "Varicella (chickenpox) treatment", "Herpes zoster", "HSV prophylaxis in immunocompromised"],
@@ -3949,7 +3949,7 @@ export const FORMULARY_DRUGS: FormularyDrug[] = [
   // ════════════════════════════════════════════════════════════
   {
     id: "f-aciclovir-iv",
-    name: "Aciclovir (Acyclovir) IV",
+    name: "Acyclovir IV",
     drugClass: "Antiviral — Nucleoside Analogue",
     category: "ivInfusion",
     indications: ["Neonatal HSV (disseminated/CNS/SEM disease)", "HSV encephalitis (>3 months)", "Severe varicella in immunocompromised", "VZV encephalitis/pneumonitis", "Herpes zoster (severe/immunocompromised)"],
