@@ -1,1 +1,1 @@
-[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.mkstudio.peadscal","sha256_cert_fingerprints":["04978B853BE13404FCAFD59901837CCC4D3A5882BBB506E4C94CC818BC0FBB16"]}}]
+[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.mkstudio.peadscal","sha256_cert_fingerprints":["04978B853BE13404FCAFD59901837CCC4D3A5882BBB506E4C94CC818BC0FBB16","3592C10904F93CB3D77817498A3B2A0B562EF653F54EA5A95B70296AD82D3F0A"]}}]
