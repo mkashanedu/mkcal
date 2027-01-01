@@ -28,7 +28,7 @@ test("terms in-app + public, same section bodies, honest limits",()=>{
   const bodies=[...t.matchAll(/body: ("(?:[^"\\]|\\.)*")/g)].map(m=>JSON.parse(m[1]));
   assert.equal(bodies.length,12 /* K3: K1 open-source licences in terms.html */);
   for(const b of bodies) assert.ok(h.includes(b.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#x27;")),b.slice(0,60));
-  for(const k of ["peadscal.netlify.app/delete-account","not a medical device","first online load","no report-photo scanning, no vial-photo reading and no voice entry","no lab photo, PDF or audio is sent to our server or to any AI service","does not update itself","not affiliated with"]) assert.ok(t.includes(k),k);
+  for(const k of ["peadscal.netlify.app/delete-account","not a medical device","opens and calculates without internet after install","no report-photo scanning, no vial-photo reading and no voice entry","no lab photo, PDF or audio is sent to our server or to any AI service","does not update itself","not affiliated with"]) assert.ok(t.includes(k),k);
   assert.ok(!t.includes("Gemini")&&!h.includes("Gemini"),"terms: no Gemini claim while AI photo OFF");
   assert.ok(read("components/AppDrawer.tsx").includes('"/terms"'));
 });

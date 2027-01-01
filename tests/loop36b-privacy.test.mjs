@@ -67,7 +67,7 @@ test("policy: old blackout-only claim gone", () =>
 test("policy: contact + date present both", () => {
   for (const s of [tsx, html]) {
     assert.ok(s.includes("mkstudio.support@gmail.com"));
-    assert.ok(s.includes("December 21, 2026"));
+    assert.ok(s.includes("January 2, 2027"));
     assert.ok(s.includes("MK STUDIO, Karachi, Pakistan"));
   }
 });
