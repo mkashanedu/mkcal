@@ -1,0 +1,9 @@
+{
+  "dataVersion": 1,
+  "releasedAt": "2027-01-01",
+  "minAppVersionCode": 13,
+  "packUrl": "/data/pack-1.json",
+  "sha256": "5fd1e24be7ef0cad52d34a688ffc6d171424b809ff8045cb61ed6083712561b3",
+  "revoked": [],
+  "notes": "Bundled baseline data. Data-only updates; no executable code."
+}

@@ -1552,7 +1552,8 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
     "route": "Topical",
     "notes": "application Topical. Confirm indication, age/weight band and organ function in the current formulary before prescribing.",
     "doseBasis": "non-calculable"
-   , "calculable": false, "label": "Non-calculable — see notes" }
+   , "calculable": false, "label": "Non-calculable — see notes" },
+   {"unit": "drops", "perKg": false, "route": "Ophthalmic", "notes": "Consult an ophthalmologist for corneal ulcers (HL p.1137). Final QID phase is open-ended in HL — until treatment has been completed, no fixed stop day. No regimen at or under 1 yr. Ocular burning/discomfort is frequent. Solution contains benzalkonium chloride. Otic regimens in the same monograph are separate and are not part of this row.", "doseBasis": "non-calculable", "label": "Corneal ulcer (>1 yr–adult), 0.3% ophthalmic: 1–2 drops every 30 min while awake and every 4–6 hr asleep at night × 2 days, then every 1 hr while awake × 5 days, then QID until treatment completed — consult ophthalmologist (HL p.1137)", "calculable": false, "minAgeMonths": 12}
   ],
   "formulations": [
    
@@ -2130,7 +2131,7 @@ export const HL_NEW_DRUGS_3: FormularyDrug[] = [
   "name": "Ofloxacin (otic and Ophthalmic)",
   "drugClass": "Floxin Otic Antibiotic, quinolone",
   "category": "topical",
-  "indications": ["Otitis externa / otitis media with perforation (otic)", "Bacterial conjunctivitis (ophthalmic)"],
+  "indications": ["Otitis externa / otitis media with perforation (otic)", "Bacterial conjunctivitis (ophthalmic)", "Corneal ulcer (ophthalmic, >1 yr — ophthalmologist consultation, HL p.1137)"],
   "contraindications": [],
   "dosing": [
    {

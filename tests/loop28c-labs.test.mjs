@@ -82,13 +82,12 @@ const JUNK = [null, undefined, 0, "x", true, [], [null], {}, "__proto__", 5, NaN
   assert.equal(all.length, 180);
   assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", 
-     "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
+  assert.equal(composites, 307 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), []);
   for (const { a } of all) if (a.unverified)
     check(/UNVERIFIED/.test(a.source ?? ""), `A unverified label ${a.id}`);
   cases += 6;
-  console.log("PASS 28C-A census 22/180, 10 unverified labelled, 303 composites");
+  console.log("PASS 28C-A census 22/180, 0 unverified labelled, 307 composites");
 }
 
 // --- B: sibling-helper null/junk containers refuse/empty, never throw

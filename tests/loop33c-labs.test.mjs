@@ -76,13 +76,12 @@ const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return s
   assert.equal(all.length, 180);
   assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", 
-     "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
+  assert.equal(composites, 307 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), []);
   for (const { a } of all) if (a.unverified)
     check(/UNVERIFIED/.test(a.source ?? ""), `A unverified label ${a.id}`);
   cases += 6;
-  console.log(viol ? "FAIL 33C-A" : "PASS 33C-A census 22/180, 10 unverified labelled, 303 composites");
+  console.log(viol ? "FAIL 33C-A" : "PASS 33C-A census 22/180, 0 unverified labelled, 307 composites");
 }
 
 // --- B: sibling helpers — revoked/hostile shapes never throw

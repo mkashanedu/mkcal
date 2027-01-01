@@ -1,5 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "1.4",
-  "notes": "Version record only. PeadsCal does not update itself and offers no APK download: the installed app is updated through Google Play, and the website is current when reloaded online. Older cached copies that still read this file will find no download address here and will simply show no update card."
+  "versionCode": 15,
+  "versionName": "1.5.2",
+  "dataVersion": 1,
+  "notes": "Peadscal 1.5.2 bundles the full app and dosing data inside the Android app, so it opens and calculates without internet after install. Internet is used only for optional account sync and validated data-only updates. The app does not download executable code and offers no APK download; app updates come through Google Play."
 }

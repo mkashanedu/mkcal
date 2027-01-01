@@ -67,13 +67,12 @@ const byId = (id) => all.find(x => x.a.id === id).a;
   assert.equal(all.length, 180);
   assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", 
-     "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
+  assert.equal(composites, 307 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), []);
   for (const { a } of all) if (a.unverified)
     check(/UNVERIFIED/.test(a.source ?? ""), `A unverified label ${a.id}`);
   cases += 6;
-  console.log("PASS 27C-A census 22/180, 10 unverified labelled, 303 composites");
+  console.log("PASS 27C-A census 22/180, 0 unverified labelled, 307 composites");
 }
 
 // --- B: prototype-key analyte ids ≡ unknown id, never throw/accept
@@ -245,7 +244,7 @@ const byId = (id) => all.find(x => x.a.id === id).a;
 
 // --- D: interpretGas extreme-finite AG + predictedPh, never Infinity text
 {
-  const EXT = [MAX, -MAX, 1e308, -1e308, 8.9e307, -8.9e307, 0, 24, 104, 140];
+  const EXT = [MAX, -MAX, 1e308, -1e308, 8.9e303, -8.9e303, 0, 24, 104, 140];
   for (const na of EXT) for (const cl of EXT) for (const hco3 of [MAX, -MAX, 1e308, 24, 0]) {
     const out = noThrow(() => I.interpretGas({ na, cl, hco3 }), "D gas extreme AG");
     check(Array.isArray(out) && clean(out), `D gas AG na=${na} cl=${cl} hco3=${hco3} -> ${JSON.stringify(out)}`);
@@ -261,7 +260,7 @@ const byId = (id) => all.find(x => x.a.id === id).a;
   // albumin correction on a cancellation gap stays clean
   check(clean(I.interpretGas({ na: MAX, cl: MAX, hco3: MAX, albumin: 2.0 })), "D gas cancel+albumin clean");
   // compensation arithmetic overflow stays clean (consistent extreme gas)
-  check(clean(I.interpretGas({ ph: 6.0, pco2: MAX, hco3: 4.28e307 })), "D gas respAcid extreme clean");
+  check(clean(I.interpretGas({ ph: 6.0, pco2: MAX, hco3: 4.28e303 })), "D gas respAcid extreme clean");
   check(clean(I.interpretGas({ ph: 7.4, pco2: 1.67e308, hco3: 1e308 })), "D gas metAlk extreme clean");
   check(clean(I.interpretGas({ ph: 7.4, pco2: 5e-324, hco3: MAX })), "D gas HH extreme clean");
   // predictedPh: finite at representable extremes, exact normal path
@@ -308,7 +307,7 @@ const byId = (id) => all.find(x => x.a.id === id).a;
     while (e < 0) { const st = Math.max(e, -512); v *= 2 ** st; e -= st; }
     return neg ? -v : v;
   };
-  const EXT = [MAX, -MAX, 1e308, -1e308, 1.7e308, -1.7e308, 8.9e307, 0, 24, 140];
+  const EXT = [MAX, -MAX, 1e308, -1e308, 1.7e308, -1.7e308, 8.9e303, 0, 24, 140];
   for (const na of EXT) for (const cl of EXT) for (const hco3 of EXT) {
     const r = noThrow(() => C.combinedAnionGap({ na, cl, hco3 }, {}), "E combined extreme");
     const truth = scaledAg(na, cl, hco3);

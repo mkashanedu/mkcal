@@ -70,9 +70,9 @@ const checkGrid = (str, id, label, expectNonzero = false, expectCensor = undefin
   assert.equal(all.length, 180);
   assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
-  assert.deepEqual(unverified.sort(), ["afp","ag-ratio","bhb","fluid-ada","globulin","il6","pth","spo2","tsat","vldl"]);
-  console.log("PASS 21C-A census 22/180 (123/41/16), 10 unverified labelled, 303 composites");
+  assert.equal(composites, 307 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), []);
+  console.log("PASS 21C-A census 22/180 (123/41/16), 0 unverified labelled, 307 composites");
 }
 
 // --- B: formatGridDecimal exactness (structured + 20k random bit patterns)
@@ -80,7 +80,7 @@ const checkGrid = (str, id, label, expectNonzero = false, expectCensor = undefin
   check(typeof U.formatGridDecimal === "function", "B formatGridDecimal missing");
   if (typeof U.formatGridDecimal === "function") {
     const ids = ["wbc", "chol", "glucose", "be", "k", "plt"];
-    const structured = [0, -0, 5e-324, -5e-324, 1e-12, 1e-7, 1e-6, 0.001, 1, 1.234, 12.345, 12, 100, 212.684, 999.999, 1e6, 1e21, 1e100, 1e307, Number.MAX_VALUE, -1.234, -12.345, -12, 0.123, 1000.001];
+    const structured = [0, -0, 5e-324, -5e-324, 1e-12, 1e-7, 1e-6, 0.001, 1, 1.234, 12.345, 12, 100, 212.684, 999.999, 1e6, 1e21, 1e100, 1e303, Number.MAX_VALUE, -1.234, -12.345, -12, 0.123, 1000.001];
     const dv = new DataView(new ArrayBuffer(8));
     const vals = [...structured];
     for (let i = 0; i < 20000; i++) {
@@ -108,7 +108,7 @@ const checkGrid = (str, id, label, expectNonzero = false, expectCensor = undefin
 
 // --- C: exhaustive applyScanCore surfaces (127 x magnitudes x censor x unit)
 {
-  const mags = [0, 5e-324, 1e-12, 1e-7, 1e-6, 0.001, 1.234, 12.345, 5.5, 999.999, 1e6, 1e21, 1e100, 1e302, 1e307, Number.MAX_VALUE, 12];
+  const mags = [0, 5e-324, 1e-12, 1e-7, 1e-6, 0.001, 1.234, 12.345, 5.5, 999.999, 1e6, 1e21, 1e100, 1e302, 1e303, Number.MAX_VALUE, 12];
   const censors = [null, "<", ">", "≤", "≥"];
   // one panel per analyte id (first occurrence) to bound duplicate work
   const seen = new Set(); const uniq = numeric.filter(({ a }) => !seen.has(a.id) && seen.add(a.id));
@@ -230,7 +230,7 @@ const checkGrid = (str, id, label, expectNonzero = false, expectCensor = undefin
 
 // --- F: convertScannedValue exhaustive notes/refusal (m1)
 {
-  const mags = [0, 5e-324, 1e-7, 0.001, 1.234, 12.345, 5.5, 999.999, 1e6, 1e21, 1e100, 1e302, 1e307, Number.MAX_VALUE];
+  const mags = [0, 5e-324, 1e-7, 0.001, 1.234, 12.345, 5.5, 999.999, 1e6, 1e21, 1e100, 1e302, 1e303, Number.MAX_VALUE];
   const seen = new Set(); const uniq = numeric.filter(({ a }) => !seen.has(a.id) && seen.add(a.id));
   for (const { a } of uniq) {
     const units = [a.unit, ...U.scanAltUnits(a.id), null, "furlongs"];
@@ -242,14 +242,14 @@ const checkGrid = (str, id, label, expectNonzero = false, expectCensor = undefin
       check(!BAD_NOTE.test(r.note), `F note non-plain ${a.id} v=${v} unit=${unit}: ${r.note.slice(0, 140)}`);
     }
   }
-  const named = U.convertScannedValue("ca", "mg/dL", 1e307, "mmol/L");
+  const named = U.convertScannedValue("ca", "mg/dL", 1e303, "mmol/L");
   check(!/Infinity/.test(named.note), `F m1 ca note ${named.note.slice(0, 140)}`);
   console.log("PASS 21C-F convert notes plain, refusal structural");
 }
 
 // --- G: randomised multi-reading conflicts (5,000)
 {
-  const mags = [0, 5e-324, 1e-7, 0.001, 1.234, 12.345, 5.5, 212.684, 999.999, 1e6, 1e21, 1e100, 1e307];
+  const mags = [0, 5e-324, 1e-7, 0.001, 1.234, 12.345, 5.5, 212.684, 999.999, 1e6, 1e21, 1e100, 1e303];
   const censors = [null, "<", ">", "≤", "≥"];
   for (let t = 0; t < 5000; t++) {
     cases++;

@@ -58,14 +58,14 @@ test("38A census: exact stats, violations 0, counts, caps, frequency", () => {
   assert.deepEqual(violations, []);
   assert.equal(Object.keys(FIGURE_BANDS).length, 372 /* J7 PTU */);
   const nc = censusNonCalcRows(non);
-  assert.deepEqual(nc.stats, { rows: 409, populationStatedInLabel: 329 /* O 2026-12-21 O1 96-row labels: 409=329+12+2+66, probe-gina */ /* J7 unproven NC */,
+  assert.deepEqual(nc.stats, { rows: 415, populationStatedInLabel: 335 /* O 2026-12-21 O1 96-row labels: 409=329+12+2+66, probe-gina */ /* J7 unproven NC */,
     populationNotEncodedInLabel: 12, unverifiedInLabel: 2,
     labelledInNotesOnly: 66 });
   assert.deepEqual(nc.violations, []);
   assert.equal(DRUGS.length, 540 /* 2026-12-22 duplicate Aciclovir IV removed */);
   assert.equal(DRUGS.reduce((a, d) => a + d.doses.length, 0), 1326 /* 2026-12-22 duplicate Aciclovir IV -2 rows */ /* J7 splits */);
   assert.equal(FORMULARY_DRUGS.length, 484);
-  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1157 /* J7 splits */);
+  assert.equal(FORMULARY_DRUGS.reduce((a, d) => a + d.dosing.length, 0), 1163 /* J7 splits */);
   assert.equal(INFUSION_DRUGS.length, 34 /* K3: J4 removed nalbuphine/lorazepam/terlipressin/MgSO4-continuous */);
   const noCap = (extra) => all.filter((r) =>
     r.maxSingleDose_num === undefined && r.maxDailyDose_num === undefined && extra(r)).length;

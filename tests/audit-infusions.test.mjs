@@ -25,7 +25,8 @@ execFileSync(join(appDir, "node_modules", ".bin", "tsc"), [
 ], { cwd: appDir, stdio: "pipe" });
 
 const require = createRequire(import.meta.url);
-const M = require(join(outDir, "infusions.js"));
+const { existsSync } = await import("node:fs");
+const M = require(join(outDir, existsSync(join(outDir, "constants/infusions.js")) ? "constants/infusions.js" : "infusions.js"));
 const {
   INFUSION_DRUGS, calculateInfusionRate, calculateInfusionRateTyped,
   computeRecipe, convertDoseUnit, evaluateGuardrails, formatConcentration,

@@ -286,7 +286,7 @@ test("unverified analytes are labelled; no range has crit inside reference", () 
       if (r.catHigh !== undefined) assert.ok(r.catHigh > r.high, `${p.id}:${a.id} catHigh`);
     }
   }
-  assert.equal(unverified, 10 /* K3 J6 */, `unverified=${unverified}`);
+  assert.equal(unverified, 0 /* K3 J6 */, `unverified=${unverified}`);
 });
 
 /* server sanitiser */
@@ -1785,7 +1785,7 @@ await atest("6C-m6 share cancel never copies; whatsapp failure surfaces", async 
 test("6C-u1 unverified census + confirm-grid gap label", () => {
   const unverified = [];
   for (const p of LAB_PANELS) for (const a of p.analytes) if (a.unverified) unverified.push(`${p.id}:${a.id}`);
-  assert.equal(unverified.length, 10 /* K3 J6 csf-rbc verified */, unverified.join(","));
+  assert.equal(unverified.length, 0 /* K3 J6 csf-rbc verified */, unverified.join(","));
   const tool = readSrc("artifacts/picu-drug-dose/components/lab/LabScanTool.tsx");
   assert.ok(/Ref verification pending · UNVERIFIED/.test(tool));
   const ranges = readSrc("artifacts/picu-drug-dose/constants/labRanges.ts");

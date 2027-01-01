@@ -356,8 +356,8 @@ test("14C-M4 trop-i/trop-t/ckmb composite neonate..adolescent, not adult; census
     unique.add(`${a.id}:${band}`);
     assert.ok(getRange(a, band), `${p.id}:${a.id}:${band} composite with no range`);
   }
-  assert.equal(unique.size, 228 /* K3 K1 every-band composites */, `unique composite keys ${unique.size}`);
-  assert.equal(rows, 303 /*K3 K1*/, `panel-entry composite rows ${rows}`);
+  assert.equal(unique.size, 232 /* K3 K1 every-band composites */, `unique composite keys ${unique.size}`);
+  assert.equal(rows, 307 /*K3 K1*/, `panel-entry composite rows ${rows}`);
 });
 
 /* m1 — load counts backup over-cap exactly */

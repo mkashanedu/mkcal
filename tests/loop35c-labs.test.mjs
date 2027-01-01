@@ -102,9 +102,8 @@ const throwing = (obj, field) => {
   assert.equal(all.length, 180);
   assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb", 
-     "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
+  assert.equal(composites, 307 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), []);
   for (const { a } of all) if (a.unverified)
     check(/UNVERIFIED/.test(a.source ?? ""), `A unverified label ${a.id}`);
   cases += 7;
@@ -136,8 +135,8 @@ const throwing = (obj, field) => {
             `A effective ordered ${a.id}/${band}/${sex} ${JSON.stringify(eff)}`);
       }
   }
-  check(ranges === 1392 /* K3: J6/K1 flag-band + CSF RBC note-only */, `A ranges recounted ${ranges}`);
-  console.log(viol ? "FAIL 35C-A" : "PASS 35C-A census 22/180, 11 unverified, 199 composites, ordering census");
+  check(ranges === 1422 /* K3: J6/K1 flag-band + CSF RBC note-only */, `A ranges recounted ${ranges}`);
+  console.log(viol ? "FAIL 35C-A" : "PASS 35C-A census 22/180, 0 unverified, 307 composites, ordering census");
 }
 
 // --- B: §4.1 gate-passing junk metadata refuses; valid preserved

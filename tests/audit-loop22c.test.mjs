@@ -67,9 +67,9 @@ const tiny = (zeros, digit) => "0." + "0".repeat(zeros) + digit;
   assert.equal(all.length, 180);
   assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb",   "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
-  console.log("PASS 22C-A census 22/180 (123/41/16), 10 unverified labelled, 303 composites");
+  assert.equal(composites, 307 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), []);
+  console.log("PASS 22C-A census 22/180 (123/41/16), 0 unverified labelled, 307 composites");
 }
 
 // --- B: parser underflow, exhaustive per unique numeric analyte

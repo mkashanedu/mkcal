@@ -8,6 +8,8 @@
 // Unit-practice preparations (user's PCICU) are labelled "unit practice";
 // they are local practice, not HL facts, and conflicts are flagged in notes.
 
+import { activeDataPack } from "../lib/dataPack";
+
 export type InfusionUnit =
   | "ng/kg/min"
   | "mcg/kg/min"
@@ -118,7 +120,7 @@ export interface InfusionDrug {
 // ─────────────────────────────────────────────────────────────────────────────
 // DRUG LIST
 // ─────────────────────────────────────────────────────────────────────────────
-export const INFUSION_DRUGS: InfusionDrug[] = [
+const BUNDLED_INFUSION_DRUGS: InfusionDrug[] = [
 
   // ══════════════════════════════════════════════════════════════
   //  INOTROPES & VASOPRESSORS
@@ -1408,6 +1410,10 @@ export const INFUSION_DRUGS: InfusionDrug[] = [
     reference: "Harriet Lane 24e, Ch.31 (p.897) limits/indication; 40 mg/mL preparation + 10 mg/kg/hr: unit practice",
   },
 ];
+
+// Data-only update pack (validated in lib/dataPack.ts; bundled = fallback).
+const packInfusions = activeDataPack()?.infusions as InfusionDrug[] | undefined;
+export const INFUSION_DRUGS: InfusionDrug[] = packInfusions ?? BUNDLED_INFUSION_DRUGS;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // UNITS-AWARE ENGINE (audit 2026-12-12 F1/F2/F3/F9/F10/F11)

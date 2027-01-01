@@ -21,6 +21,24 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "v23",
+    title: "Specialist references, checked lab ranges",
+    points: [
+      "Fluticasone (swallowed, for eosinophilic oesophagitis) and ofloxacin eye drops for corneal ulcer are now shown as reference-only rows with their caveats; they are not calculated.",
+      "Lab ranges were re-checked against named sources: PTH, transferrin saturation and AFP now flag only where a verified paediatric interval exists, and figures without a source were removed.",
+      "The full app and dosing data stay inside the Android app, so it opens and calculates without internet after install.",
+    ],
+  },
+  {
+    version: "v22",
+    title: "Full app, works offline",
+    points: [
+      "The Android app now contains the full app and dosing data, so it opens and calculates without internet after install.",
+      "Internet is used only for optional account sync and validated data-only updates; app updates still come through Google Play.",
+      "Your saved patient, favourites and settings stay on the same app account and carry over the update.",
+    ],
+  },
+  {
     version: "v19",
     title: "Cleaner infusions, exact lab age",
     points: [

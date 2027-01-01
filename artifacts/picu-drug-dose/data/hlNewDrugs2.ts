@@ -2014,7 +2014,7 @@ export const HL_NEW_DRUGS_2: FormularyDrug[] = [
         "name": "Fluticasone Preparations",
         "drugClass": "Flonase Sensimist and Arnuity Ellipta Corticosteroid",
         "category": "nebulizer",
-        "indications": ["Asthma maintenance (inhaled)", "Allergic rhinitis (nasal) and eczema (topical) — preparation-specific rows"],
+        "indications": ["Asthma maintenance (inhaled)", "Allergic rhinitis (nasal) and eczema (topical) — preparation-specific rows", "Eosinophilic oesophagitis — swallowed fluticasone propionate HFA (limited data, HL p.1007)"],
         "contraindications": [
             "Ointment"
         ],
@@ -2049,7 +2049,12 @@ export const HL_NEW_DRUGS_2: FormularyDrug[] = [
                 "doseBasis": "non-calculable",
                 "label": "Fluticasone preparation — route/strength/age-banded (see notes)",
                 "calculable": false
-            }
+            },
+            {"unit": "mcg", "perKg": false, "route": "Oral — swallowed HFA inhaler, NO spacer", "notes": "Limited data and other regimens exist (HL p.1007). Fluticasone PROPIONATE HFA inhaler only, WITHOUT spacer, dose SWALLOWED not inhaled; furoate is not potency-equivalent. Dose stated in mcg — do not convert to puffs (HFA strengths 44/110/220 mcg per actuation). No HL regimen under 1 yr for induction, under 2 yr for maintenance, or for adults — do not extrapolate. Strong CYP3A4 inhibitors can raise fluticasone levels. The asthma rinse-mouth instruction does not apply to this swallowed technique.", "doseBasis": "non-calculable", "label": "Eosinophilic oesophagitis induction (limited data) — child 1–10 yr: 220 mcg swallowed QID × 4 wk → TID × 3 wk → BID × 3 wk → once daily × 2 wk (HL p.1007)", "calculable": false, "minAgeMonths": 12, "maxAgeMonths": 132, "maxAgeExclusive": true},
+            {"unit": "mcg", "perKg": false, "route": "Oral — swallowed HFA inhaler, NO spacer", "notes": "Limited data and other regimens exist (HL p.1007). Fluticasone PROPIONATE HFA inhaler only, WITHOUT spacer, dose SWALLOWED not inhaled; furoate is not potency-equivalent. Dose stated in mcg — do not convert to puffs (HFA strengths 44/110/220 mcg per actuation). No HL regimen under 1 yr for induction, under 2 yr for maintenance, or for adults — do not extrapolate. Strong CYP3A4 inhibitors can raise fluticasone levels. The asthma rinse-mouth instruction does not apply to this swallowed technique.", "doseBasis": "non-calculable", "label": "Eosinophilic oesophagitis induction (limited data) — child ≥11 yr/adolescent: 440 mcg swallowed QID × 4 wk → TID × 3 wk → BID × 3 wk → once daily × 2 wk (HL p.1007)", "calculable": false, "minAgeMonths": 132},
+            {"unit": "mcg", "perKg": false, "route": "Oral — swallowed HFA inhaler, NO spacer", "notes": "Limited data and other regimens exist (HL p.1007). Fluticasone PROPIONATE HFA inhaler only, WITHOUT spacer, dose SWALLOWED not inhaled; furoate is not potency-equivalent. Dose stated in mcg — do not convert to puffs (HFA strengths 44/110/220 mcg per actuation). No HL regimen under 1 yr for induction, under 2 yr for maintenance, or for adults — do not extrapolate. Strong CYP3A4 inhibitors can raise fluticasone levels. The asthma rinse-mouth instruction does not apply to this swallowed technique.", "doseBasis": "non-calculable", "label": "Eosinophilic oesophagitis maintenance (limited data) — child 2–4 yr: 88 mcg swallowed BID (HL p.1007)", "calculable": false, "minAgeMonths": 24, "maxAgeMonths": 60, "maxAgeExclusive": true},
+            {"unit": "mcg", "perKg": false, "route": "Oral — swallowed HFA inhaler, NO spacer", "notes": "Limited data and other regimens exist (HL p.1007). Fluticasone PROPIONATE HFA inhaler only, WITHOUT spacer, dose SWALLOWED not inhaled; furoate is not potency-equivalent. Dose stated in mcg — do not convert to puffs (HFA strengths 44/110/220 mcg per actuation). No HL regimen under 1 yr for induction, under 2 yr for maintenance, or for adults — do not extrapolate. Strong CYP3A4 inhibitors can raise fluticasone levels. The asthma rinse-mouth instruction does not apply to this swallowed technique.", "doseBasis": "non-calculable", "label": "Eosinophilic oesophagitis maintenance (limited data) — child 5–10 yr: 220 mcg swallowed BID (HL p.1007)", "calculable": false, "minAgeMonths": 60, "maxAgeMonths": 132, "maxAgeExclusive": true},
+            {"unit": "mcg", "perKg": false, "route": "Oral — swallowed HFA inhaler, NO spacer", "notes": "Limited data and other regimens exist (HL p.1007). Fluticasone PROPIONATE HFA inhaler only, WITHOUT spacer, dose SWALLOWED not inhaled; furoate is not potency-equivalent. Dose stated in mcg — do not convert to puffs (HFA strengths 44/110/220 mcg per actuation). No HL regimen under 1 yr for induction, under 2 yr for maintenance, or for adults — do not extrapolate. Strong CYP3A4 inhibitors can raise fluticasone levels. The asthma rinse-mouth instruction does not apply to this swallowed technique.", "doseBasis": "non-calculable", "label": "Eosinophilic oesophagitis maintenance (limited data) — child ≥11 yr/adolescent: 440 mcg swallowed BID (HL p.1007)", "calculable": false, "minAgeMonths": 132},
         ],
         "metabolism": "",
         "excretion": "",
@@ -2060,7 +2065,7 @@ export const HL_NEW_DRUGS_2: FormularyDrug[] = [
             "epistaxis and nasal irritation",
             "which are usually transient"
         ],
-        "reference": "Harriet Lane 24e Ch.31, p.1006 (Fluticasone Preparations monograph)"
+        "reference": "Harriet Lane 24e Ch.31, pp.1006–1008 (Fluticasone Preparations monograph; oesophagitis p.1007)"
     },
     {
         "id": "f-fluticasone-propionate-and-salmeterol-nebulizer",

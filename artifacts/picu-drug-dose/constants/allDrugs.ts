@@ -9,6 +9,7 @@ import { DRUGS as BASE_DRUGS, type Drug } from "./drugs";
 import { CONVERTED_DRUGS } from "./formularyConverted";
 import { applyPopulationCeilings } from "./populationCeiling";
 import { applyClinicalSafetyPatches } from "./clinicalSafetyPatches";
+import { activeDataPack } from "../lib/dataPack";
 
 // Spelling-variant canon (2026-12-22 second-review fix): the same drug
 // under its British/US spelling (Aciclovir vs Acyclovir, Adrenaline vs
@@ -46,10 +47,14 @@ const converted = CONVERTED_DRUGS.filter((d) => {
 
 // Population-word ceilings (child rows stop under 18 yr etc.)
 // and non-calculable labelling — see populationCeiling.ts.
-export const DRUGS: Drug[] = [...BASE_DRUGS, ...converted].map((d) => ({
+const BUNDLED_DRUGS: Drug[] = [...BASE_DRUGS, ...converted].map((d) => ({
   ...d,
   doses: applyPopulationCeilings(applyClinicalSafetyPatches(d.id, d.doses)),
 }));
+
+// Data-only update pack (validated in lib/dataPack.ts; bundled = fallback).
+const packDrugs = activeDataPack()?.drugs as Drug[] | undefined;
+export const DRUGS: Drug[] = packDrugs ?? BUNDLED_DRUGS;
 
 export { CATEGORIES, calculateDose } from "./drugs";
 export type { Drug, DrugCategory, DoseRange } from "./drugs";

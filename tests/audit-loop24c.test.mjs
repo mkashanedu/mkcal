@@ -77,10 +77,10 @@ const uniq = numeric.filter(({ a }) => !seen.has(a.id) && seen.add(a.id));
   assert.equal(all.length, 180);
   assert.deepEqual(kinds, { numeric: 123, qualitative: 41, note: 16 });
   assert.equal(maxPanel, 15);
-  assert.equal(composites, 303 /* K3: K1 57 composites labelled every band */);
-  assert.deepEqual(unverified.sort(), ["afp", "ag-ratio", "bhb",   "fluid-ada", "globulin", "il6", "pth", "spo2", "tsat", "vldl"]);
+  assert.equal(composites, 307 /* K3: K1 57 composites labelled every band */);
+  assert.deepEqual(unverified.sort(), []);
   cases++;
-  console.log("PASS 24C-A census 22/180 (123/41/16), 10 unverified labelled, 303 composites");
+  console.log("PASS 24C-A census 22/180 (123/41/16), 0 unverified labelled, 307 composites");
 }
 
 // word-number generator (grammar the parser claims to accept)

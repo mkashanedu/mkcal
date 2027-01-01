@@ -129,11 +129,11 @@ test("drug/infusion/antidote counts derived", () => {
 });
 const whatsNew = read("artifacts/picu-drug-dose/constants/whatsNew.ts");
 const sw = read("artifacts/picu-drug-dose/public/sw.js");
-test("whatsNew top v19 (local, unreleased); sw cache v19", () => {
-  assert.match(whatsNew, /WHATS_NEW[^=]*=\s*\[\s*\{\s*version: "v19"/);
+test("whatsNew top v23; sw cache v23", () => {
+  assert.match(whatsNew, /WHATS_NEW[^=]*=\s*\[\s*\{\s*version: "v23"/);
   assert.ok(whatsNew.includes("No lab photo or audio is sent anywhere"));
   assert.ok(!whatsNew.includes("Every dose row was checked"), "no 100% dose claim (N)");
-  assert.ok(sw.includes('CACHE_NAME = "peadscal-v19"'));
+  assert.ok(sw.includes('CACHE_NAME = "peadscal-v23"'));
 });
 test("whatsNew v16 privacy point truthful", () => {
   assert.ok(whatsNew.includes("attested identifier-free lab photos"));
@@ -141,9 +141,9 @@ test("whatsNew v16 privacy point truthful", () => {
   assert.ok(whatsNew.includes("counts shown in the app are now counted from the data itself"));
 });
 const appVersion = JSON.parse(read("artifacts/picu-drug-dose/public/app-version.json"));
-test("app-version 1.4/vc9", () => {
-  assert.equal(appVersion.versionName, "1.4");
-  assert.equal(appVersion.versionCode, 9);
+test("app-version 1.5.2/vc15", () => {
+  assert.equal(appVersion.versionName, "1.5.2");
+  assert.equal(appVersion.versionCode, 15);
 });
 
 // ── Compiled grounding/client behaviour ────────────────────────────────────

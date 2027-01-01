@@ -135,15 +135,15 @@ test("LibraryTool footer/openUrl/IDs/dedupe wired to lib/library", () => {
 });
 
 // ── 4. Versions synced ──────────────────────────────────────────────────
-test("versions synced to APP_VERSION 1.4 / versionCode 9", () => {
-  assert.match(src("lib/appInfo.ts"), /APP_VERSION = "1\.4"/);
+test("versions synced to APP_VERSION 1.5.2 / versionCode 15", () => {
+  assert.match(src("lib/appInfo.ts"), /APP_VERSION = "1\.5\.2"/);
   const av = JSON.parse(src("public/app-version.json"));
-  assert.equal(av.versionName, "1.4");
-  assert.equal(av.versionCode, 9);
-  assert.equal(JSON.parse(src("package.json")).version, "1.4.0");
+  assert.equal(av.versionName, "1.5.2");
+  assert.equal(av.versionCode, 15);
+  assert.equal(JSON.parse(src("package.json")).version, "1.5.2");
   const app = JSON.parse(src("app.json")).expo;
-  assert.equal(app.version, "1.4.0");
-  assert.equal(app.android.versionCode, 9);
+  assert.equal(app.version, "1.5.2");
+  assert.equal(app.android.versionCode, 15);
 });
 
 // ── 6. Dose label/basis/calculable rendering ────────────────────────────
