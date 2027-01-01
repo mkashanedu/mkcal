@@ -13,7 +13,7 @@ const all=src.map(f=>[f,read(f)]);
 test("no UpdateChecker/apkUrl/downloads bypass anywhere in shipped source",()=>{
   for(const [f,s] of all) assert.ok(!/UpdateChecker|apkUrl|apkVersionCode|startsWith\("\/downloads\/"\)/.test(s),f);
   assert.ok(!fs.existsSync(path.join(app,"public/downloads/peadscal.apk")));
-  const v=JSON.parse(read("public/app-version.json")); assert.equal(v.versionName,"1.5.2"); assert.ok(!("apkUrl" in v));
+  const v=JSON.parse(read("public/app-version.json")); assert.equal(v.versionName,"1.5.3"); assert.ok(!("apkUrl" in v));
 });
 test("disclaimer v3: Play device sentence + attestation gate",()=>{
   const s=read("components/DisclaimerModal.tsx");

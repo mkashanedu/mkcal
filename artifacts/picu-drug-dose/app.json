@@ -2,7 +2,7 @@
   "expo": {
     "name": "peadscal",
     "slug": "peadscal",
-    "version": "1.5.2",
+    "version": "1.5.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "peadscal",
@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.mkstudio.peadscal",
-      "versionCode": 15
+      "versionCode": 16
     },
     "web": {
       "favicon": "./assets/images/favicon.png"

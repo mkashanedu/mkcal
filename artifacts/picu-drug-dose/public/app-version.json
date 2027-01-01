@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "1.5.2",
+  "versionCode": 16,
+  "versionName": "1.5.3",
   "dataVersion": 1,
-  "notes": "Peadscal 1.5.2 bundles the full app and dosing data inside the Android app, so it opens and calculates without internet after install. Internet is used only for optional account sync and validated data-only updates. The app does not download executable code and offers no APK download; app updates come through Google Play."
+  "notes": "Peadscal 1.5.3 bundles the full app and dosing data inside the Android app, so it opens and calculates without internet after install. The in-app Privacy Policy and Terms now match the public pages (last updated 2 January 2027) and describe this bundled offline behaviour plainly. Internet is used only for optional account sync and validated data-only updates. The app does not download executable code and offers no APK download; app updates come through Google Play."
 }

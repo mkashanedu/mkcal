@@ -21,6 +21,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "v24",
+    title: "Privacy and Terms, corrected in the app",
+    points: [
+      "The Privacy Policy and Terms inside the app now match the public pages (last updated 2 January 2027).",
+      "They now say plainly that the full app and dosing data are inside the Android app, so it opens and calculates without internet after install; internet is only for optional account sync, validated data-only updates and external links.",
+      "No dose or clinical content changed in this update. Always still confirm on the drug page before giving anything.",
+    ],
+  },
+  {
     version: "v23",
     title: "Specialist references, checked lab ranges",
     points: [

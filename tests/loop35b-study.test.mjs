@@ -221,16 +221,16 @@ test("branding: only M. Kashan, RN; no hospital/title; HL24e no 2027", () => {
   assert.ok(src("components/ProfessionalFooter.tsx").includes("M. Kashan, RN"));
 });
 
-test("version truthful: whatsNew v23, sw peadscal-v23; app 1.5.2/vc15", () => {
-  assert.equal(W.CURRENT_WHATS_NEW.version, "v23");
-  assert.ok(src("public/sw.js").includes('CACHE_NAME = "peadscal-v23"'));
-  assert.equal(AI.APP_VERSION, "1.5.2");
+test("version truthful: whatsNew v24, sw peadscal-v24; app 1.5.3/vc16", () => {
+  assert.equal(W.CURRENT_WHATS_NEW.version, "v24");
+  assert.ok(src("public/sw.js").includes('CACHE_NAME = "peadscal-v24"'));
+  assert.equal(AI.APP_VERSION, "1.5.3");
   const appJson = JSON.parse(src("app.json"));
-  assert.equal(appJson.expo.version, "1.5.2");
-  assert.equal(appJson.expo.android.versionCode, 15);
+  assert.equal(appJson.expo.version, "1.5.3");
+  assert.equal(appJson.expo.android.versionCode, 16);
   const av = JSON.parse(src("public/app-version.json"));
-  assert.equal(av.versionCode, 15); assert.equal(av.versionName, "1.5.2");
-  assert.equal(JSON.parse(src("package.json")).version, "1.5.2");
+  assert.equal(av.versionCode, 16); assert.equal(av.versionName, "1.5.3");
+  assert.equal(JSON.parse(src("package.json")).version, "1.5.3");
 });
 
 console.log(results.join("\n"));
